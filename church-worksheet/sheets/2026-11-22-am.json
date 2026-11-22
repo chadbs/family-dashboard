@@ -1,0 +1,102 @@
+{
+ "layout": "big-maze",
+ "seed": 20261122,
+ "title": "Jesus Comforts the Weary",
+ "service": "Morning Worship · Sunday, November 22, 2026",
+ "passage": "Isaiah 50:4",
+ "icons": {
+  "EAR": "<path d=\"M8 8 a7 7 0 0 1 13 3 c0 4 -3 5 -4 8 c-1 3 -2 4 -4 4 c-2 0 -3 -1 -3 -3\"/><path d=\"M11 10 a3 3 0 0 1 5 2 c0 2 -2 2 -2 4\"/>",
+  "SPEAK": "<path d=\"M3 4 h18 v12 h-9 l-5 5 v-5 h-4 Z\"/>",
+  "HOUSE": "<path d=\"M3 11 L12 3 L21 11\"/><path d=\"M5 10 V21 H19 V10\"/><path d=\"M10 21 v-6 h4 v6\"/>"
+ },
+ "listen": [
+  {
+   "label": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "label": "JESUS",
+   "icon": "CROSS"
+  },
+  {
+   "label": "WORD",
+   "icon": "BIBLE"
+  },
+  {
+   "label": "EAR",
+   "icon": "EAR"
+  }
+ ],
+ "psalters": [
+  "43B",
+  "119Q",
+  "143A",
+  "32C"
+ ],
+ "maze": {
+  "cols": 26,
+  "rows": 10,
+  "title": "Big Maze: Walk to God’s House",
+  "start_icon": "PERSON",
+  "start_label": "START",
+  "end_icon": "CHURCH",
+  "end_label": "CHURCH",
+  "caption": "“The Lord GOD hath given me the tongue of the learned, that I should know how to speak a word in season to him that is weary.” Isaiah 50:4"
+ },
+ "trace_words": [
+  {
+   "word": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "word": "JESUS",
+   "icon": "CROSS"
+  },
+  {
+   "word": "WORD",
+   "icon": "BIBLE"
+  }
+ ],
+ "search": [
+  {
+   "word": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "word": "JESUS",
+   "icon": "CROSS"
+  },
+  {
+   "word": "WORD",
+   "icon": "SPEAK"
+  },
+  {
+   "word": "EAR",
+   "icon": "EAR"
+  },
+  {
+   "word": "BIBLE",
+   "icon": "BIBLE"
+  },
+  {
+   "word": "LOVE",
+   "icon": "HEART"
+  },
+  {
+   "word": "SUN",
+   "icon": "SUN"
+  }
+ ],
+ "color1": {
+  "title": "Color: Good Morning!",
+  "svg": "<path d=\"M190 18 h92 v80 h-92 Z M236 18 v80 M190 58 h92\" stroke-width=\"1.5\"/><path d=\"M196 98 a26 26 0 0 1 52 0\"/><path d=\"M222 66 v-6 M204 74 l-4 -4 M240 74 l4 -4\" stroke-width=\"1.5\"/><path d=\"M18 86 V176 M18 96 h8\"/><path d=\"M18 130 h172 v22 h-172\"/><path d=\"M30 152 v24 M178 152 v24\"/><path d=\"M24 120 q14 -12 34 0 q-14 10 -34 0 Z\"/><path d=\"M92 114 h98 v16 h-98 Z\"/><circle cx=\"74\" cy=\"92\" r=\"12\"/><path d=\"M68 90 q3 -2 5 0 M76 90 q3 -2 5 0\" stroke-width=\"1.5\"/><ellipse cx=\"74\" cy=\"98\" rx=\"3\" ry=\"2.5\"/><path d=\"M62 106 h24 l6 24 h-36 Z\"/><path d=\"M64 110 l-12 -22 M84 110 l12 -22\" /><path d=\"M212 132 h64 v44 h-64 Z M244 132 v44\"/><path d=\"M216 122 L244 127 L272 122 L272 132 L244 137 L216 132 Z M244 127 V137\"/><path d=\"M0 176 H300\"/>",
+  "caption": "“He wakeneth morning by morning, he wakeneth mine ear to hear.” Isaiah 50:4"
+ },
+ "questions": [
+  "Who comforts God&rsquo;s people? &#9744; Jesus &nbsp;&#9744; nobody",
+  "God speaks to us in the ________.",
+  "When we are sad or tired, we can ______ to God.",
+  "God wakes us up every ____________.",
+  "&ldquo;The Lord GOD will ______ me.&rdquo; (Isaiah 50:7)"
+ ]
+}

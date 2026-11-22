@@ -447,11 +447,12 @@ def build_puzzle(s):
 </div></body></html>"""
 
 # ---------------- "Dots" layout: a page of connect-the-dots ----------------
-def big_dots_svg(pts, extras="", h=200, bounds=None):
+def big_dots_svg(pts, extras="", h=200, bounds=None, w=330):
     """Connect-the-dots sized from its own points; numbers sit just outside the shape."""
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
     x0, y0, x1, y1 = bounds or (min(xs) - 22, min(ys) - 20, max(xs) + 22, max(ys) + 20)
+    u = max((x1 - x0) / w, (y1 - y0) / h)  # drawing units per printed pixel, so every picture prints the same size text
     out = []
     # put each number where it's farthest from the outline's lines and the other numbers
     segs = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
@@ -470,18 +471,18 @@ def big_dots_svg(pts, extras="", h=200, bounds=None):
         best = None
         for k in range(16):
             ang = 2 * math.pi * k / 16
-            qx, qy = x + 13 * math.cos(ang), y + 13 * math.sin(ang)
+            qx, qy = x + 13 * u * math.cos(ang), y + 13 * u * math.sin(ang)
             score = min([seg_dist(qx, qy, a, b) for a, b in segs] +
-                        [math.hypot(qx - ox, qy - oy) - 4 for ox, oy in placed] + [99])
-            score = min(score, 9) + 4 * (math.cos(ang) * ox_ + math.sin(ang) * oy_) / on
+                        [math.hypot(qx - ox, qy - oy) - 4 * u for ox, oy in placed] + [99])
+            score = min(score, 9 * u) + 4 * u * (math.cos(ang) * ox_ + math.sin(ang) * oy_) / on
             if best is None or score > best[0]:
                 best = (score, qx, qy)
-        tx, ty = best[1], best[2] + 4
+        tx, ty = best[1], best[2] + 4 * u
         placed.append((best[1], best[2]))
-        out.append(f'<circle cx="{x}" cy="{y}" r="3.2"/>'
-                   f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="12" font-weight="800" text-anchor="middle">{i}</text>')
+        out.append(f'<circle cx="{x}" cy="{y}" r="{3.2 * u:.2f}"/>'
+                   f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="{12.5 * u:.2f}" font-weight="800" text-anchor="middle">{i}</text>')
     return (f'<svg viewBox="{x0} {y0} {x1-x0} {y1-y0}" style="width:100%;height:{h}px">'
-            f'<g fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{extras}</g>'
+            f'<g fill="none" stroke="#000" stroke-width="{1.6 * u:.2f}" stroke-linecap="round" stroke-linejoin="round">{extras}</g>'
             f'{"".join(out)}</svg>')
 
 def build_dots(s):
@@ -490,7 +491,7 @@ def build_dots(s):
     for row in s["rows"]:
         boxes = "".join(
             f'<div class="box"><h2>{escape(d["title"])} &middot; 1&ndash;{len(d["points"])}</h2>'
-            f'{big_dots_svg(d["points"], d.get("extras_svg", ""), d.get("height", 200), d.get("bounds"))}'
+            f'{big_dots_svg(d["points"], d.get("extras_svg", ""), d.get("height", 200), d.get("bounds"), 690 if len(row) == 1 else 330)}'
             f'<div class="cap">{escape(d["caption"])}</div></div>' for d in row)
         rows += f'<div class="row" style="flex:1">{boxes}</div>'
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>{escape(s["title"])}</title>
