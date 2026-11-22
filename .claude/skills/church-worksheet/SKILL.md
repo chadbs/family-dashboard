@@ -42,6 +42,12 @@ the middle, color by number (`svg` with numbered regions + `key`), and spot 5 di
 ones (14-20 dots). Points can use any coordinates; the box fits them (pass `bounds` [x0,y0,x1,y1] when `extras_svg`
 reaches past the dots). Numbers are placed automatically. See `sheets/2026-11-15-pm-dots.json`.
 
+## Two sheets per service
+
+Make **two** sheets for each service (4 per Sunday): one with the big-maze layout and one dot-to-dot page, swapping
+which service gets which style each week so neither gets stale. Name the second file with a suffix, e.g.
+`2026-11-22-am-dots.json`, `2026-11-22-pm-maze.json`.
+
 ## Steps
 
 1. **Find the bulletin.** Gmail search `from:church-news@byronprc.org bulletin newer_than:4d`. It arrives
