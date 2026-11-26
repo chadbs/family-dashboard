@@ -1,0 +1,105 @@
+{
+ "layout": "big-maze",
+ "seed": 20261126,
+ "title": "Thank You, God!",
+ "service": "Thanksgiving Day Worship · Thursday, November 26, 2026",
+ "passage": "1 Chronicles 29:10–15",
+ "icons": {
+  "TURKEY": "<circle cx=\"12\" cy=\"15\" r=\"5\"/><circle cx=\"12\" cy=\"8.5\" r=\"2.6\"/><path d=\"M7 13 C2 9 4 3 8 4 C9 1 15 1 16 4 C20 3 22 9 17 13\"/><path d=\"M10 20 v3 M14 20 v3\"/><path d=\"M12 10 l1.5 1.2\"/>",
+  "PUMPKIN": "<ellipse cx=\"12\" cy=\"14\" rx=\"9\" ry=\"7\"/><path d=\"M12 7 C9 10 9 18 12 21 C15 18 15 10 12 7\"/><path d=\"M12 7 V3 h2\"/>",
+  "PIE": "<path d=\"M2 14 L22 14 L19 19 H5 Z\"/><path d=\"M3 14 Q12 8 21 14\"/><path d=\"M8 12 l1 2 M12 11 v2 M16 12 l-1 2\"/>",
+  "NOTE": "<path d=\"M9 18 V5 L20 3 V16\"/><ellipse cx=\"6.5\" cy=\"18\" rx=\"3\" ry=\"2.2\"/><ellipse cx=\"17.5\" cy=\"16\" rx=\"3\" ry=\"2.2\"/>",
+  "GIFT": "<rect x=\"3\" y=\"9\" width=\"18\" height=\"12\"/><path d=\"M2 9 h20 v-3 H2 Z M12 6 V21\"/><path d=\"M12 6 C9 2 5 3 7 6 M12 6 C15 2 19 3 17 6\"/>"
+ },
+ "listen": [
+  {
+   "label": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "label": "THANKS",
+   "icon": "PRAY"
+  },
+  {
+   "label": "PRAISE",
+   "icon": "NOTE"
+  },
+  {
+   "label": "GIVE",
+   "icon": "GIFT"
+  }
+ ],
+ "psalters": [
+  "____",
+  "____",
+  "____",
+  "____",
+  "____"
+ ],
+ "maze": {
+  "cols": 26,
+  "rows": 10,
+  "title": "Big Maze: Help the Turkey Find the Pumpkin Patch!",
+  "start_icon": "TURKEY",
+  "start_label": "TURKEY",
+  "end_icon": "PUMPKIN",
+  "end_label": "PATCH",
+  "caption": "“Blessed be thou, LORD God of Israel our father, for ever and ever.” 1 Chronicles 29:10"
+ },
+ "trace_words": [
+  {
+   "word": "THANK",
+   "icon": "PRAY"
+  },
+  {
+   "word": "YOU",
+   "icon": "HEART"
+  },
+  {
+   "word": "GOD",
+   "icon": "GOD"
+  }
+ ],
+ "search": [
+  {
+   "word": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "word": "THANK",
+   "icon": "PRAY"
+  },
+  {
+   "word": "PRAISE",
+   "icon": "NOTE"
+  },
+  {
+   "word": "TURKEY",
+   "icon": "TURKEY"
+  },
+  {
+   "word": "PUMPKIN",
+   "icon": "PUMPKIN"
+  },
+  {
+   "word": "PIE",
+   "icon": "PIE"
+  },
+  {
+   "word": "BREAD",
+   "icon": "BREAD"
+  }
+ ],
+ "color1": {
+  "title": "Color: A Thankful Table",
+  "svg": "<text x=\"150\" y=\"34\" font-size=\"24\" font-weight=\"800\" text-anchor=\"middle\" stroke-width=\"1.4\">THANK YOU, GOD!</text><circle cx=\"80\" cy=\"70\" r=\"16\"/><circle cx=\"62\" cy=\"62\" r=\"6\"/><circle cx=\"98\" cy=\"62\" r=\"6\"/><path d=\"M72 70 q4 3 8 0 M84 70 q4 3 8 0 M76 79 q4 3 8 0\" stroke-width=\"1.5\"/><path d=\"M64 86 h32 l6 24 h-44 Z\"/><path d=\"M74 108 q6 -18 12 0\" /><circle cx=\"220\" cy=\"70\" r=\"16\"/><path d=\"M206 62 q14 -14 28 0\" stroke-width=\"1.5\"/><path d=\"M212 70 q4 3 8 0 M224 70 q4 3 8 0 M216 79 q4 3 8 0\" stroke-width=\"1.5\"/><path d=\"M204 86 h32 l6 24 h-44 Z\"/><path d=\"M214 108 q6 -18 12 0\"/><path d=\"M10 110 H290 V126 H10 Z\"/><path d=\"M10 126 q20 14 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0\"/><path d=\"M30 138 V196 M270 138 V196\"/><ellipse cx=\"150\" cy=\"108\" rx=\"42\" ry=\"7\"/><path d=\"M118 104 C118 74 182 74 182 104 Z\"/><path d=\"M122 96 l-12 -10 a4 4 0 1 1 -3 -5 M178 96 l12 -10 a4 4 0 1 0 3 -5\"/><path d=\"M134 90 q16 -10 32 0\" stroke-width=\"1\"/><path d=\"M20 108 h38 l-4 -10 h-30 Z\"/><path d=\"M28 98 l6 10 M38 98 l6 10 M48 98 l4 8\" stroke-width=\"1\"/><ellipse cx=\"262\" cy=\"98\" rx=\"15\" ry=\"11\"/><path d=\"M262 87 C256 92 256 104 262 109 C268 104 268 92 262 87\"/><path d=\"M262 87 v-6 h4\"/><path d=\"M0 196 H300\"/>",
+  "caption": "“For all things come of thee, and of thine own have we given thee.” 1 Chronicles 29:14"
+ },
+ "questions": [
+  "Who gives us everything? &#9744; God &nbsp;&#9744; the store",
+  "&ldquo;Now therefore, our God, we ______ thee.&rdquo;",
+  "One thing I am thankful for: ______________",
+  "One person I am thankful for: ______________",
+  "Our forever home is &#9744; heaven &nbsp;&#9744; the mall"
+ ]
+}
