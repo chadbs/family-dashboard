@@ -13,7 +13,8 @@ DEVICE="${1:-192.168.1.172:5555}"
 sh() { "$ADB" -s "$DEVICE" shell "$@"; }
 
 # Apps that linger in the background with no reason to. They still open normally.
-LINGERERS=(com.syncler com.stremio.one com.espn.score_center com.google.android.apps.tachyon)
+# (Stremio is deliberately NOT here: it is a daily app and needs its streaming server in the background.)
+LINGERERS=(com.espn.score_center com.peacocktv.peacockandroid com.amazon.amazonvideo.livingroom com.ballyscorp.ballylive digital.wmt.mobile.androidtv.themw)
 
 if [ "$UNDO" = 1 ]; then
   for p in "${LINGERERS[@]}"; do

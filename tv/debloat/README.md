@@ -71,3 +71,17 @@ Cause: 41 days of uptime, swap 99% full, no cached apps (available RAM 453 MB). 
 - Uninstalled at Chad's request: Syncler (`com.syncler`, `com.syncler.installer`) and Duo (`com.google.android.apps.tachyon`). Reinstall from Play Store if wanted.
 - Rebooted. Result: available RAM 453 MB -> 1.36 GB, swap free 8 MB -> 512 MB, memory status "critical" -> "normal". YouTube TV opens in 0.64 s warm; Home returns in 0.15 s.
 - Reboot every few weeks. It is the biggest single fix on a 3 GB device.
+
+### Follow-up the same day: real-world load tests (Chad uses Stremio, YouTube TV, Spotify, Beach Buggy, YouTube)
+
+- Uninstalled at Chad's request: Kodi, Crossy Road. /data is now 64% full, 4.3 GB free.
+- Measured from logcat (video decoder starting), not guessed. YouTube TV channel change: about 1.3 s from the decoder release to decoded frames, flat across 8 flips. Stremio "continue watching": about 3 s from click to first frame, nearly all of it add-on/stream resolution (`StremioServer GET /local-addon/stream/...`), i.e. network and source, not the Shield.
+- Cold launch: YouTube TV 0.4-0.6 s, Stremio 1.6-2.6 s, Peacock 2.1-2.6 s. Warm: 0.15-0.25 s.
+- Fully precompiled (`cmd package compile -m speed -f`; undo with `cmd package compile --reset <pkg>`): YouTube TV, YouTube, Spotify, Stremio, Beach Buggy, Peacock, Prime Video.
+- Stremio's background restriction was removed (it is a daily app). `speedup.sh` now restricts only apps Chad does not use.
+
+### Weekly auto-reboot (set up 2026-11-28 at Chad's request)
+
+Windows scheduled task **Shield weekly reboot**: Sundays 4:00 AM, runs `weekly-reboot.ps1` (connects over adb and reboots the Shield).
+It runs only while Chad is logged in to this PC (same as the FamilyDashboard-AutoPush task), does not catch up if the PC was off, and logs to `%LOCALAPPDATA%\shield-reboot\reboot.log` (outside the repo).
+Test without rebooting: `powershell -File weekly-reboot.ps1 -DryRun`. Remove: `Unregister-ScheduledTask -TaskName "Shield weekly reboot" -Confirm:$false`.
