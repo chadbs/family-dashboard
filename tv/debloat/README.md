@@ -62,3 +62,12 @@ Biggest storage:
 - Syncler: 0.31 GB
 
 Usage data on this device is partial, so check before removing any of them.
+
+## 2026-11-28: slow again (apps losing their place, slow Home, slow YouTube TV)
+
+Cause: 41 days of uptime, swap 99% full, no cached apps (available RAM 453 MB). Network was fine (Ethernet, 10 ms).
+
+- `speedup.sh` stops lingering apps, restricts their background running (`--undo` lifts it), kills cached processes and trims caches.
+- Uninstalled at Chad's request: Syncler (`com.syncler`, `com.syncler.installer`) and Duo (`com.google.android.apps.tachyon`). Reinstall from Play Store if wanted.
+- Rebooted. Result: available RAM 453 MB -> 1.36 GB, swap free 8 MB -> 512 MB, memory status "critical" -> "normal". YouTube TV opens in 0.64 s warm; Home returns in 0.15 s.
+- Reboot every few weeks. It is the biggest single fix on a 3 GB device.
