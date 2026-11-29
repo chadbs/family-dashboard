@@ -1,0 +1,104 @@
+{
+ "layout": "big-maze",
+ "seed": 20261129,
+ "title": "Our God Is Holy",
+ "service": "Morning Worship · Sunday, November 29, 2026",
+ "passage": "Leviticus 10:1–3",
+ "icons": {
+  "FIRE": "<path d=\"M12 22 C6 22 4 17 6 12 C7 9 9 8 9 4 C12 6 13 9 13 11 C14 9 15 8 16 7 C19 11 20 15 18 19 C17 21 15 22 12 22 Z\"/>",
+  "STAR": "<path d=\"M12 2 L14.6 9 L22 9 L16 13.6 L18.3 21 L12 16.5 L5.7 21 L8 13.6 L2 9 L9.4 9 Z\"/>",
+  "ALTAR": "<path d=\"M5 10 h14 v11 h-14 Z M3 10 h18 M8 10 v-3 M16 10 v-3\"/><path d=\"M12 7 q-3 -3 0 -5 q3 2 0 5\" />",
+  "NOTE": "<path d=\"M9 18 V5 L20 3 V16\"/><ellipse cx=\"6.5\" cy=\"18\" rx=\"3\" ry=\"2.2\"/><ellipse cx=\"17.5\" cy=\"16\" rx=\"3\" ry=\"2.2\"/>",
+  "HOUSE": "<path d=\"M3 11 L12 3 L21 11\"/><path d=\"M5 10 V21 H19 V10\"/><path d=\"M10 21 v-6 h4 v6\"/>"
+ },
+ "listen": [
+  {
+   "label": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "label": "HOLY",
+   "icon": "STAR"
+  },
+  {
+   "label": "FIRE",
+   "icon": "FIRE"
+  },
+  {
+   "label": "WORSHIP",
+   "icon": "CHURCH"
+  }
+ ],
+ "psalters": [
+  "135B",
+  "65G",
+  "50A",
+  "40B"
+ ],
+ "maze": {
+  "cols": 26,
+  "rows": 10,
+  "title": "Big Maze: Come to Worship God",
+  "start_icon": "HOUSE",
+  "start_label": "HOME",
+  "end_icon": "CHURCH",
+  "end_label": "CHURCH",
+  "caption": "“I will be sanctified in them that come nigh me, and before all the people I will be glorified.” Leviticus 10:3"
+ },
+ "trace_words": [
+  {
+   "word": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "word": "IS",
+   "icon": "STAR"
+  },
+  {
+   "word": "HOLY",
+   "icon": "STAR"
+  }
+ ],
+ "search": [
+  {
+   "word": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "word": "HOLY",
+   "icon": "STAR"
+  },
+  {
+   "word": "FIRE",
+   "icon": "FIRE"
+  },
+  {
+   "word": "ALTAR",
+   "icon": "ALTAR"
+  },
+  {
+   "word": "PRAY",
+   "icon": "PRAY"
+  },
+  {
+   "word": "BIBLE",
+   "icon": "BIBLE"
+  },
+  {
+   "word": "SING",
+   "icon": "NOTE"
+  }
+ ],
+ "color1": {
+  "title": "Color: Worship in God’s House",
+  "svg": "<path d=\"M130 92 V36 a20 20 0 0 1 40 0 V92 Z\"/><path d=\"M150 16 V92 M130 56 H170\" stroke-width=\"1.5\"/><path d=\"M108 124 L192 124 L184 108 L116 108 Z\"/><path d=\"M120 124 V200 M180 124 V200 M120 200 H180\"/><path d=\"M124 106 L150 100 L176 106 L176 98 L150 92 L124 98 Z M150 92 V100\" stroke-width=\"1.5\"/><circle cx=\"34\" cy=\"132\" r=\"11\"/><circle cx=\"72\" cy=\"124\" r=\"14\"/><circle cx=\"230\" cy=\"124\" r=\"14\"/><circle cx=\"268\" cy=\"132\" r=\"11\"/><path d=\"M30 132 h0.1 M38 132 h0.1 M67 124 h0.1 M77 124 h0.1 M225 124 h0.1 M235 124 h0.1 M264 132 h0.1 M272 132 h0.1\" stroke-width=\"3\"/><path d=\"M6 144 h100 v24 h-100 Z M6 168 h100 v8 h-100 Z M10 176 v24 M102 176 v24\"/><path d=\"M196 144 h100 v24 h-100 Z M196 168 h100 v8 h-100 Z M200 176 v24 M292 176 v24\"/>",
+  "caption": "“O worship the LORD in the beauty of holiness.” Psalm 96:9"
+ },
+ "questions": [
+  "God is &#9744; holy &nbsp;&#9744; just like us",
+  "We worship God the way He tells us in the ________.",
+  "Nadab and Abihu brought ________ fire.",
+  "In church we &#9744; sit quietly and listen &nbsp;&#9744; run around",
+  "Who is worship all about? &#9744; me &nbsp;&#9744; God"
+ ]
+}
