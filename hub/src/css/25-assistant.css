@@ -1,0 +1,60 @@
+/* Ask Pantry — a button on every screen, and the sheet it opens. */
+
+/* Top corner, so it never sits on Build my carts or the verse at the
+   bottom of a phone screen. The page title stays on the left. */
+.ask-pantry {
+  position: fixed;
+  z-index: 45;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--delft);
+  color: var(--surface);
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  box-shadow: var(--shadow-lift);
+  cursor: pointer;
+}
+.ask-pantry:active { transform: translateY(1px); }
+
+@media (max-width: 899px) {
+  body:has(.ask-pantry) .page-head { padding-right: 132px; }
+}
+@media (min-width: 900px) {
+  .ask-pantry { top: 22px; right: 24px; }
+}
+body.display-mode .ask-pantry {
+  top: calc(var(--wallbar-h) + 10px);
+}
+
+.ask-now {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--delft-soft);
+  color: var(--delft-ink);
+}
+.ask-now[data-state="done"] { background: var(--surface-2); color: var(--ink); }
+.ask-now[data-state="error"] { background: var(--tulip-soft); color: var(--ink); }
+.ask-now .ask-line { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.ask-q { font-size: 0.82rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.ask-a { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.ask-mic[aria-pressed="true"] {
+  background: var(--tulip-soft);
+  border-color: var(--tulip);
+  color: var(--tulip);
+}
+.ask-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.ask-turn .ask-q { color: var(--ink); font-weight: 600; }

@@ -35,6 +35,43 @@ POST https://solanyk-house.chadbs.deno.net/api/hub
              "body": { "status": "building", "startedAt": "<now>" } } ] }
 ```
 
+## Saved product picks come first
+
+`docs.picks` is the family's exact product for an item. Read it at the start
+of the run (it may have changed since the cart request was written). The key
+is the item name lowercased, with any parenthetical removed, then with the
+spaces collapsed — `Shredded Cheddar (8 oz)` and `shredded cheddar` are both
+`shredded cheddar`.
+
+```json
+{
+  "shredded cheddar": {
+    "label": "Shredded cheddar",
+    "meijer": { "name": "Tillamook sharp cheddar 8 oz", "url": "https://www.meijer.com/..." },
+    "aldi": { "name": "Happy Farms sharp cheddar" },
+    "costco": { "name": "Tillamook sharp cheddar, 2 lb" },
+    "note": "the sharp one, not mild",
+    "updatedAt": "2026-11-30T18:00:00.000Z"
+  }
+}
+```
+
+For the store you are filling, buy that store's saved product (`meijer`,
+`aldi`, or `costco` — use `.name`, and open `.url` when it is an `http` or
+`https` link). The pick wins over the item's `pref` text and over the
+cheapest match. Fall back to `pref`, then the cheapest suitable product,
+only when that store has no pick or the picked product is out of stock.
+
+This watcher still fills Meijer and ALDI only. A Costco pick is what she
+buys on a Costco trip; it is not a reason to skip the Meijer or ALDI item.
+If the only pick is at the other store, fall back to the cheapest at the
+store you are filling.
+
+When Kenzie asks Pantry (the Ask Pantry button, `docs.assistant`) to change
+a usual, Pantry writes `docs.picks` with a merge. A store set to `null`
+clears that store. An item key set to `null` forgets the usual. Read picks
+fresh so a change she just made is the one you buy.
+
 ## Precondition: the carts must be Kenzie's
 
 The whole point is that the finished carts are sitting in **her** Meijer and
@@ -70,13 +107,25 @@ store/pickup before adding, since ALDI defaults to a delivery ZIP.
 > store and stop — never build a guest cart. Never type a password; a human
 > signs in once and the session persists.
 >
-> Then fill the carts with Claude-in-Chrome:
+> Then read `docs.picks` before you search. The key is the item name
+> lowercased, parentheticals removed, spaces collapsed (`shredded cheddar`).
+> For the store you are filling, buy that store's saved product
+> (`meijer.name` / `aldi.name`, or open `url` when it is http or https).
+> The pick wins over `pref` and over the cheapest match. Fall back to
+> `pref`, then the cheapest suitable product, only when that store has no
+> pick or the picked product is out of stock. A Costco-only pick does not
+> skip the Meijer or ALDI item — fall back to the cheapest there. When
+> Kenzie asks Pantry via the assistant to change a usual, Pantry writes
+> `docs.picks`; read it fresh at the start so you buy what she just said.
+>
+> Fill the carts with Claude-in-Chrome:
 >
 > **Meijer** (meijer.com, Hudsonville pickup): for each item with
-> `store: "Meijer"`, search it, add the store-brand or the family's `pref`
-> product, and **verify the cart badge incremented after every add** — on
-> meijer.com ref-based clicks do not register, click by coordinate. Set
-> quantities above 1 on the cart page stepper.
+> `store: "Meijer"`, search the picked product when there is one, otherwise
+> the store-brand or the family's `pref`, and **verify the cart badge
+> incremented after every add** — on meijer.com ref-based clicks do not
+> register, click by coordinate. Set quantities above 1 on the cart page
+> stepper.
 >
 > **ALDI** (new.aldi.us, works signed-out: reject cookies, confirm the
 > shop-method dialog): same for items with `store: "Aldi"`.

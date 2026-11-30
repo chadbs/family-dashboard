@@ -18,6 +18,7 @@
  *   GET  /api/hub/version     change token, for cheap polling
  *   GET  /api/hub/weather     backyard sensor + Open-Meteo forecast
  *   POST /api/sensor          the Surface pushes AcuRite readings here
+ *   POST /api/assistant       {text} → ask Pantry (no PIN; rate-limited)
  *
  * There is no authentication, by the family's explicit choice: the whole point
  * is that Kenzie opens a link and it works. Anyone with the URL can read and
@@ -41,6 +42,8 @@ const DOCS = [
   "rewardShop",
   "chores",
   "cart",
+  "assistant",
+  "picks",
 ] as const;
 const COLLS = ["recipes", "jobs", "projects", "grocery"] as const;
 
@@ -705,6 +708,179 @@ async function vendor(name: string, req: Request): Promise<Response> {
   return new Response(audioBody(gzip ? hit.gz : hit.raw), { headers });
 }
 
+/* ---------- Ask Pantry ---------- */
+
+/* In memory, per isolate. A deploy restart clears it, which is what
+   "about 10 a minute" means for a family — not a durable lockout. */
+const ASSISTANT_LIMIT = 10;
+const ASSISTANT_WINDOW_MS = 60 * 1000;
+const assistantHits = new Map<string, number[]>();
+
+function clientIp(req: Request): string {
+  const fwd = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  if (fwd) return fwd;
+  return (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "local").trim();
+}
+
+function assistantLimited(ip: string): boolean {
+  const now = Date.now();
+  const recent = (assistantHits.get(ip) || []).filter((t) => now - t < ASSISTANT_WINDOW_MS);
+  if (recent.length >= ASSISTANT_LIMIT) {
+    assistantHits.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  assistantHits.set(ip, recent);
+  if (assistantHits.size > 400) {
+    for (const [key, times] of assistantHits) {
+      if (times.every((t) => now - t >= ASSISTANT_WINDOW_MS)) assistantHits.delete(key);
+    }
+  }
+  return false;
+}
+
+function publicAppUrl(req: Request): string {
+  const host = ((req.headers.get("x-forwarded-host") || "").split(",")[0].trim() ||
+    req.headers.get("host") || "").trim();
+  const proto = ((req.headers.get("x-forwarded-proto") || "").split(",")[0].trim() ||
+    new URL(req.url).protocol.replace(":", "") || "https");
+  if (host) return proto + "://" + host;
+  return new URL(req.url).origin;
+}
+
+async function mergeAssistant(patch: Obj) {
+  const path = ["hub", "docs", "assistant"];
+  const cur = await kv.get<Obj>(path);
+  const prev = isObj(cur.value) ? cur.value : {};
+  /* A new question replaces reply/text. Keep the previous answer on the
+     history list so the sheet still shows it. Pantry's own history, sent
+     later, replaces this array wholesale. */
+  let next = patch;
+  const prevReply = typeof prev.reply === "string" ? prev.reply.trim() : "";
+  if (prev.status === "done" && prevReply && prev.requestId !== patch.requestId && !patch.history) {
+    const history = Array.isArray(prev.history) ? prev.history.slice() : [];
+    const last = history.length ? history[history.length - 1] : null;
+    const same = isObj(last) && last.text === prev.text && last.reply === prev.reply;
+    if (!same) {
+      history.push({
+        text: typeof prev.text === "string" ? prev.text : "",
+        reply: typeof prev.reply === "string" ? prev.reply : "",
+        askedAt: typeof prev.askedAt === "string" ? prev.askedAt : "",
+        repliedAt: typeof prev.repliedAt === "string" ? prev.repliedAt : "",
+      });
+    }
+    next = { ...patch, history: history.slice(-20) };
+  }
+  await kv.set(path, merge(prev, next));
+  await bumpVersion();
+}
+
+/* {text} in, a pending question in docs.assistant, then a POST to Pantry.
+   Pantry writes the reply back later through the ordinary hub merge.
+   No PIN — same rule as the rest of the house. */
+async function assistant(req: Request): Promise<Response> {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  let body: { text?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ ok: false, error: "invalid json" }, 400);
+  }
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text) return json({ ok: false, error: "Say something to Pantry first." }, 400);
+  if (text.length > 2000) {
+    return json({ ok: false, error: "That's too long for Pantry. Keep it to a few sentences." }, 400);
+  }
+  if (assistantLimited(clientIp(req))) {
+    return json({ ok: false, error: "Too many questions. Give it a minute." }, 429);
+  }
+
+  const requestId = crypto.randomUUID();
+  const askedAt = new Date().toISOString();
+  const hook = (Deno.env.get("GROK_WEBHOOK_URL") || "").trim();
+  const hookKey = (Deno.env.get("GROK_WEBHOOK_KEY") || "").trim();
+  const hookOk = /^https?:\/\//i.test(hook);
+
+  if (!hookOk || !hookKey) {
+    const reply = !hookOk && !hookKey
+      ? "Ask Pantry isn't set up yet. GROK_WEBHOOK_URL and GROK_WEBHOOK_KEY need to be set on the server."
+      : !hookOk
+        ? "Ask Pantry isn't set up yet. GROK_WEBHOOK_URL needs to be an http(s) URL on the server."
+        : "Ask Pantry isn't set up yet. GROK_WEBHOOK_KEY needs to be set on the server.";
+    try {
+      await mergeAssistant({
+        status: "error",
+        requestId,
+        text,
+        askedAt,
+        reply,
+        repliedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn("assistant error-status write failed", (e as Error)?.message);
+    }
+    return json({ ok: false, error: reply, requestId, status: "error" }, 503);
+  }
+
+  try {
+    await mergeAssistant({
+      status: "pending",
+      requestId,
+      text,
+      askedAt,
+      reply: "",
+      repliedAt: "",
+    });
+  } catch (e) {
+    console.warn("assistant pending write failed", (e as Error)?.message);
+    return json({ ok: false, error: "Couldn't save the question. Try again." }, 500);
+  }
+
+  let failed = "";
+  try {
+    const res = await fetch(hook, {
+      method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(12000),
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + hookKey,
+      },
+      body: JSON.stringify({
+        requestId,
+        text,
+        askedAt,
+        appUrl: publicAppUrl(req),
+      }),
+    });
+    try { await res.body?.cancel(); } catch { /* the status is what matters */ }
+    if (res.status < 200 || res.status >= 300) {
+      failed = "Pantry didn't take the question. Try again in a minute.";
+    }
+  } catch {
+    failed = "Pantry didn't get the question. Try again in a minute.";
+  }
+
+  if (failed) {
+    try {
+      await mergeAssistant({
+        status: "error",
+        requestId,
+        text,
+        askedAt,
+        reply: failed,
+        repliedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn("assistant webhook-error write failed", (e as Error)?.message);
+    }
+    return json({ ok: false, error: failed, requestId, status: "error" }, 502);
+  }
+
+  return json({ ok: true, requestId, status: "pending" });
+}
+
 /* ---------- the page ---------- */
 
 let pageCache: string | null = null;
@@ -783,6 +959,11 @@ async function handler(req: Request): Promise<Response> {
     return new Response(await prices(), {
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
     });
+  }
+
+  /* Ask Pantry. No PIN. Pantry replies later by merging docs.assistant. */
+  if (p === "/api/assistant") {
+    return await assistant(req);
   }
 
   /* A link in, a recipe out. */

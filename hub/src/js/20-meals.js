@@ -492,6 +492,99 @@
     return normStore(it.store) || "Meijer";
   }
 
+  /* docs.picks is keyed by this. Parenthetical notes ("8 oz", "3 gallons")
+     are not part of the item, so "Shredded cheddar (8 oz)" and
+     "shredded cheddar" are the same usual. Pantry and the cart builder
+     use this same rule. */
+  function itemKey(name) {
+    return String(name || "")
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  const PICK_STORES = [
+    { key: "meijer", route: "Meijer", label: "Meijer" },
+    { key: "aldi", route: "Aldi", label: "ALDI" },
+    { key: "costco", route: "Costco", label: "Costco" },
+  ];
+
+  function isPick(p) {
+    return !!p && typeof p === "object" && !Array.isArray(p);
+  }
+
+  function findPick(name) {
+    const doc = Store.get("picks") || {};
+    const key = itemKey(name);
+    if (!key) return null;
+    if (isPick(doc[key])) return { key: key, pick: doc[key] };
+    const keys = Object.keys(doc);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i] !== key && itemKey(keys[i]) === key && isPick(doc[keys[i]])) {
+        return { key: keys[i], pick: doc[keys[i]] };
+      }
+    }
+    return null;
+  }
+
+  function usualBits(pick) {
+    const bits = [];
+    PICK_STORES.forEach(function (s) {
+      const prod = pick[s.key];
+      if (!prod || typeof prod !== "object" || !prod.name) return;
+      const product = String(prod.name).trim();
+      if (!product) return;
+      bits.push({ store: s.route, label: s.label, name: product });
+    });
+    return bits;
+  }
+
+  /* The line under a grocery item. Prefer the store this item is headed
+     to; otherwise show whatever she has saved so the usual isn't invisible. */
+  function usualText(it) {
+    const found = findPick(it.name);
+    if (!found) return "";
+    const bits = usualBits(found.pick);
+    if (!bits.length) {
+      const note = found.pick.note && String(found.pick.note).trim();
+      return note ? "Usual: " + note : "";
+    }
+    const dest = storeFor(it);
+    const match = bits.filter(function (b) { return b.store === dest; });
+    const shown = match.length ? match : bits;
+    return "Usual: " + shown.map(function (b) { return b.name + " (" + b.label + ")"; }).join(" · ");
+  }
+
+  function listPicks() {
+    const doc = Store.get("picks") || {};
+    return Object.keys(doc).map(function (key) {
+      const p = doc[key];
+      if (!isPick(p)) return null;
+      const bits = usualBits(p);
+      const note = p.note && String(p.note).trim();
+      if (!bits.length && !note) return null;
+      return {
+        key: key,
+        label: (p.label && String(p.label).trim()) || key,
+        bits: bits,
+        note: note || "",
+      };
+    }).filter(Boolean).sort(function (a, b) {
+      return a.label.localeCompare(b.label);
+    });
+  }
+
+  function forgetPick(key) {
+    const next = {};
+    const src = Store.get("picks") || {};
+    Object.keys(src).forEach(function (k) {
+      if (k === key) return;
+      if (isPick(src[k])) next[k] = src[k];
+    });
+    Store.setDoc("picks", next);
+  }
+
   function money(n) {
     return "$" + (Math.round(n * 100) / 100).toFixed(2);
   }
@@ -868,6 +961,8 @@
       sub.push(UI.h("span", { text: st }));
     }
     if (it.src && it.src !== "added") sub.push(UI.h("span", { text: it.src }));
+    const usual = usualText(it);
+    if (usual) sub.push(UI.h("span", { class: "g-usual-line", text: usual }));
 
     /* Name and amount share the first line, so a phone-width row never has
        to squeeze four things across; the prices sit underneath. */
@@ -887,7 +982,22 @@
       { class: "g-row", "data-done": it.done ? "true" : "false", "data-skip": it.skip ? "true" : "false" },
       UI.h("button", { class: "box", type: "button", "aria-label": it.done ? "Not in the cart" : "In the cart", on: { click: function () { Store.patch("grocery", it.id, { done: !it.done }); } } }, UI.icon("check")),
       main,
-      UI.h("button", { class: "g-have", type: "button", title: "I have this — take it off the list", on: { click: function () { Store.remove("grocery", it.id); UI.toast("Took " + it.name + " off the list"); } } }, "have it")
+      UI.h(
+        "div",
+        { class: "g-actions" },
+        UI.h(
+          "button",
+          {
+            class: "g-usual",
+            type: "button",
+            "aria-pressed": usual ? "true" : "false",
+            title: "The exact product we buy",
+            on: { click: function () { openPickEditor(it.name); } },
+          },
+          "usual"
+        ),
+        UI.h("button", { class: "g-have", type: "button", title: "I have this — take it off the list", on: { click: function () { Store.remove("grocery", it.id); UI.toast("Took " + it.name + " off the list"); } } }, "have it")
+      )
     );
   }
 
@@ -1150,6 +1260,162 @@
     });
   }
 
+  function openPickEditor(itemName) {
+    const label = String(itemName || "").trim();
+    const key = itemKey(label);
+    if (!key) return;
+    const found = findPick(label);
+    const pick = found ? found.pick : null;
+    const fields = {};
+    const blocks = PICK_STORES.map(function (s) {
+      const cur = pick && pick[s.key] && typeof pick[s.key] === "object" ? pick[s.key] : {};
+      const name = UI.h("input", {
+        class: "input",
+        type: "text",
+        value: cur.name || "",
+        placeholder: "The exact one we buy",
+        autocomplete: "off",
+      });
+      const url = UI.h("input", {
+        class: "input",
+        type: "url",
+        value: cur.url || "",
+        placeholder: "Link, optional",
+        autocomplete: "off",
+        inputmode: "url",
+      });
+      fields[s.key] = { name: name, url: url };
+      return UI.h("div", { class: "field" }, UI.h("label", { text: s.label }), name, url);
+    });
+    const note = UI.h("textarea", { class: "textarea", placeholder: "A note, optional — the sharp one, not the mild" });
+    note.value = (pick && pick.note) || "";
+
+    function save() {
+      const body = {
+        label: label,
+        note: note.value.trim(),
+        updatedAt: new Date().toISOString(),
+      };
+      let any = !!body.note;
+      PICK_STORES.forEach(function (s) {
+        const product = fields[s.key].name.value.trim();
+        const url = fields[s.key].url.value.trim();
+        if (!product) {
+          body[s.key] = null;
+          return;
+        }
+        any = true;
+        body[s.key] = { name: product, url: url };
+      });
+      if (!any) {
+        UI.toast("Type the product you want, or a note.");
+        return;
+      }
+      const patch = {};
+      patch[key] = body;
+      if (found && found.key !== key) patch[found.key] = null;
+      Store.mergeDoc("picks", patch);
+      sheet.close();
+      UI.toast("Saved the usual for " + label);
+    }
+
+    const sheet = UI.sheet({
+      title: (pick && pick.label) || label,
+      body: UI.h(
+        "div",
+        { class: "stack" },
+        UI.h("p", { class: "tiny muted", text: "Type the exact product at each store you buy it. The cart gets this one before it looks for the cheapest. Leave a store blank to clear it." }),
+        blocks,
+        UI.h("div", { class: "field" }, UI.h("label", { text: "Note" }), note)
+      ),
+      actions: [
+        found
+          ? UI.h(
+              "button",
+              {
+                class: "btn btn-danger",
+                type: "button",
+                on: {
+                  click: function () {
+                    UI.confirm("The cart will stop looking for this product and go back to the cheapest.", {
+                      title: "Forget this usual?",
+                      danger: true,
+                      confirmText: "Forget it",
+                    }).then(function (ok) {
+                      if (!ok) return;
+                      forgetPick(found.key);
+                      sheet.close();
+                      UI.toast("Forgot that usual");
+                    });
+                  },
+                },
+              },
+              "Forget it"
+            )
+          : null,
+        UI.h("button", { class: "btn btn-primary", type: "button", on: { click: save } }, "Save"),
+      ],
+    });
+  }
+
+  function openUsualsSheet() {
+    let sheet;
+    let off = function () {};
+
+    function body() {
+      const rows = listPicks();
+      if (!rows.length) {
+        return UI.h("p", { class: "muted", text: "No usuals yet. On the grocery list, tap usual next to an item and type the exact product." });
+      }
+      return UI.h(
+        "div",
+        { class: "stack" },
+        rows.map(function (row) {
+          const summary = row.bits.map(function (b) { return b.name + " (" + b.label + ")"; }).join(" · ");
+          return UI.h(
+            "div",
+            { class: "usual-row" },
+            UI.h(
+              "button",
+              { class: "usual-main", type: "button", on: { click: function () { openPickEditor(row.label); } } },
+              UI.h("span", { class: "usual-label", text: row.label }),
+              summary ? UI.h("span", { class: "usual-sub", text: summary }) : null,
+              row.note ? UI.h("span", { class: "usual-sub", text: row.note }) : null
+            ),
+            UI.h(
+              "button",
+              {
+                class: "g-have",
+                type: "button",
+                on: {
+                  click: function () {
+                    UI.confirm("Forget the usual for " + row.label + "?", {
+                      title: "Forget this usual?",
+                      danger: true,
+                      confirmText: "Forget it",
+                    }).then(function (ok) {
+                      if (!ok) return;
+                      forgetPick(row.key);
+                      UI.toast("Forgot the usual for " + row.label);
+                    });
+                  },
+                },
+              },
+              "delete"
+            )
+          );
+        })
+      );
+    }
+
+    sheet = UI.sheet({
+      title: "Our usuals",
+      body: body(),
+      onClose: function () { off(); },
+    });
+    off = Store.on(function () { sheet.setBody(body()); });
+  }
+
   function renderGroceryTab() {
     const wrap = UI.h("div", { class: "stack" });
 
@@ -1194,6 +1460,11 @@
           { class: "btn btn-sm", type: "button", on: { click: openPantrySheet } },
           UI.icon("check"),
           "Already have"
+        ),
+        UI.h(
+          "button",
+          { class: "btn btn-sm", type: "button", on: { click: openUsualsSheet } },
+          "Our usuals"
         )
       )
     );

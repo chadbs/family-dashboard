@@ -17,6 +17,8 @@ const DOC_PATHS = {
   rewardShop: "rewards/shop",
   chores: "chores/board",
   cart: "cart/request",
+  assistant: "assistant/request",
+  picks: "picks/products",
 };
 
 const COLL_NAMES = ["recipes", "jobs", "projects", "grocery"];
@@ -172,6 +174,8 @@ const Store = (function () {
     rewardShop: {},
     chores: {},
     cart: {},
+    assistant: {},
+    picks: {},
   };
   const docExists = {};
   const docQueue = {};

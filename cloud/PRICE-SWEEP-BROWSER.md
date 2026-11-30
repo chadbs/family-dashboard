@@ -19,6 +19,9 @@ run happens the next time the app opens.
 - Never invent a number. No credible match → `null` for that store.
 - Touch only `public/prices.json`. Never anything under `data/`.
 - Work in your own new Chrome tab and close it at the end.
+- When `docs.picks` has a product for an item at Meijer or ALDI, price that
+  picked product. Fall back to the generic basis below only when there is
+  no pick, or the picked product is missing or out of stock.
 
 ## Stores
 
@@ -57,10 +60,31 @@ Reading the output:
 - Meat is priced **per lb** at both stores (Meijer `$x /lb`, ALDI `$x / lb`
   on the line after the name). Use the family-pack price per lb.
 
+## Saved product picks
+
+Before pricing, `GET https://solanyk-house.chadbs.deno.net/api/hub` and read
+`docs.picks`. The key is the item name lowercased, with any parenthetical
+removed, then with the spaces collapsed — `whole milk` stays `whole milk`,
+and `Shredded Cheddar (8 oz)` is `shredded cheddar`. Match a prices.json key
+the same way.
+
+When that pick has `meijer.name` or `aldi.name`, search and price **that
+product** at that store instead of the generic store-brand basis in the
+table. Open `url` when it is `http` or `https`. Compare the same size you
+actually found. If the picked product is missing or out of stock, fall back
+to the table's basis. `null` is only for when that fallback also has no
+credible match.
+
+Costco picks (`costco`) are not part of this Meijer/ALDI sweep.
+
+When Kenzie asks Pantry via the assistant to change a usual, Pantry writes
+`docs.picks`. Price whatever is saved at the time of the sweep.
+
 ## What to price, and on what basis
 
 Compare the same size at both stores. The key is the `public/prices.json`
-key; pick the store-brand match for the basis given.
+key; pick the store-brand match for the basis given, unless a saved pick
+names a specific product (see above).
 
 | key | search | basis |
 |---|---|---|

@@ -1487,6 +1487,45 @@ body.display-mode .word-verse { font-size: 1.35rem; }
 }
 .g-have[aria-pressed="true"] { background: var(--surface-3); color: var(--ink-2); border-color: var(--line-2); }
 
+.g-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; align-items: stretch; }
+.g-usual {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.g-usual[aria-pressed="true"] {
+  background: var(--delft-soft);
+  color: var(--delft-ink);
+  border-color: color-mix(in srgb, var(--delft) 45%, var(--line));
+}
+.g-usual-line { flex-basis: 100%; color: var(--delft-ink); font-weight: 600; }
+
+.usual-row { display: flex; align-items: center; gap: 8px; }
+.usual-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.usual-label { font-weight: 600; overflow-wrap: anywhere; }
+.usual-sub { font-size: 0.78rem; color: var(--ink-2); overflow-wrap: anywhere; }
+
 .g-total { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 14px 10px; font-size: 0.82rem; color: var(--ink-2); border-top: 1px dashed var(--line); }
 .g-total b { font-variant-numeric: tabular-nums; color: var(--ink); }
 
@@ -1566,6 +1605,69 @@ body.display-mode .word-verse { font-size: 1.35rem; }
 .pantry-chip:hover { border-color: var(--tulip); color: var(--tulip); }
 .pantry-chip svg { width: 13px; height: 13px; color: var(--ink-3); }
 .pantry-chip:hover svg { color: var(--tulip); }
+
+
+/* ==== css/25-assistant.css ==== */
+/* Ask Pantry — a button on every screen, and the sheet it opens. */
+
+/* Top corner, so it never sits on Build my carts or the verse at the
+   bottom of a phone screen. The page title stays on the left. */
+.ask-pantry {
+  position: fixed;
+  z-index: 45;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--delft);
+  color: var(--surface);
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  box-shadow: var(--shadow-lift);
+  cursor: pointer;
+}
+.ask-pantry:active { transform: translateY(1px); }
+
+@media (max-width: 899px) {
+  body:has(.ask-pantry) .page-head { padding-right: 132px; }
+}
+@media (min-width: 900px) {
+  .ask-pantry { top: 22px; right: 24px; }
+}
+body.display-mode .ask-pantry {
+  top: calc(var(--wallbar-h) + 10px);
+}
+
+.ask-now {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--delft-soft);
+  color: var(--delft-ink);
+}
+.ask-now[data-state="done"] { background: var(--surface-2); color: var(--ink); }
+.ask-now[data-state="error"] { background: var(--tulip-soft); color: var(--ink); }
+.ask-now .ask-line { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.ask-q { font-size: 0.82rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.ask-a { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.ask-mic[aria-pressed="true"] {
+  background: var(--tulip-soft);
+  border-color: var(--tulip);
+  color: var(--tulip);
+}
+.ask-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.ask-turn .ask-q { color: var(--ink); font-weight: 600; }
 
 
 /* ==== css/30-recipes.css ==== */
@@ -5722,6 +5824,8 @@ const DOC_PATHS = {
   rewardShop: "rewards/shop",
   chores: "chores/board",
   cart: "cart/request",
+  assistant: "assistant/request",
+  picks: "picks/products",
 };
 
 const COLL_NAMES = ["recipes", "jobs", "projects", "grocery"];
@@ -5877,6 +5981,8 @@ const Store = (function () {
     rewardShop: {},
     chores: {},
     cart: {},
+    assistant: {},
+    picks: {},
   };
   const docExists = {};
   const docQueue = {};
@@ -8677,6 +8783,99 @@ const Word = (function () {
     return normStore(it.store) || "Meijer";
   }
 
+  /* docs.picks is keyed by this. Parenthetical notes ("8 oz", "3 gallons")
+     are not part of the item, so "Shredded cheddar (8 oz)" and
+     "shredded cheddar" are the same usual. Pantry and the cart builder
+     use this same rule. */
+  function itemKey(name) {
+    return String(name || "")
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  const PICK_STORES = [
+    { key: "meijer", route: "Meijer", label: "Meijer" },
+    { key: "aldi", route: "Aldi", label: "ALDI" },
+    { key: "costco", route: "Costco", label: "Costco" },
+  ];
+
+  function isPick(p) {
+    return !!p && typeof p === "object" && !Array.isArray(p);
+  }
+
+  function findPick(name) {
+    const doc = Store.get("picks") || {};
+    const key = itemKey(name);
+    if (!key) return null;
+    if (isPick(doc[key])) return { key: key, pick: doc[key] };
+    const keys = Object.keys(doc);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i] !== key && itemKey(keys[i]) === key && isPick(doc[keys[i]])) {
+        return { key: keys[i], pick: doc[keys[i]] };
+      }
+    }
+    return null;
+  }
+
+  function usualBits(pick) {
+    const bits = [];
+    PICK_STORES.forEach(function (s) {
+      const prod = pick[s.key];
+      if (!prod || typeof prod !== "object" || !prod.name) return;
+      const product = String(prod.name).trim();
+      if (!product) return;
+      bits.push({ store: s.route, label: s.label, name: product });
+    });
+    return bits;
+  }
+
+  /* The line under a grocery item. Prefer the store this item is headed
+     to; otherwise show whatever she has saved so the usual isn't invisible. */
+  function usualText(it) {
+    const found = findPick(it.name);
+    if (!found) return "";
+    const bits = usualBits(found.pick);
+    if (!bits.length) {
+      const note = found.pick.note && String(found.pick.note).trim();
+      return note ? "Usual: " + note : "";
+    }
+    const dest = storeFor(it);
+    const match = bits.filter(function (b) { return b.store === dest; });
+    const shown = match.length ? match : bits;
+    return "Usual: " + shown.map(function (b) { return b.name + " (" + b.label + ")"; }).join(" · ");
+  }
+
+  function listPicks() {
+    const doc = Store.get("picks") || {};
+    return Object.keys(doc).map(function (key) {
+      const p = doc[key];
+      if (!isPick(p)) return null;
+      const bits = usualBits(p);
+      const note = p.note && String(p.note).trim();
+      if (!bits.length && !note) return null;
+      return {
+        key: key,
+        label: (p.label && String(p.label).trim()) || key,
+        bits: bits,
+        note: note || "",
+      };
+    }).filter(Boolean).sort(function (a, b) {
+      return a.label.localeCompare(b.label);
+    });
+  }
+
+  function forgetPick(key) {
+    const next = {};
+    const src = Store.get("picks") || {};
+    Object.keys(src).forEach(function (k) {
+      if (k === key) return;
+      if (isPick(src[k])) next[k] = src[k];
+    });
+    Store.setDoc("picks", next);
+  }
+
   function money(n) {
     return "$" + (Math.round(n * 100) / 100).toFixed(2);
   }
@@ -9053,6 +9252,8 @@ const Word = (function () {
       sub.push(UI.h("span", { text: st }));
     }
     if (it.src && it.src !== "added") sub.push(UI.h("span", { text: it.src }));
+    const usual = usualText(it);
+    if (usual) sub.push(UI.h("span", { class: "g-usual-line", text: usual }));
 
     /* Name and amount share the first line, so a phone-width row never has
        to squeeze four things across; the prices sit underneath. */
@@ -9072,7 +9273,22 @@ const Word = (function () {
       { class: "g-row", "data-done": it.done ? "true" : "false", "data-skip": it.skip ? "true" : "false" },
       UI.h("button", { class: "box", type: "button", "aria-label": it.done ? "Not in the cart" : "In the cart", on: { click: function () { Store.patch("grocery", it.id, { done: !it.done }); } } }, UI.icon("check")),
       main,
-      UI.h("button", { class: "g-have", type: "button", title: "I have this — take it off the list", on: { click: function () { Store.remove("grocery", it.id); UI.toast("Took " + it.name + " off the list"); } } }, "have it")
+      UI.h(
+        "div",
+        { class: "g-actions" },
+        UI.h(
+          "button",
+          {
+            class: "g-usual",
+            type: "button",
+            "aria-pressed": usual ? "true" : "false",
+            title: "The exact product we buy",
+            on: { click: function () { openPickEditor(it.name); } },
+          },
+          "usual"
+        ),
+        UI.h("button", { class: "g-have", type: "button", title: "I have this — take it off the list", on: { click: function () { Store.remove("grocery", it.id); UI.toast("Took " + it.name + " off the list"); } } }, "have it")
+      )
     );
   }
 
@@ -9335,6 +9551,162 @@ const Word = (function () {
     });
   }
 
+  function openPickEditor(itemName) {
+    const label = String(itemName || "").trim();
+    const key = itemKey(label);
+    if (!key) return;
+    const found = findPick(label);
+    const pick = found ? found.pick : null;
+    const fields = {};
+    const blocks = PICK_STORES.map(function (s) {
+      const cur = pick && pick[s.key] && typeof pick[s.key] === "object" ? pick[s.key] : {};
+      const name = UI.h("input", {
+        class: "input",
+        type: "text",
+        value: cur.name || "",
+        placeholder: "The exact one we buy",
+        autocomplete: "off",
+      });
+      const url = UI.h("input", {
+        class: "input",
+        type: "url",
+        value: cur.url || "",
+        placeholder: "Link, optional",
+        autocomplete: "off",
+        inputmode: "url",
+      });
+      fields[s.key] = { name: name, url: url };
+      return UI.h("div", { class: "field" }, UI.h("label", { text: s.label }), name, url);
+    });
+    const note = UI.h("textarea", { class: "textarea", placeholder: "A note, optional — the sharp one, not the mild" });
+    note.value = (pick && pick.note) || "";
+
+    function save() {
+      const body = {
+        label: label,
+        note: note.value.trim(),
+        updatedAt: new Date().toISOString(),
+      };
+      let any = !!body.note;
+      PICK_STORES.forEach(function (s) {
+        const product = fields[s.key].name.value.trim();
+        const url = fields[s.key].url.value.trim();
+        if (!product) {
+          body[s.key] = null;
+          return;
+        }
+        any = true;
+        body[s.key] = { name: product, url: url };
+      });
+      if (!any) {
+        UI.toast("Type the product you want, or a note.");
+        return;
+      }
+      const patch = {};
+      patch[key] = body;
+      if (found && found.key !== key) patch[found.key] = null;
+      Store.mergeDoc("picks", patch);
+      sheet.close();
+      UI.toast("Saved the usual for " + label);
+    }
+
+    const sheet = UI.sheet({
+      title: (pick && pick.label) || label,
+      body: UI.h(
+        "div",
+        { class: "stack" },
+        UI.h("p", { class: "tiny muted", text: "Type the exact product at each store you buy it. The cart gets this one before it looks for the cheapest. Leave a store blank to clear it." }),
+        blocks,
+        UI.h("div", { class: "field" }, UI.h("label", { text: "Note" }), note)
+      ),
+      actions: [
+        found
+          ? UI.h(
+              "button",
+              {
+                class: "btn btn-danger",
+                type: "button",
+                on: {
+                  click: function () {
+                    UI.confirm("The cart will stop looking for this product and go back to the cheapest.", {
+                      title: "Forget this usual?",
+                      danger: true,
+                      confirmText: "Forget it",
+                    }).then(function (ok) {
+                      if (!ok) return;
+                      forgetPick(found.key);
+                      sheet.close();
+                      UI.toast("Forgot that usual");
+                    });
+                  },
+                },
+              },
+              "Forget it"
+            )
+          : null,
+        UI.h("button", { class: "btn btn-primary", type: "button", on: { click: save } }, "Save"),
+      ],
+    });
+  }
+
+  function openUsualsSheet() {
+    let sheet;
+    let off = function () {};
+
+    function body() {
+      const rows = listPicks();
+      if (!rows.length) {
+        return UI.h("p", { class: "muted", text: "No usuals yet. On the grocery list, tap usual next to an item and type the exact product." });
+      }
+      return UI.h(
+        "div",
+        { class: "stack" },
+        rows.map(function (row) {
+          const summary = row.bits.map(function (b) { return b.name + " (" + b.label + ")"; }).join(" · ");
+          return UI.h(
+            "div",
+            { class: "usual-row" },
+            UI.h(
+              "button",
+              { class: "usual-main", type: "button", on: { click: function () { openPickEditor(row.label); } } },
+              UI.h("span", { class: "usual-label", text: row.label }),
+              summary ? UI.h("span", { class: "usual-sub", text: summary }) : null,
+              row.note ? UI.h("span", { class: "usual-sub", text: row.note }) : null
+            ),
+            UI.h(
+              "button",
+              {
+                class: "g-have",
+                type: "button",
+                on: {
+                  click: function () {
+                    UI.confirm("Forget the usual for " + row.label + "?", {
+                      title: "Forget this usual?",
+                      danger: true,
+                      confirmText: "Forget it",
+                    }).then(function (ok) {
+                      if (!ok) return;
+                      forgetPick(row.key);
+                      UI.toast("Forgot the usual for " + row.label);
+                    });
+                  },
+                },
+              },
+              "delete"
+            )
+          );
+        })
+      );
+    }
+
+    sheet = UI.sheet({
+      title: "Our usuals",
+      body: body(),
+      onClose: function () { off(); },
+    });
+    off = Store.on(function () { sheet.setBody(body()); });
+  }
+
   function renderGroceryTab() {
     const wrap = UI.h("div", { class: "stack" });
 
@@ -9379,6 +9751,11 @@ const Word = (function () {
           { class: "btn btn-sm", type: "button", on: { click: openPantrySheet } },
           UI.icon("check"),
           "Already have"
+        ),
+        UI.h(
+          "button",
+          { class: "btn btn-sm", type: "button", on: { click: openUsualsSheet } },
+          "Our usuals"
         )
       )
     );
@@ -9510,6 +9887,256 @@ const Word = (function () {
      leak, so only these two are attached to the global scope. */
   window.Plan = Plan;
   window.Grocery = Grocery;
+})();
+
+
+/* ==== js/25-assistant.js ========================================================= */
+/* ============================================================
+   Ask Pantry — a floating button on every screen.
+
+   The sheet posts {text} to /api/assistant. Pantry (an outside
+   agent) answers later by merging docs.assistant, and this sheet
+   picks that up from the store poll that is already running.
+   The mic uses the browser's speech recognition and stays hidden
+   where the browser doesn't have it.
+   ============================================================ */
+
+const Assistant = (function () {
+  let mounted = false;
+  let openSheet = null;
+
+  function speechCtor() {
+    try {
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function when(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+
+  function mount() {
+    if (mounted || document.querySelector(".ask-pantry")) return;
+    mounted = true;
+    document.body.appendChild(
+      UI.h(
+        "button",
+        { class: "ask-pantry", type: "button", on: { click: open } },
+        "Ask Pantry"
+      )
+    );
+  }
+
+  function open() {
+    if (openSheet) return;
+
+    const box = UI.h("textarea", {
+      class: "textarea",
+      rows: "3",
+      maxlength: "2000",
+      placeholder: "The cheese wasn't our usual — next time get Tillamook sharp cheddar",
+    });
+    const statusHost = UI.h("div", { class: "ask-status", "aria-live": "polite" });
+    const historyHost = UI.h("div", { class: "ask-history" });
+    let localView = null;
+    let rec = null;
+    let off = function () {};
+
+    const sendBtn = UI.h(
+      "button",
+      { class: "btn btn-primary", type: "button", on: { click: send } },
+      "Send"
+    );
+
+    let micBtn = null;
+    if (speechCtor()) {
+      micBtn = UI.h(
+        "button",
+        {
+          class: "btn ask-mic",
+          type: "button",
+          "aria-pressed": "false",
+          "aria-label": "Speak your question",
+          on: { click: toggleMic },
+        },
+        "Mic"
+      );
+    }
+
+    function stopMic() {
+      if (!rec) return;
+      try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch (e) { /* already stopped */ }
+      rec = null;
+      if (micBtn) {
+        micBtn.setAttribute("aria-pressed", "false");
+        micBtn.textContent = "Mic";
+      }
+    }
+
+    function toggleMic() {
+      const Ctor = speechCtor();
+      if (!Ctor || !micBtn) return;
+      if (rec) { stopMic(); return; }
+      const startVal = box.value;
+      rec = new Ctor();
+      rec.lang = "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.onresult = function (ev) {
+        let said = "";
+        const results = ev.results || [];
+        for (let i = 0; i < results.length; i++) {
+          const piece = results[i][0] ? results[i][0].transcript : "";
+          said += piece;
+        }
+        said = said.trim();
+        const base = startVal.replace(/\s+$/, "");
+        box.value = said ? (base ? base + " " + said : said) : startVal;
+      };
+      rec.onerror = function () {
+        stopMic();
+        UI.toast("The mic didn't catch that. Try again.");
+      };
+      rec.onend = function () { stopMic(); };
+      try {
+        rec.start();
+        micBtn.setAttribute("aria-pressed", "true");
+        micBtn.textContent = "Listening";
+      } catch (e) {
+        rec = null;
+        UI.toast("The mic didn't start. Try again.");
+      }
+    }
+
+    function current() {
+      const stored = Store.get("assistant") || {};
+      if (localView && localView.requestId && stored.requestId === localView.requestId) localView = null;
+      if (localView && localView.requestId && stored.requestId !== localView.requestId) return localView;
+      return stored;
+    }
+
+    function paint() {
+      const live = current();
+      const stored = Store.get("assistant") || {};
+      statusHost.textContent = "";
+      historyHost.textContent = "";
+
+      if (live.status === "pending") {
+        statusHost.appendChild(
+          UI.h(
+            "div",
+            { class: "ask-now", "data-state": "pending" },
+            UI.h("div", { class: "ask-line" }, UI.h("span", { class: "spinner" }), UI.h("span", { text: "Pantry is working on it..." })),
+            live.text ? UI.h("div", { class: "ask-q", text: live.text }) : null
+          )
+        );
+      } else if (live.status === "done" || live.status === "error") {
+        statusHost.appendChild(
+          UI.h(
+            "div",
+            { class: "ask-now", "data-state": live.status },
+            live.text ? UI.h("div", { class: "ask-q", text: live.text }) : null,
+            UI.h("div", { class: "ask-a", text: live.reply || (live.status === "error" ? "Pantry couldn't answer that." : "") })
+          )
+        );
+      }
+
+      const turns = [];
+      const history = Array.isArray(stored.history) ? stored.history : [];
+      history.forEach(function (h) {
+        if (!h || typeof h !== "object") return;
+        if (!h.text && !h.reply) return;
+        turns.push(h);
+      });
+      /* The previous answer stays visible while a new question is in flight,
+         even if Pantry hasn't copied it into history yet. */
+      if (stored.status === "done" && stored.reply && stored.requestId !== live.requestId) {
+        const already = turns.some(function (h) { return h.text === stored.text && h.reply === stored.reply; });
+        if (!already) turns.push({ text: stored.text, reply: stored.reply, askedAt: stored.askedAt, repliedAt: stored.repliedAt });
+      }
+      const recent = turns.slice(-20).reverse().filter(function (h) {
+        return !(live.status === "done" && h.text === live.text && h.reply === live.reply);
+      });
+      if (!recent.length) return;
+      historyHost.appendChild(UI.h("div", { class: "tiny muted", text: "Recent" }));
+      recent.forEach(function (h) {
+        const stamp = when(h.repliedAt || h.askedAt);
+        historyHost.appendChild(
+          UI.h(
+            "div",
+            { class: "ask-turn" },
+            h.text ? UI.h("div", { class: "ask-q", text: h.text }) : null,
+            h.reply ? UI.h("div", { class: "ask-a", text: h.reply }) : null,
+            stamp ? UI.h("div", { class: "tiny muted", text: stamp }) : null
+          )
+        );
+      });
+    }
+
+    async function send() {
+      const text = box.value.trim();
+      if (!text) {
+        UI.toast("Say something to Pantry first.");
+        return;
+      }
+      stopMic();
+      sendBtn.disabled = true;
+      try {
+        const res = await fetch("/api/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: text }),
+        });
+        let data = {};
+        try { data = await res.json(); } catch (e) { data = {}; }
+        if (!res.ok || !data || data.ok !== true) {
+          const message = (data && data.error) || "Pantry couldn't take that.";
+          if (data && data.requestId) {
+            localView = { status: data.status || "error", requestId: data.requestId, text: text, reply: message };
+            paint();
+          } else {
+            UI.toast(message);
+          }
+        } else {
+          box.value = "";
+          localView = { status: "pending", requestId: data.requestId, text: text, reply: "" };
+          paint();
+        }
+        if (Store.sync) Store.sync();
+      } catch (e) {
+        UI.toast("Couldn't reach Pantry. Try again.");
+      }
+      sendBtn.disabled = false;
+    }
+
+    paint();
+    off = Store.on(paint);
+
+    openSheet = UI.sheet({
+      title: "Ask Pantry",
+      body: UI.h(
+        "div",
+        { class: "stack" },
+        UI.h("p", { class: "tiny muted", text: "Change a usual, name the exact product, or ask anything else about the kitchen." }),
+        box,
+        UI.h("div", { class: "btn-row" }, micBtn, sendBtn),
+        statusHost,
+        historyHost
+      ),
+      onClose: function () {
+        openSheet = null;
+        stopMic();
+        off();
+      },
+    });
+  }
+
+  return { mount: mount, open: open };
 })();
 
 
@@ -16440,6 +17067,9 @@ function watchMidnight() {
 
 async function boot() {
   buildTabBar();
+  /* Ask Pantry sits on every screen. The sheet reads docs.assistant, which
+     the existing poll already refreshes. */
+  if (typeof Assistant !== "undefined") Assistant.mount();
   Router.mount(document.getElementById("main"));
   Store.on(Router.refresh);
 

@@ -77,6 +77,7 @@ editing the app and shipping it are the same act.
 | `GET /api/hub/version` | change token, so phones poll cheaply |
 | `GET /api/hub/weather` | backyard sensor (if fresh) + Open-Meteo forecast (cached 10 min) |
 | `POST /api/sensor` | the Surface's AcuRite reading |
+| `POST /api/assistant` | `{text}` asks Pantry. About 10 a minute per IP, no PIN. Needs `GROK_WEBHOOK_URL` and `GROK_WEBHOOK_KEY` |
 | `GET /api/prices` | Meijer vs ALDI prices from `public/prices.json` (the nightly sweep; every push carries the latest) |
 | `POST /api/import` | `{url}` → the recipe on that page (schema.org Recipe block: name, photo, ingredients, steps, time, servings, author). Follows a Pinterest pin to its blog when it can. |
 | `GET /manifest.webmanifest` | so phones install it as an app |
@@ -96,9 +97,97 @@ Grocery list → **Build my carts**. That writes `docs.cart` with the items
 routed to the cheaper store. A Claude session on Chad's PC (see
 `CART-WATCHER.md`) picks it up at 7:12am and 5:12pm, fills the Meijer and ALDI
 carts with Claude-in-Chrome, and writes the cart links back — they show up on
-the grocery tab as two buttons. Never checks out.
+the grocery tab as two buttons. Never checks out. The builder reads
+`docs.picks` first and buys the saved product at that store, falling back
+to the cheapest only when there is no pick or it is out of stock. See
+`CART-WATCHER.md`.
 
-Storage is **Deno KV**: one key per document and per item, strongly
+## Ask Pantry
+
+A floating **Ask Pantry** button on every screen posts `{ "text": "..." }`
+to `POST /api/assistant`. There is no PIN.
+
+The server keeps an in-memory limit of about 10 requests a minute per IP
+(429 after that). It merges `docs.assistant` to:
+
+```json
+{ "status": "pending", "requestId": "…", "text": "…", "askedAt": "…" }
+```
+
+and then POSTs `{ "requestId", "text", "askedAt", "appUrl" }` to
+`GROK_WEBHOOK_URL` with header `Authorization: Bearer <GROK_WEBHOOK_KEY>`.
+`appUrl` is this app's public address, so Pantry knows where to write back.
+
+Pantry answers later by merging `docs.assistant` (the ordinary
+`POST /api/hub` op, no PIN):
+
+```json
+{
+  "status": "done",
+  "requestId": "…",
+  "reply": "…",
+  "repliedAt": "…",
+  "history": [ { "text": "…", "reply": "…", "askedAt": "…", "repliedAt": "…" } ]
+}
+```
+
+`status` is `"done"` or `"error"`. `history` is the last 20 turns and
+**replaces the whole array** (merges do not append arrays), so send the
+whole list each time. When someone asks a new question, the server also
+keeps the previous done reply on that list so it stays visible until
+Pantry writes the next one. The phone already polls, so the sheet switches
+from "Pantry is working on it..." to the reply on its own, and shows that
+recent history underneath.
+
+If either env var is missing, the route returns 503 with a clear message
+and merges `status: "error"` plus a short `reply`. A webhook that does not
+answer turns the same question into `status: "error"` as well.
+
+### Env vars
+
+Set these in the Deno Deploy project settings. They do not belong in the
+repo.
+
+| Name | What |
+|---|---|
+| `GROK_WEBHOOK_URL` | Where `/api/assistant` POSTs `{requestId, text, askedAt, appUrl}`. Must be `http` or `https`. |
+| `GROK_WEBHOOK_KEY` | Sent as `Authorization: Bearer <key>`. |
+
+## Our usuals (`docs.picks`)
+
+Kenzie taps **usual** on a grocery row (or opens **Our usuals** from the
+grocery list) and types the exact product she buys at Meijer, ALDI, and
+Costco, plus an optional link and a note. The cart builder and the price
+sweep both read this before they guess. When she asks Pantry to change a
+usual, Pantry writes this doc.
+
+The key is the item name lowercased, with the text in parentheses removed,
+then with the spaces collapsed. `Shredded Cheddar (8 oz)` is
+`shredded cheddar`.
+
+```json
+{
+  "shredded cheddar": {
+    "label": "Shredded cheddar",
+    "meijer": { "name": "Tillamook sharp cheddar 8 oz", "url": "https://www.meijer.com/..." },
+    "aldi": { "name": "Happy Farms sharp cheddar" },
+    "costco": { "name": "Tillamook sharp cheddar, 2 lb" },
+    "note": "the sharp one, not mild",
+    "updatedAt": "2026-11-30T18:00:00.000Z"
+  }
+}
+```
+
+A store object needs a `name`; `url` is optional and only useful when it is
+`http` or `https`. Merge a store to `null` to clear it, or merge the item
+key to `null` to forget the usual. The cart buys the saved product at the
+store it is filling, and falls back to the cheapest only when that store
+has no pick or the picked product is out of stock. The nightly price sweep
+prices the picked Meijer or ALDI product when one exists.
+
+## Storage
+
+Deno KV holds one key per document and per item. It is strongly
 consistent, so an edit on one phone is visible to the other on its next poll
 (every 5 seconds, plus immediately when a phone wakes up).
 
