@@ -91,8 +91,8 @@ function watchMidnight() {
 
 async function boot() {
   buildTabBar();
-  /* Ask Pantry sits on every screen. The sheet reads docs.assistant, which
-     the existing poll already refreshes. */
+  /* Dashboard Bot sits on every screen. The sheet reads docs.assistant,
+     which the existing poll already refreshes. */
   if (typeof Assistant !== "undefined") Assistant.mount();
   Router.mount(document.getElementById("main"));
   Store.on(Router.refresh);

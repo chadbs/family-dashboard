@@ -1,11 +1,36 @@
 # The cart watcher — filling Meijer and ALDI carts from the family app
 
-The family app has a **Build my carts** button on the grocery list. Tapping it
-writes a request into the app. Something with a real browser signed in as
-Kenzie has to turn that request into filled carts — that is this watcher, a
-Claude session on Chad's main PC using Claude-in-Chrome, exactly as the old
-wall pipeline worked. The only thing that moved is *where the request lives*:
-the hosted app instead of the Surface.
+The family app has two ways to ask for carts.
+
+**Build cart**, near the top of the grocery list, is the live trigger.
+After a confirm ("Rebuild the store carts from this list?"), the app
+POSTs to `https://solanyk-house.chadbs.deno.net/api/assistant`:
+
+```json
+{
+  "text": "Build the grocery carts now from the current grocery list, following cloud/CART-WATCHER.md (use docs.picks usuals first). Do not check out.",
+  "kind": "cart"
+}
+```
+
+The same per-IP rate limit as any other Dashboard Bot question applies.
+The server forwards `kind` on the webhook body
+`{requestId, text, kind, askedAt, appUrl}` and merges `docs.cart` to
+`{status: "pending", requestedAt, requestId}`. The button then says
+"Building cart..." until you merge `status: "building"` and, when finished,
+`status: "done"` with `summary` and `links` (or `status: "error"` with a
+one-line `summary`). It does not check out.
+
+If `docs.cart.items` is missing or empty, build from `colls.grocery`:
+skip anything with `done` or `skip`, and still read `docs.picks` first.
+
+**Build my carts**, lower on the same list, writes the item list straight
+into `docs.cart` for the 7:12am and 5:12pm run. Something with a real
+browser signed in as Kenzie has to turn either request into filled carts —
+that is this watcher, a Claude session on Chad's main PC using
+Claude-in-Chrome, exactly as the old wall pipeline worked. The only thing
+that moved is *where the request lives*: the hosted app instead of the
+Surface.
 
 Run this from a Claude session on the main PC (a session cron at 7:12am and
 5:12pm is the usual rhythm). It is session-scoped: re-create it in each new
@@ -67,8 +92,8 @@ buys on a Costco trip; it is not a reason to skip the Meijer or ALDI item.
 If the only pick is at the other store, fall back to the cheapest at the
 store you are filling.
 
-When Kenzie asks Pantry (the Ask Pantry button, `docs.assistant`) to change
-a usual, Pantry writes `docs.picks` with a merge. A store set to `null`
+When Kenzie asks Dashboard Bot (`docs.assistant`) to change a usual, the
+bot writes `docs.picks` with a merge. A store set to `null`
 clears that store. An item key set to `null` forgets the usual. Read picks
 fresh so a change she just made is the one you buy.
 
@@ -107,6 +132,10 @@ store/pickup before adding, since ALDI defaults to a delivery ZIP.
 > store and stop — never build a guest cart. Never type a password; a human
 > signs in once and the session persists.
 >
+> **Build cart** (kind `"cart"`) may have left `items` empty. If so, take
+> the list from `colls.grocery` and skip anything `done` or `skip`. Do not
+> check out.
+>
 > Then read `docs.picks` before you search. The key is the item name
 > lowercased, parentheticals removed, spaces collapsed (`shredded cheddar`).
 > For the store you are filling, buy that store's saved product
@@ -115,7 +144,7 @@ store/pickup before adding, since ALDI defaults to a delivery ZIP.
 > `pref`, then the cheapest suitable product, only when that store has no
 > pick or the picked product is out of stock. A Costco-only pick does not
 > skip the Meijer or ALDI item — fall back to the cheapest there. When
-> Kenzie asks Pantry via the assistant to change a usual, Pantry writes
+> Kenzie asks Dashboard Bot to change a usual, the bot writes
 > `docs.picks`; read it fresh at the start so you buy what she just said.
 >
 > Fill the carts with Claude-in-Chrome:

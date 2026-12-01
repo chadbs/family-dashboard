@@ -77,7 +77,7 @@ credible match.
 
 Costco picks (`costco`) are not part of this Meijer/ALDI sweep.
 
-When Kenzie asks Pantry via the assistant to change a usual, Pantry writes
+When Kenzie asks Dashboard Bot to change a usual, the bot writes
 `docs.picks`. Price whatever is saved at the time of the sweep.
 
 ## What to price, and on what basis

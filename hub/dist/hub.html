@@ -1567,6 +1567,13 @@ body.display-mode .word-verse { font-size: 1.35rem; }
 .cart-links { display: flex; gap: 8px; flex-wrap: wrap; }
 .cart-links .btn { flex: 1; min-width: 140px; }
 
+.build-cart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.build-cart .cs-sub { font-size: 0.83rem; color: var(--ink-2); }
+
 /* What is already on this day, at the top of the picker, with the way to
    take it off right next to it. */
 .planned-now {
@@ -1611,7 +1618,7 @@ body.display-mode .word-verse { font-size: 1.35rem; }
 
 
 /* ==== css/25-assistant.css ==== */
-/* Ask Pantry — a button on every screen, and the sheet it opens. */
+/* Dashboard Bot — a button on every screen, and the sheet it opens. */
 
 /* Top corner, so it never sits on Build my carts or the verse at the
    bottom of a phone screen. The page title stays on the left. */
@@ -1635,7 +1642,7 @@ body.display-mode .word-verse { font-size: 1.35rem; }
 .ask-pantry:active { transform: translateY(1px); }
 
 @media (max-width: 899px) {
-  body:has(.ask-pantry) .page-head { padding-right: 132px; }
+  body:has(.ask-pantry) .page-head { padding-right: 156px; }
 }
 @media (min-width: 900px) {
   .ask-pantry { top: 22px; right: 24px; }
@@ -8790,8 +8797,8 @@ const Word = (function () {
 
   /* docs.picks is keyed by this. Parenthetical notes ("8 oz", "3 gallons")
      are not part of the item, so "Shredded cheddar (8 oz)" and
-     "shredded cheddar" are the same usual. Pantry and the cart builder
-     use this same rule. */
+     "shredded cheddar" are the same usual. Dashboard Bot and the cart
+     builder use this same rule. */
   function itemKey(name) {
     return String(name || "")
       .toLowerCase()
@@ -9712,6 +9719,95 @@ const Word = (function () {
     off = Store.on(function () { sheet.setBody(body()); });
   }
 
+  /* Build cart asks Dashboard Bot to fill the store carts. The button
+     follows docs.cart, which the poll already refreshes. */
+  var CART_BUILD_TEXT = "Build the grocery carts now from the current grocery list, following cloud/CART-WATCHER.md (use docs.picks usuals first). Do not check out.";
+
+  function cartStoreLinks(c) {
+    if (!c.links || (!c.links.meijer && !c.links.aldi)) return null;
+    return UI.h(
+      "div",
+      { class: "cart-links" },
+      c.links.meijer ? UI.h("a", { class: "btn btn-primary", href: c.links.meijer, target: "_blank", rel: "noopener noreferrer" }, "Open Meijer cart") : null,
+      c.links.aldi ? UI.h("a", { class: "btn", href: c.links.aldi, target: "_blank", rel: "noopener noreferrer" }, "Open ALDI cart") : null
+    );
+  }
+
+  function sendCartBuild() {
+    if (UI.state.cartBuildSending) return;
+    UI.state.cartBuildSending = true;
+    Router.refresh();
+    fetch("/api/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: CART_BUILD_TEXT, kind: "cart" }),
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: res.ok, data: {} }; });
+    }).then(function (out) {
+      const data = out.data || {};
+      if (!out.ok || data.ok !== true) {
+        UI.toast(data.error || "Dashboard Bot couldn't take that.");
+      } else {
+        Store.mergeDoc("cart", { status: "pending", requestedAt: new Date().toISOString(), requestId: data.requestId });
+      }
+      if (Store.sync) Store.sync();
+    }).catch(function () {
+      UI.toast("Couldn't reach Dashboard Bot. Try again.");
+    }).then(function () {
+      UI.state.cartBuildSending = false;
+      Router.refresh();
+    });
+  }
+
+  function confirmBuildCart() {
+    const c = Store.get("cart") || {};
+    if (UI.state.cartBuildSending || c.status === "pending" || c.status === "building") return;
+    UI.confirm("Rebuild the store carts from this list?", {
+      title: "Build cart",
+      confirmText: "Build cart",
+    }).then(function (ok) {
+      if (ok) sendCartBuild();
+    });
+  }
+
+  function buildCartBlock() {
+    const c = Store.get("cart") || {};
+    const busy = !!UI.state.cartBuildSending || c.status === "pending" || c.status === "building";
+    const kids = [
+      UI.h(
+        "button",
+        {
+          class: "btn btn-primary btn-block",
+          type: "button",
+          disabled: busy ? true : null,
+          on: { click: confirmBuildCart },
+        },
+        UI.icon("cart"),
+        busy ? "Building cart..." : "Build cart"
+      ),
+    ];
+    if (!busy && c.status === "done") {
+      if (c.summary) kids.push(UI.h("div", { class: "cs-sub", text: c.summary }));
+      const links = cartStoreLinks(c);
+      if (links) kids.push(links);
+    } else if (!busy && c.status === "error") {
+      kids.push(UI.h("div", { class: "cs-sub", text: c.summary || "The cart build hit a snag." }));
+    }
+    /* This block is the status on the hosted app, so the older card below
+       the list is not also shown. Keep its cancel and dismiss here. */
+    if (busy || c.status) {
+      const finished = !busy && (c.status === "done" || c.status === "error");
+      kids.push(
+        UI.h(
+          "button",
+          { class: "btn btn-sm", type: "button", on: { click: function () { Cart.clear(); UI.toast(finished ? "Cleared the cart order." : "Cancelled the cart order."); } } },
+          finished ? "Dismiss" : "Cancel the order"
+        )
+      );
+    }
+    return UI.h("div", { class: "build-cart", "data-state": busy ? "pending" : (c.status || "") }, kids);
+  }
+
   function renderGroceryTab() {
     const wrap = UI.h("div", { class: "stack" });
 
@@ -9765,6 +9861,10 @@ const Word = (function () {
       )
     );
 
+    /* Near the top, whether the list is empty or full. The hosted app is
+       the one that can ask Dashboard Bot. */
+    if (Store.mode === "server") wrap.appendChild(buildCartBlock());
+
     const items = Store.list("grocery");
     if (!items.length) {
       wrap.appendChild(
@@ -9784,8 +9884,11 @@ const Word = (function () {
     Prices.load();
     if (!UI.state.groceryBy) UI.state.groceryBy = "store";
 
-    const status = cartStatusCard();
-    if (status) wrap.appendChild(status);
+    /* On the hosted app the Build cart block at the top already shows this. */
+    if (Store.mode !== "server") {
+      const status = cartStatusCard();
+      if (status) wrap.appendChild(status);
+    }
 
     const seg = UI.h(
       "div",
@@ -9897,13 +10000,13 @@ const Word = (function () {
 
 /* ==== js/25-assistant.js ========================================================= */
 /* ============================================================
-   Ask Pantry — a floating button on every screen.
+   Dashboard Bot — a floating button on every screen.
 
-   The sheet posts {text} to /api/assistant. Pantry (an outside
-   agent) answers later by merging docs.assistant, and this sheet
-   picks that up from the store poll that is already running.
-   The mic uses the browser's speech recognition and stays hidden
-   where the browser doesn't have it.
+   The sheet posts {text} to /api/assistant. The bot answers later
+   by merging docs.assistant, and this sheet picks that up from the
+   store poll that is already running. The mic uses the browser's
+   speech recognition and stays hidden where the browser doesn't
+   have it.
    ============================================================ */
 
 const Assistant = (function () {
@@ -9932,7 +10035,7 @@ const Assistant = (function () {
       UI.h(
         "button",
         { class: "ask-pantry", type: "button", on: { click: open } },
-        "Ask Pantry"
+        "Dashboard Bot"
       )
     );
   }
@@ -9944,7 +10047,7 @@ const Assistant = (function () {
       class: "textarea",
       rows: "3",
       maxlength: "2000",
-      placeholder: "The cheese wasn't our usual — next time get Tillamook sharp cheddar",
+      placeholder: "Ask about a usual, the house, or what's for dinner",
     });
     const statusHost = UI.h("div", { class: "ask-status", "aria-live": "polite" });
     const historyHost = UI.h("div", { class: "ask-history" });
@@ -10036,7 +10139,7 @@ const Assistant = (function () {
           UI.h(
             "div",
             { class: "ask-now", "data-state": "pending" },
-            UI.h("div", { class: "ask-line" }, UI.h("span", { class: "spinner" }), UI.h("span", { text: "Pantry is working on it..." })),
+            UI.h("div", { class: "ask-line" }, UI.h("span", { class: "spinner" }), UI.h("span", { text: "Dashboard Bot is working on it..." })),
             live.text ? UI.h("div", { class: "ask-q", text: live.text }) : null
           )
         );
@@ -10046,7 +10149,7 @@ const Assistant = (function () {
             "div",
             { class: "ask-now", "data-state": live.status },
             live.text ? UI.h("div", { class: "ask-q", text: live.text }) : null,
-            UI.h("div", { class: "ask-a", text: live.reply || (live.status === "error" ? "Pantry couldn't answer that." : "") })
+            UI.h("div", { class: "ask-a", text: live.reply || (live.status === "error" ? "Dashboard Bot couldn't answer that." : "") })
           )
         );
       }
@@ -10059,7 +10162,7 @@ const Assistant = (function () {
         turns.push(h);
       });
       /* The previous answer stays visible while a new question is in flight,
-         even if Pantry hasn't copied it into history yet. */
+         even if the bot hasn't copied it into history yet. */
       if (stored.status === "done" && stored.reply && stored.requestId !== live.requestId) {
         const already = turns.some(function (h) { return h.text === stored.text && h.reply === stored.reply; });
         if (!already) turns.push({ text: stored.text, reply: stored.reply, askedAt: stored.askedAt, repliedAt: stored.repliedAt });
@@ -10086,7 +10189,7 @@ const Assistant = (function () {
     async function send() {
       const text = box.value.trim();
       if (!text) {
-        UI.toast("Say something to Pantry first.");
+        UI.toast("Say something to Dashboard Bot first.");
         return;
       }
       stopMic();
@@ -10100,7 +10203,7 @@ const Assistant = (function () {
         let data = {};
         try { data = await res.json(); } catch (e) { data = {}; }
         if (!res.ok || !data || data.ok !== true) {
-          const message = (data && data.error) || "Pantry couldn't take that.";
+          const message = (data && data.error) || "Dashboard Bot couldn't take that.";
           if (data && data.requestId) {
             localView = { status: data.status || "error", requestId: data.requestId, text: text, reply: message };
             paint();
@@ -10114,7 +10217,7 @@ const Assistant = (function () {
         }
         if (Store.sync) Store.sync();
       } catch (e) {
-        UI.toast("Couldn't reach Pantry. Try again.");
+        UI.toast("Couldn't reach Dashboard Bot. Try again.");
       }
       sendBtn.disabled = false;
     }
@@ -10123,11 +10226,11 @@ const Assistant = (function () {
     off = Store.on(paint);
 
     openSheet = UI.sheet({
-      title: "Ask Pantry",
+      title: "Dashboard Bot",
       body: UI.h(
         "div",
         { class: "stack" },
-        UI.h("p", { class: "tiny muted", text: "Change a usual, name the exact product, or ask anything else about the kitchen." }),
+        UI.h("p", { class: "tiny muted", text: "Ask about the house, a usual, a chore, or anything else." }),
         box,
         UI.h("div", { class: "btn-row" }, micBtn, sendBtn),
         statusHost,
@@ -17072,8 +17175,8 @@ function watchMidnight() {
 
 async function boot() {
   buildTabBar();
-  /* Ask Pantry sits on every screen. The sheet reads docs.assistant, which
-     the existing poll already refreshes. */
+  /* Dashboard Bot sits on every screen. The sheet reads docs.assistant,
+     which the existing poll already refreshes. */
   if (typeof Assistant !== "undefined") Assistant.mount();
   Router.mount(document.getElementById("main"));
   Store.on(Router.refresh);

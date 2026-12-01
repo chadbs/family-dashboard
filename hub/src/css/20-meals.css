@@ -118,6 +118,13 @@
 .cart-links { display: flex; gap: 8px; flex-wrap: wrap; }
 .cart-links .btn { flex: 1; min-width: 140px; }
 
+.build-cart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.build-cart .cs-sub { font-size: 0.83rem; color: var(--ink-2); }
+
 /* What is already on this day, at the top of the picker, with the way to
    take it off right next to it. */
 .planned-now {

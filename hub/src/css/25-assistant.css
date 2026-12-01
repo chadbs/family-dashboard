@@ -1,4 +1,4 @@
-/* Ask Pantry — a button on every screen, and the sheet it opens. */
+/* Dashboard Bot — a button on every screen, and the sheet it opens. */
 
 /* Top corner, so it never sits on Build my carts or the verse at the
    bottom of a phone screen. The page title stays on the left. */
@@ -22,7 +22,7 @@
 .ask-pantry:active { transform: translateY(1px); }
 
 @media (max-width: 899px) {
-  body:has(.ask-pantry) .page-head { padding-right: 132px; }
+  body:has(.ask-pantry) .page-head { padding-right: 156px; }
 }
 @media (min-width: 900px) {
   .ask-pantry { top: 22px; right: 24px; }

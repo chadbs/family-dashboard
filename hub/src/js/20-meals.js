@@ -494,8 +494,8 @@
 
   /* docs.picks is keyed by this. Parenthetical notes ("8 oz", "3 gallons")
      are not part of the item, so "Shredded cheddar (8 oz)" and
-     "shredded cheddar" are the same usual. Pantry and the cart builder
-     use this same rule. */
+     "shredded cheddar" are the same usual. Dashboard Bot and the cart
+     builder use this same rule. */
   function itemKey(name) {
     return String(name || "")
       .toLowerCase()
@@ -1416,6 +1416,95 @@
     off = Store.on(function () { sheet.setBody(body()); });
   }
 
+  /* Build cart asks Dashboard Bot to fill the store carts. The button
+     follows docs.cart, which the poll already refreshes. */
+  var CART_BUILD_TEXT = "Build the grocery carts now from the current grocery list, following cloud/CART-WATCHER.md (use docs.picks usuals first). Do not check out.";
+
+  function cartStoreLinks(c) {
+    if (!c.links || (!c.links.meijer && !c.links.aldi)) return null;
+    return UI.h(
+      "div",
+      { class: "cart-links" },
+      c.links.meijer ? UI.h("a", { class: "btn btn-primary", href: c.links.meijer, target: "_blank", rel: "noopener noreferrer" }, "Open Meijer cart") : null,
+      c.links.aldi ? UI.h("a", { class: "btn", href: c.links.aldi, target: "_blank", rel: "noopener noreferrer" }, "Open ALDI cart") : null
+    );
+  }
+
+  function sendCartBuild() {
+    if (UI.state.cartBuildSending) return;
+    UI.state.cartBuildSending = true;
+    Router.refresh();
+    fetch("/api/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: CART_BUILD_TEXT, kind: "cart" }),
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: res.ok, data: {} }; });
+    }).then(function (out) {
+      const data = out.data || {};
+      if (!out.ok || data.ok !== true) {
+        UI.toast(data.error || "Dashboard Bot couldn't take that.");
+      } else {
+        Store.mergeDoc("cart", { status: "pending", requestedAt: new Date().toISOString(), requestId: data.requestId });
+      }
+      if (Store.sync) Store.sync();
+    }).catch(function () {
+      UI.toast("Couldn't reach Dashboard Bot. Try again.");
+    }).then(function () {
+      UI.state.cartBuildSending = false;
+      Router.refresh();
+    });
+  }
+
+  function confirmBuildCart() {
+    const c = Store.get("cart") || {};
+    if (UI.state.cartBuildSending || c.status === "pending" || c.status === "building") return;
+    UI.confirm("Rebuild the store carts from this list?", {
+      title: "Build cart",
+      confirmText: "Build cart",
+    }).then(function (ok) {
+      if (ok) sendCartBuild();
+    });
+  }
+
+  function buildCartBlock() {
+    const c = Store.get("cart") || {};
+    const busy = !!UI.state.cartBuildSending || c.status === "pending" || c.status === "building";
+    const kids = [
+      UI.h(
+        "button",
+        {
+          class: "btn btn-primary btn-block",
+          type: "button",
+          disabled: busy ? true : null,
+          on: { click: confirmBuildCart },
+        },
+        UI.icon("cart"),
+        busy ? "Building cart..." : "Build cart"
+      ),
+    ];
+    if (!busy && c.status === "done") {
+      if (c.summary) kids.push(UI.h("div", { class: "cs-sub", text: c.summary }));
+      const links = cartStoreLinks(c);
+      if (links) kids.push(links);
+    } else if (!busy && c.status === "error") {
+      kids.push(UI.h("div", { class: "cs-sub", text: c.summary || "The cart build hit a snag." }));
+    }
+    /* This block is the status on the hosted app, so the older card below
+       the list is not also shown. Keep its cancel and dismiss here. */
+    if (busy || c.status) {
+      const finished = !busy && (c.status === "done" || c.status === "error");
+      kids.push(
+        UI.h(
+          "button",
+          { class: "btn btn-sm", type: "button", on: { click: function () { Cart.clear(); UI.toast(finished ? "Cleared the cart order." : "Cancelled the cart order."); } } },
+          finished ? "Dismiss" : "Cancel the order"
+        )
+      );
+    }
+    return UI.h("div", { class: "build-cart", "data-state": busy ? "pending" : (c.status || "") }, kids);
+  }
+
   function renderGroceryTab() {
     const wrap = UI.h("div", { class: "stack" });
 
@@ -1469,6 +1558,10 @@
       )
     );
 
+    /* Near the top, whether the list is empty or full. The hosted app is
+       the one that can ask Dashboard Bot. */
+    if (Store.mode === "server") wrap.appendChild(buildCartBlock());
+
     const items = Store.list("grocery");
     if (!items.length) {
       wrap.appendChild(
@@ -1488,8 +1581,11 @@
     Prices.load();
     if (!UI.state.groceryBy) UI.state.groceryBy = "store";
 
-    const status = cartStatusCard();
-    if (status) wrap.appendChild(status);
+    /* On the hosted app the Build cart block at the top already shows this. */
+    if (Store.mode !== "server") {
+      const status = cartStatusCard();
+      if (status) wrap.appendChild(status);
+    }
 
     const seg = UI.h(
       "div",

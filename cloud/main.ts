@@ -18,7 +18,7 @@
  *   GET  /api/hub/version     change token, for cheap polling
  *   GET  /api/hub/weather     backyard sensor + Open-Meteo forecast
  *   POST /api/sensor          the Surface pushes AcuRite readings here
- *   POST /api/assistant       {text} → ask Pantry (no PIN; rate-limited)
+ *   POST /api/assistant       {text, kind?} → ask Dashboard Bot (no PIN; rate-limited)
  *
  * There is no authentication, by the family's explicit choice: the whole point
  * is that Kenzie opens a link and it works. Anyone with the URL can read and
@@ -708,7 +708,7 @@ async function vendor(name: string, req: Request): Promise<Response> {
   return new Response(audioBody(gzip ? hit.gz : hit.raw), { headers });
 }
 
-/* ---------- Ask Pantry ---------- */
+/* ---------- Dashboard Bot ---------- */
 
 /* In memory, per isolate. A deploy restart clears it, which is what
    "about 10 a minute" means for a family — not a durable lockout. */
@@ -753,7 +753,7 @@ async function mergeAssistant(patch: Obj) {
   const cur = await kv.get<Obj>(path);
   const prev = isObj(cur.value) ? cur.value : {};
   /* A new question replaces reply/text. Keep the previous answer on the
-     history list so the sheet still shows it. Pantry's own history, sent
+     history list so the sheet still shows it. The bot's own history, sent
      later, replaces this array wholesale. */
   let next = patch;
   const prevReply = typeof prev.reply === "string" ? prev.reply.trim() : "";
@@ -775,22 +775,38 @@ async function mergeAssistant(patch: Obj) {
   await bumpVersion();
 }
 
-/* {text} in, a pending question in docs.assistant, then a POST to Pantry.
-   Pantry writes the reply back later through the ordinary hub merge.
-   No PIN — same rule as the rest of the house. */
+/* kind is optional. "cart" is the grocery Build cart button: the same
+   webhook, plus a pending docs.cart so the list can show progress. */
+function assistantKind(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const kind = raw.trim().toLowerCase();
+  return /^[a-z0-9_-]{1,32}$/.test(kind) ? kind : "";
+}
+
+async function mergeCart(patch: Obj) {
+  const path = ["hub", "docs", "cart"];
+  const cur = await kv.get<Obj>(path);
+  await kv.set(path, merge(cur.value, patch));
+  await bumpVersion();
+}
+
+/* {text, kind?} in, a pending question in docs.assistant, then a POST to
+   Dashboard Bot. The bot writes the reply back later through the ordinary
+   hub merge. No PIN — same rule as the rest of the house. */
 async function assistant(req: Request): Promise<Response> {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  let body: { text?: unknown };
+  let body: { text?: unknown; kind?: unknown };
   try {
     body = await req.json();
   } catch {
     return json({ ok: false, error: "invalid json" }, 400);
   }
   const text = typeof body?.text === "string" ? body.text.trim() : "";
-  if (!text) return json({ ok: false, error: "Say something to Pantry first." }, 400);
+  const kind = assistantKind(body?.kind);
+  if (!text) return json({ ok: false, error: "Say something to Dashboard Bot first." }, 400);
   if (text.length > 2000) {
-    return json({ ok: false, error: "That's too long for Pantry. Keep it to a few sentences." }, 400);
+    return json({ ok: false, error: "That's too long for Dashboard Bot. Keep it to a few sentences." }, 400);
   }
   if (assistantLimited(clientIp(req))) {
     return json({ ok: false, error: "Too many questions. Give it a minute." }, 429);
@@ -804,10 +820,10 @@ async function assistant(req: Request): Promise<Response> {
 
   if (!hookOk || !hookKey) {
     const reply = !hookOk && !hookKey
-      ? "Ask Pantry isn't set up yet. GROK_WEBHOOK_URL and GROK_WEBHOOK_KEY need to be set on the server."
+      ? "Dashboard Bot isn't set up yet. GROK_WEBHOOK_URL and GROK_WEBHOOK_KEY need to be set on the server."
       : !hookOk
-        ? "Ask Pantry isn't set up yet. GROK_WEBHOOK_URL needs to be an http(s) URL on the server."
-        : "Ask Pantry isn't set up yet. GROK_WEBHOOK_KEY needs to be set on the server.";
+        ? "Dashboard Bot isn't set up yet. GROK_WEBHOOK_URL needs to be an http(s) URL on the server."
+        : "Dashboard Bot isn't set up yet. GROK_WEBHOOK_KEY needs to be set on the server.";
     try {
       await mergeAssistant({
         status: "error",
@@ -817,6 +833,9 @@ async function assistant(req: Request): Promise<Response> {
         reply,
         repliedAt: new Date().toISOString(),
       });
+      if (kind === "cart") {
+        await mergeCart({ status: "error", requestId, requestedAt: askedAt, summary: reply });
+      }
     } catch (e) {
       console.warn("assistant error-status write failed", (e as Error)?.message);
     }
@@ -832,6 +851,9 @@ async function assistant(req: Request): Promise<Response> {
       reply: "",
       repliedAt: "",
     });
+    if (kind === "cart") {
+      await mergeCart({ status: "pending", requestedAt: askedAt, requestId });
+    }
   } catch (e) {
     console.warn("assistant pending write failed", (e as Error)?.message);
     return json({ ok: false, error: "Couldn't save the question. Try again." }, 500);
@@ -850,16 +872,17 @@ async function assistant(req: Request): Promise<Response> {
       body: JSON.stringify({
         requestId,
         text,
+        kind,
         askedAt,
         appUrl: publicAppUrl(req),
       }),
     });
     try { await res.body?.cancel(); } catch { /* the status is what matters */ }
     if (res.status < 200 || res.status >= 300) {
-      failed = "Pantry didn't take the question. Try again in a minute.";
+      failed = "Dashboard Bot didn't take the question. Try again in a minute.";
     }
   } catch {
-    failed = "Pantry didn't get the question. Try again in a minute.";
+    failed = "Dashboard Bot didn't get the question. Try again in a minute.";
   }
 
   if (failed) {
@@ -872,13 +895,16 @@ async function assistant(req: Request): Promise<Response> {
         reply: failed,
         repliedAt: new Date().toISOString(),
       });
+      if (kind === "cart") {
+        await mergeCart({ status: "error", requestId, summary: failed });
+      }
     } catch (e) {
       console.warn("assistant webhook-error write failed", (e as Error)?.message);
     }
     return json({ ok: false, error: failed, requestId, status: "error" }, 502);
   }
 
-  return json({ ok: true, requestId, status: "pending" });
+  return json({ ok: true, requestId, status: "pending", kind });
 }
 
 /* ---------- the page ---------- */
@@ -961,7 +987,7 @@ async function handler(req: Request): Promise<Response> {
     });
   }
 
-  /* Ask Pantry. No PIN. Pantry replies later by merging docs.assistant. */
+  /* Dashboard Bot. No PIN. It replies later by merging docs.assistant. */
   if (p === "/api/assistant") {
     return await assistant(req);
   }
