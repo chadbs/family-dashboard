@@ -589,30 +589,7 @@
     return "$" + (Math.round(n * 100) / 100).toFixed(2);
   }
 
-  function cartItems() {
-    return Store.list("grocery").filter(function (it) { return !it.done && !it.skip; });
-  }
-
   const Cart = {
-    request: function () {
-      const items = cartItems();
-      if (!items.length) {
-        UI.toast("Nothing to order yet. Build the list first.");
-        return;
-      }
-      const week = Plan.week(new Date());
-      const dinners = DAY_KEYS.map(function (k) { return week[k] ? Plan.describe(week[k]).name : ""; }).filter(Boolean);
-      Store.setDoc("cart", {
-        status: "pending",
-        requestedAt: new Date().toISOString(),
-        week: Fmt.weekKey(new Date()),
-        items: items.map(function (it) { return { name: it.name, qty: it.qty || "", store: storeFor(it), pref: it.prefText || "" }; }),
-        dinners: dinners,
-        summary: "",
-        links: {},
-      });
-      UI.toast("Cart order sent. Chad's PC starts on it at 7:12 or 5:12.");
-    },
     clear: function () {
       Store.setDoc("cart", {});
     },
@@ -1598,7 +1575,6 @@
     wrap.appendChild(UI.h("div", { class: "card" }, groceryGroups(items)));
 
     const doneN = items.filter(function (i) { return i.done; }).length;
-    const toOrder = cartItems().length;
     wrap.appendChild(
       UI.h(
         "div",
@@ -1607,18 +1583,6 @@
         UI.h("button", { class: "btn btn-danger btn-sm", type: "button", on: { click: openClearSheet } }, "Clear the list")
       )
     );
-
-    const c = Store.get("cart") || {};
-    if (Store.mode === "server" && toOrder && (!c.status || c.status === "done" || c.status === "error")) {
-      wrap.appendChild(
-        UI.h(
-          "button",
-          { class: "btn btn-primary btn-block", type: "button", on: { click: function () { Cart.request(); } } },
-          UI.icon("cart"),
-          "Build my carts (" + toOrder + " item" + (toOrder === 1 ? "" : "s") + ")"
-        )
-      );
-    }
 
     wrap.appendChild(
       UI.h(

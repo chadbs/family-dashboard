@@ -1,10 +1,8 @@
 # The cart watcher — filling Meijer and ALDI carts from the family app
 
-The family app has two ways to ask for carts.
-
-**Build cart**, near the top of the grocery list, is the live trigger.
-After a confirm ("Rebuild the store carts from this list?"), the app
-POSTs to `https://solanyk-house.chadbs.deno.net/api/assistant`:
+**Build cart**, near the top of the grocery list, is how the family asks
+for carts. After a confirm ("Rebuild the store carts from this list?"),
+the app POSTs to `https://solanyk-house.chadbs.deno.net/api/assistant`:
 
 ```json
 {
@@ -21,16 +19,16 @@ The server forwards `kind` on the webhook body
 `status: "done"` with `summary` and `links` (or `status: "error"` with a
 one-line `summary`). It does not check out.
 
-If `docs.cart.items` is missing or empty, build from `colls.grocery`:
-skip anything with `done` or `skip`, and still read `docs.picks` first.
+If `docs.cart.items` is present, shop that list. Scheduled runs can still
+leave items there even though the app no longer writes them from a second
+button. If `items` is missing or empty, build from `colls.grocery`: skip
+anything with `done` or `skip`, and still read `docs.picks` first.
 
-**Build my carts**, lower on the same list, writes the item list straight
-into `docs.cart` for the 7:12am and 5:12pm run. Something with a real
-browser signed in as Kenzie has to turn either request into filled carts —
-that is this watcher, a Claude session on Chad's main PC using
-Claude-in-Chrome, exactly as the old wall pipeline worked. The only thing
-that moved is *where the request lives*: the hosted app instead of the
-Surface.
+Something with a real browser signed in as Kenzie has to turn the request
+into filled carts — that is this watcher, a Claude session on Chad's main
+PC using Claude-in-Chrome, exactly as the old wall pipeline worked. The
+only thing that moved is *where the request lives*: the hosted app instead
+of the Surface.
 
 Run this from a Claude session on the main PC (a session cron at 7:12am and
 5:12pm is the usual rhythm). It is session-scoped: re-create it in each new

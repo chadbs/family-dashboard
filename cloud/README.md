@@ -98,10 +98,10 @@ the store carts now. That posts `{text, kind: "cart"}` to `/api/assistant`,
 which merges `docs.cart` to `{status: "pending", requestedAt, requestId}`
 and sends `kind` on the webhook. The button says "Building cart..." while
 that is pending or building, then shows the summary and store links, or
-the error. **Build my carts** still writes the item list into `docs.cart`
-for the 7:12am and 5:12pm run. Either way the builder reads `docs.picks`
-first and buys the saved product, falling back to the cheapest only when
-there is no pick or it is out of stock. Never checks out. See
+the error. The builder reads `docs.picks` first and buys the saved
+product, falling back to the cheapest only when there is no pick or it is
+out of stock. A scheduled run may still find `docs.cart.items` from an
+older request and should use that list. Never checks out. See
 `CART-WATCHER.md`.
 
 ## Dashboard Bot
