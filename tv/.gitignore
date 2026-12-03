@@ -6,3 +6,5 @@ local.properties
 *.keystore
 app/src/main/assets/scripture.js
 dev/
+bunny/build/
+bunny/src/main/assets/

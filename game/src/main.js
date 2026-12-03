@@ -149,7 +149,7 @@ class App {
     };
     const lp = lastProfile();
     const start = Math.max(0, PROFILES.findIndex((p) => p.id === lp));
-    this.nav.set([...cards, $('btnMusic'), $('btnSfx')], start);
+    this.nav.set([...cards, $('btnMusic'), $('btnSfx')], start, { onBack: () => window.BunnyNative && window.BunnyNative.exit && window.BunnyNative.exit() });
     this.menuMusic();
   }
 

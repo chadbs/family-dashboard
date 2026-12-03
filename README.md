@@ -174,6 +174,7 @@ wall via the mirror) + on-demand lookups land in `data/prices.json` (local);
 | `scripts/weather-bridge.js` | rtl_433 → `data/weather.json`. |
 | `scripts/keep_push.py` / `keep-client.js` | Google Keep integration. |
 | `hub/` | The family app's source and build. Its own README, spec and contract. |
+| `game/` | **Bunny Express**, the kids' 3D satellite train game (three.js). `dist/` is the built game, served at `/game` and bundled into the Shield app `tv/bunny`. See game/README.md. |
 | `cloud/` | The hosted copy: `main.ts` for Deno Deploy, `endpoint.json` = its address, README = deploy steps. |
 | `scripts/sensor-push.js` + `setup-sensor-push.ps1` | The Surface sends the AcuRite reading to the app every 5 min. |
 | `scripts/setup-tunnel.ps1` | Older option: expose the Surface itself (Tailscale Funnel). Superseded by hosting; kept for a LAN-only fallback. |

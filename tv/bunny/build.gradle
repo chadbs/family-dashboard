@@ -1,0 +1,38 @@
+plugins {
+    id "com.android.application"
+}
+
+/* Bunny Express: the family train game, as its own Android TV app so it
+   gets its own tile on the home screen. The game itself is game/dist,
+   copied into the APK's assets at build time (build it with
+   `node game/build.js` first). */
+android {
+    namespace "house.solanyk.bunnyexpress"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "house.solanyk.bunnyexpress"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.register("copyGame", Copy) {
+    from "$rootDir/../game/dist"
+    into "$projectDir/src/main/assets/game"
+}
+preBuild.dependsOn "copyGame"

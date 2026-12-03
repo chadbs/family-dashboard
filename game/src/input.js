@@ -16,8 +16,8 @@ const ANDROID = {
   19: 'up', 20: 'down', 21: 'left', 22: 'right',
   23: 'ok', 66: 'ok', 160: 'ok', 96: 'ok', /* DPAD_CENTER, ENTER, NUMPAD_ENTER, BUTTON_A */
   4: 'back', 97: 'back', 111: 'back', 108: 'back', /* BACK, BUTTON_B, ESCAPE, START */
-  99: 'turbo', 103: 'turbo', 105: 'turbo', /* BUTTON_X, R1, R2 */
-  100: 'camera', 102: 'camera', 104: 'camera', /* BUTTON_Y, L1, L2 */
+  99: 'turbo', 103: 'turbo', 105: 'turbo', 90: 'turbo', /* BUTTON_X, R1, R2, FAST_FORWARD */
+  100: 'camera', 102: 'camera', 104: 'camera', 89: 'camera', 82: 'camera', /* BUTTON_Y, L1, L2, REWIND, MENU */
   85: 'ok', 126: 'ok', 127: 'ok', /* media play/pause buttons on the remote */
 };
 
