@@ -163,7 +163,7 @@ export function plantTrees(scene, opts) {
     const im = new THREE.InstancedMesh(part.geo, part.mat, spots.length);
     const rr = rng(seed + 7);
     spots.forEach(([x, y, z], i) => {
-      const sc = 0.8 + rr() * 0.7;
+      const sc = 1.2 + rr() * 0.9;
       e.set((rr() - 0.5) * 0.08, rr() * 6.28, (rr() - 0.5) * 0.08);
       q.setFromEuler(e);
       m4.compose(p.set(x, y - 0.3, z), q, s.set(sc, sc * (0.85 + rr() * 0.3), sc));

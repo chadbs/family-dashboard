@@ -265,7 +265,7 @@ function sweep(path, profilePts, from, to, { vScale = 0.25, closedLoop = false }
   for (let r = 0; r < rows.length - 1; r++)
     for (let k = 0; k < m - 1; k++) {
       const a = r * m + k, b = a + 1, c = a + m, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c);
     }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

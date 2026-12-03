@@ -126,7 +126,7 @@ function detail() {
 /* Satellite ground material: the photo, a fine detail grain so it is crisp
    close up, a little extra colour, and optional snow. */
 export function groundMaterial(tex, { snow = false, sat = 1.12, night = false } = {}) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96, metalness: 0 });
+  const m = new THREE.MeshLambertMaterial({ map: tex });
   const dt = detail();
   m.onBeforeCompile = (sh) => {
     sh.uniforms.detailMap = { value: dt };

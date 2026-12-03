@@ -11,19 +11,20 @@ import { canvasTexture, rng, smooth } from './util.js';
    light for its time of day, the track network, trees and landmarks. */
 
 export const TIMES = {
-  morning: { elev: 24, az: 115, turb: 3.5, ray: 1.4, sun: 0xfff0d8, sunI: 3.0, hemiS: 0xcfe6ff, hemiG: 0x6c7f5a, hemiI: 0.9, fog: 0xc9dcec, density: 0.00011, exposure: 0.62 },
-  noon: { elev: 62, az: 170, turb: 2.5, ray: 1.0, sun: 0xffffff, sunI: 3.3, hemiS: 0xd2ebff, hemiG: 0x7a8a60, hemiI: 0.85, fog: 0xc6dcf0, density: 0.0001, exposure: 0.55 },
-  golden: { elev: 13, az: 245, turb: 5, ray: 2.0, sun: 0xffcf8a, sunI: 3.1, hemiS: 0xffe2c4, hemiG: 0x7a6040, hemiI: 0.8, fog: 0xe9cfae, density: 0.00012, exposure: 0.62 },
-  sunset: { elev: 5, az: 262, turb: 7, ray: 2.6, sun: 0xffa060, sunI: 2.8, hemiS: 0xffc2a6, hemiG: 0x6a4a3a, hemiI: 0.85, fog: 0xe8a988, density: 0.00012, exposure: 0.7 },
-  night: { elev: 30, az: 200, sun: 0xa8c0ff, sunI: 0.9, hemiS: 0x3a5aa8, hemiG: 0x1a2340, hemiI: 0.9, fog: 0x0d1838, density: 0.00012, exposure: 0.95, night: true },
+  morning: { elev: 24, az: 115, turb: 3.5, ray: 1.4, sun: 0xfff0d8, sunI: 3.0, hemiS: 0xcfe6ff, hemiG: 0x6c7f5a, hemiI: 0.9, fog: 0xc9dcec, density: 0.00011, exposure: 0.96 },
+  noon: { elev: 62, az: 170, turb: 2.5, ray: 1.0, sun: 0xffffff, sunI: 3.3, hemiS: 0xd2ebff, hemiG: 0x7a8a60, hemiI: 0.85, fog: 0xc6dcf0, density: 0.0001, exposure: 0.85 },
+  golden: { elev: 13, az: 245, turb: 5, ray: 2.0, sun: 0xffcf8a, sunI: 3.1, hemiS: 0xffe2c4, hemiG: 0x7a6040, hemiI: 0.8, fog: 0xe9cfae, density: 0.00012, exposure: 0.96 },
+  sunset: { elev: 5, az: 262, turb: 7, ray: 2.6, sun: 0xffa060, sunI: 2.8, hemiS: 0xffc2a6, hemiG: 0x6a4a3a, hemiI: 0.85, fog: 0xe8a988, density: 0.00012, exposure: 1.08 },
+  night: { elev: 30, az: 200, sun: 0xa8c0ff, sunI: 0.9, hemiS: 0x3a5aa8, hemiG: 0x1a2340, hemiI: 0.9, fog: 0x0d1838, density: 0.00012, exposure: 1.47, night: true },
 };
 
 export async function buildWorld(level, renderer, onProgress) {
   const T = TIMES[level.time] || TIMES.noon;
   const scene = new THREE.Scene();
-  const inner = new Area(level.lat, level.lon, level.z, 8);
-  const outer = new Area(level.lat, level.lon, level.z - 3, level.outerN || 8);
-  const N1 = 64, N2 = outer.N * outer.N;
+  const Z = level.z || 17;
+  const inner = new Area(level.lat, level.lon, Z, level.innerN || 12);
+  const outer = new Area(level.lat, level.lon, level.outerZ || Z - 3, level.outerN || 8);
+  const N1 = inner.N * inner.N, N2 = outer.N * outer.N;
   let done = 0;
   const total = N1 + N2 + 20;
   const tick = () => onProgress && onProgress(Math.min(1, ++done / total));
@@ -32,8 +33,8 @@ export async function buildWorld(level, renderer, onProgress) {
   const [innerC, outerC, hIn, hOut] = await Promise.all([
     loadMosaic(inner, tick, fb),
     loadMosaic(outer, tick, fb),
-    loadHeights(inner, level.z - 2, tick),
-    loadHeights(outer, level.z - 5, tick),
+    loadHeights(inner, Z - 2, tick),
+    loadHeights(outer, outer.z - 2, tick),
   ]);
   const exag = level.exag || 1;
   const L = level.loop;
@@ -115,7 +116,7 @@ export async function buildWorld(level, renderer, onProgress) {
   const sun = new THREE.DirectionalLight(T.sun, T.sunI);
   sun.position.copy(sunDir).multiplyScalar(300);
   sun.castShadow = true;
-  const sm = renderer.userData.quality === 'low' ? 1024 : 2048;
+  const sm = renderer.userData?.quality === 'low' ? 1024 : 2048;
   sun.shadow.mapSize.set(sm, sm);
   const sc = sun.shadow.camera;
   sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 10; sc.far = 900;
@@ -159,7 +160,7 @@ export async function buildWorld(level, renderer, onProgress) {
     }
   }
   const trees = plantTrees(scene, {
-    kind: level.trees.kind, count: renderer.userData.quality === 'low' ? Math.round(level.trees.count * 0.6) : level.trees.count,
+    kind: level.trees.kind, count: renderer.userData?.quality === 'low' ? Math.round(level.trees.count * 0.6) : level.trees.count,
     grid, area: inner, heightAt: groundAt, nearTrack, waterY, seed: level.loop.seed, dark: level.trees.dark, avoid,
   });
 

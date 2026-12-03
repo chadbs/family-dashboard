@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a1f5c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Bunny Express</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<!--DEV--><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><!--/DEV-->
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="speedlines"></div>
+
+<!-- boot / loading -->
+<section id="loading" class="screen on">
+  <div class="logo small"><span class="b">Bunny</span><span class="e">Express</span></div>
+  <div class="loadplace" id="loadPlace">Getting the train ready…</div>
+  <div class="loadbar"><div class="fill" id="loadFill"></div><div class="loadtrain" id="loadTrain">🚂</div></div>
+  <div class="loadtip" id="loadTip"></div>
+</section>
+
+<!-- title + who is playing -->
+<section id="title" class="screen">
+  <div class="logo"><span class="b">Bunny</span><span class="e">Express</span><div class="sub">🐰 Around the World 🐢</div></div>
+  <div class="who">Who’s driving the train?</div>
+  <div class="cards" id="profileCards"></div>
+  <div class="row small">
+    <button class="pill" id="btnMusic">🎵 Music</button>
+    <button class="pill" id="btnSfx">🔊 Sounds</button>
+  </div>
+</section>
+
+<!-- the globe: choose a place -->
+<section id="map" class="screen">
+  <div class="topbar">
+    <button class="pill" id="mapBack">◀ Back</button>
+    <div class="badge" id="mapWho"></div>
+    <div class="badge carrots">🥕 <b id="mapCarrots">0</b></div>
+    <div class="badge stars">⭐ <b id="mapStars">0</b></div>
+    <button class="pill" id="mapGarage">🚂 Train Shed</button>
+  </div>
+  <div class="placecard" id="placeCard">
+    <div class="pc-img"><img id="pcImg" alt=""><div class="pc-flag" id="pcFlag"></div></div>
+    <div class="pc-name" id="pcName"></div>
+    <div class="pc-place" id="pcPlace"></div>
+    <div class="pc-stars" id="pcStars"></div>
+    <div class="pc-meta" id="pcMeta"></div>
+    <div class="pc-lock" id="pcLock">🔒 Finish the last place to unlock!</div>
+  </div>
+  <div class="mapnav">
+    <button class="round" id="mapPrev">◀</button>
+    <button class="go" id="mapGo">GO! 🚂</button>
+    <button class="round" id="mapNext">▶</button>
+  </div>
+</section>
+
+<!-- train shed -->
+<section id="garage" class="screen">
+  <div class="topbar">
+    <button class="pill" id="garBack">◀ Back</button>
+    <div class="badge carrots">🥕 <b id="garCarrots">0</b></div>
+  </div>
+  <div class="shop" id="shop"></div>
+  <div class="shophint">Spend carrots to make your train fancy!</div>
+</section>
+
+<!-- in-game HUD -->
+<section id="hud" class="screen">
+  <div class="hud-top">
+    <button class="pill hb" id="btnPause">⏸</button>
+    <div class="goal" id="goal"></div>
+    <div class="spacer"></div>
+    <div class="nextstop" id="nextStop"></div>
+    <div class="carrotbox"><div class="ring" id="powerRing"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="bg"/><circle cx="22" cy="22" r="19" class="fg" id="powerArc"/></svg><span>🥕</span></div><b id="carrotN">0</b><i id="carrotPlus"></i></div>
+  </div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div class="prompt" id="prompt"></div>
+  <div class="junction" id="junction"><div class="jarrow" id="jl">⬅</div><div class="jlabel" id="jlabel">Which way?</div><div class="jarrow" id="jr">➡</div></div>
+  <div class="toast" id="toast"></div>
+  <div class="lever" id="lever">
+    <button class="lb up" id="btnUp">▲</button>
+    <div class="notches" id="notches"><div data-n="3">🐇</div><div data-n="2">🚂</div><div data-n="1">🐢</div><div data-n="0">✋</div><div data-n="-1">↩</div></div>
+    <button class="lb down" id="btnDown">▼</button>
+  </div>
+  <div class="actions">
+    <button class="act cam" id="btnCam">🎥</button>
+    <button class="act turbo" id="btnTurbo">⚡</button>
+    <button class="act toot" id="btnToot">📯<span>TOOT!</span></button>
+  </div>
+  <div class="tvkeys" id="tvkeys"><span>▲▼ speed</span><span>◀▶ choose path</span><span>OK toot</span></div>
+</section>
+
+<section id="pause" class="screen dim">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button class="big" id="pResume">▶ Keep Going</button>
+    <button class="big" id="pRestart">🔄 Start Again</button>
+    <button class="big" id="pMap">🌍 Pick a New Place</button>
+    <div class="row"><button class="pill" id="pMusic">🎵 Music</button><button class="pill" id="pSfx">🔊 Sounds</button></div>
+  </div>
+</section>
+
+<section id="results" class="screen dim">
+  <div class="panel results">
+    <h2 id="rTitle">Hooray!</h2>
+    <div class="rstars" id="rStars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
+    <div class="rgoals" id="rGoals"></div>
+    <div class="rstats" id="rStats"></div>
+    <div class="postcard" id="rPostcard"></div>
+    <div class="row">
+      <button class="big" id="rNext">Next Place ▶</button>
+      <button class="big alt" id="rAgain">🔄 Again</button>
+      <button class="big alt" id="rMap">🌍 Map</button>
+    </div>
+  </div>
+</section>
+
+<div id="fade"></div>
+<div id="credit">Imagery © Esri, Maxar, Earthstar Geographics · Elevation: Terrain Tiles (AWS Open Data)</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
