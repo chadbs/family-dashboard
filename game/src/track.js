@@ -134,7 +134,7 @@ function limitGrade(y, maxGrade, closed) {
   }
 }
 
-export function buildNetwork(level, groundRaw, waterY) {
+export function buildNetwork(level, groundRaw, waterY, area) {
   const L = level.loop;
   const r = rng(L.seed);
   const p1 = r() * 6.28, p2 = r() * 6.28, p3 = r() * 6.28;
@@ -148,6 +148,17 @@ export function buildNetwork(level, groundRaw, waterY) {
     const rx = mx * Math.cos(a) - my * Math.sin(a);
     const ry = mx * Math.sin(a) + my * Math.cos(a);
     ctrl.push(new THREE.Vector3(L.dx + rx, 0, L.dz - ry));
+  }
+  /* Keep the whole loop (and its branches) inside the detailed photo. */
+  if (area) {
+    const m = 320;
+    let k = 1;
+    for (const p of ctrl) {
+      const dx = p.x - L.dx, dz = p.z - L.dz;
+      const lim = (v, d, lo, hi) => (d > 0 ? (hi - v) / d : d < 0 ? (lo - v) / d : Infinity);
+      k = Math.min(k, lim(L.dx, dx, area.minX + m, area.minX + area.size - m), lim(L.dz, dz, area.minZ + m, area.minZ + area.size - m));
+    }
+    if (k < 1) for (const p of ctrl) { p.x = L.dx + (p.x - L.dx) * k; p.z = L.dz + (p.z - L.dz) * k; }
   }
   const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal', 0.5);
   const dense = curve.getSpacedPoints(Math.round(curve.getLength() / 1));

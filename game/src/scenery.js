@@ -523,3 +523,107 @@ export function makeAurora(scene, center) {
   scene.add(group);
   return group;
 }
+
+/* ---------- ground cover: grass tufts, flowers and rocks near the line ---------- */
+function grassTex() {
+  const c = canvas(128);
+  const g = c.getContext('2d');
+  const r = rng(12);
+  for (let i = 0; i < 46; i++) {
+    const x = 10 + r() * 108, h = 50 + r() * 75, lean = (r() - 0.5) * 40;
+    const shade = 150 + r() * 105;
+    g.strokeStyle = `rgb(${shade},${shade},${shade})`;
+    g.lineWidth = 3 + r() * 4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x, 128);
+    g.quadraticCurveTo(x + lean * 0.3, 128 - h * 0.6, x + lean, 128 - h);
+    g.stroke();
+  }
+  const t = canvasTexture(c, { srgb: true });
+  return t;
+}
+
+export function plantCover(scene, { paths, area, grid, heightAt, nearTrack, waterY, kind, count, avoid = [], seed = 5 }) {
+  const r = rng(seed);
+  const group = new THREE.Group();
+  const spots = [];
+  const tries = count * 4;
+  const o = {};
+  for (let i = 0; i < tries && spots.length < count; i++) {
+    const p = paths[Math.floor(r() * paths.length)];
+    p.at(r() * p.L, o);
+    const side = r() < 0.5 ? -1 : 1;
+    const off = 9 + Math.pow(r(), 1.3) * 120;
+    const x = o.x - o.tz * off * side + (r() - 0.5) * 6, z = o.z + o.tx * off * side + (r() - 0.5) * 6;
+    if (nearTrack(x, z) < 6.5) continue;
+    if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r * 0.6)) continue;
+    const y = heightAt(x, z);
+    if (waterY !== null && y < waterY + 0.6) continue;
+    let col = null;
+    if (grid) {
+      const u = (x - area.minX) / area.size, v = (z - area.minZ) / area.size;
+      if (u > 0 && v > 0 && u < 1 && v < 1) {
+        const k = (Math.floor(v * 256) * 256 + Math.floor(u * 256)) * 4;
+        col = [grid[k] / 255, grid[k + 1] / 255, grid[k + 2] / 255];
+      }
+    }
+    spots.push({ x, y, z, col });
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), pv = new THREE.Vector3();
+  const color = new THREE.Color();
+  if (kind !== 'rock') {
+    const plane = new THREE.PlaneGeometry(3.2, 2.4);
+    plane.translate(0, 1.15, 0);
+    const p2 = plane.clone();
+    p2.rotateY(Math.PI / 2);
+    const geo = mergeGeos([plane, p2]);
+    const mat = new THREE.MeshLambertMaterial({ map: grassTex(), alphaTest: 0.5, side: THREE.DoubleSide });
+    const im = new THREE.InstancedMesh(geo, mat, spots.length);
+    spots.forEach((sp, i) => {
+      const sc = 0.45 + r() * 0.65;
+      e.set(0, r() * 3.14, 0);
+      q.setFromEuler(e);
+      m4.compose(pv.set(sp.x, sp.y - 0.15, sp.z), q, s.set(sc, sc * (0.8 + r() * 0.5), sc));
+      im.setMatrixAt(i, m4);
+      if (sp.col) color.setRGB(sp.col[0] * 1.0, sp.col[1] * 1.12, sp.col[2] * 0.8, THREE.SRGBColorSpace);
+      else color.setHex(0x6cbf4a);
+      color.lerp(new THREE.Color(kind === 'dry' ? 0xb8a26a : 0x4a8f38), 0.3);
+      im.setColorAt(i, color);
+    });
+    im.receiveShadow = true;
+    group.add(im);
+    /* flowers in the grass */
+    if (kind === 'grass') {
+      const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.38, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.floor(spots.length * 0.6));
+      const fc = [0xff5f8f, 0xffd23f, 0xffffff, 0xb07bff, 0xff8a2b, 0x5fa8ff];
+      for (let i = 0; i < fl.count; i++) {
+        const sp = spots[i];
+        m4.compose(pv.set(sp.x + (r() - 0.5) * 2, sp.y + 0.9 + r() * 0.8, sp.z + (r() - 0.5) * 2), q.identity(), s.set(1, 1, 1));
+        fl.setMatrixAt(i, m4);
+        fl.setColorAt(i, color.setHex(fc[i % fc.length]));
+      }
+      group.add(fl);
+    }
+  }
+  if (kind === 'rock' || kind === 'dry') {
+    const n = kind === 'rock' ? spots.length : Math.floor(spots.length / 3);
+    const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), n);
+    for (let i = 0; i < n; i++) {
+      const sp = spots[i];
+      const sc = 0.5 + r() * 1.6;
+      e.set(r() * 3, r() * 3, r() * 3);
+      q.setFromEuler(e);
+      m4.compose(pv.set(sp.x, sp.y + sc * 0.2, sp.z), q, s.set(sc, sc * 0.7, sc));
+      rock.setMatrixAt(i, m4);
+      if (sp.col) color.setRGB(sp.col[0], sp.col[1], sp.col[2], THREE.SRGBColorSpace).multiplyScalar(0.9);
+      else color.setHex(0xb08a60);
+      rock.setColorAt(i, color);
+    }
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    group.add(rock);
+  }
+  scene.add(group);
+  return group;
+}

@@ -3,7 +3,7 @@ import { Sky } from '../vendor/Sky.js';
 import { Area, loadMosaic, loadHeights, colorGrid } from './geo.js';
 import { Terrain, groundMaterial, makeWater } from './terrain.js';
 import { buildNetwork, buildTrackMesh } from './track.js';
-import { plantTrees, makePyramid, makeClouds, makeStars, makeAurora, makeHouse } from './scenery.js';
+import { plantTrees, plantCover, makePyramid, makeClouds, makeStars, makeAurora, makeHouse } from './scenery.js';
 import { PYRAMIDS } from './levels.js';
 import { canvasTexture, rng, smooth } from './util.js';
 
@@ -47,7 +47,7 @@ export async function buildWorld(level, renderer, onProgress) {
   const waterY = level.sea ? (0 - base) * exag + 0.3 : null;
 
   /* track */
-  const net = buildNetwork(level, ground, waterY);
+  const net = buildNetwork(level, ground, waterY, inner);
   const stations = placeStations(level, net);
   const pads = stations.map((s) => ({ x: s.px, z: s.pz, y: s.y + 0.3, r: 16 }));
 
@@ -163,6 +163,14 @@ export async function buildWorld(level, renderer, onProgress) {
     kind: level.trees.kind, count: renderer.userData?.quality === 'low' ? Math.round(level.trees.count * 0.6) : level.trees.count,
     grid, area: inner, heightAt: groundAt, nearTrack, waterY, seed: level.loop.seed, dark: level.trees.dark, avoid,
   });
+
+  const coverKind = level.snow ? null : level.id === 'giza' || level.id === 'monument' ? 'rock' : level.id === 'galapagos' ? 'dry' : 'grass';
+  if (coverKind) {
+    plantCover(scene, {
+      paths: allPaths, area: inner, grid, heightAt: groundAt, nearTrack, waterY, kind: coverKind, avoid,
+      count: renderer.userData?.quality === 'low' ? 1800 : 3600, seed: level.loop.seed + 11,
+    });
+  }
 
   /* a few toy houses around each station */
   const r = rng(level.loop.seed + 3);
