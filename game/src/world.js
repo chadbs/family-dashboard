@@ -1,0 +1,292 @@
+import * as THREE from 'three';
+import { Sky } from '../vendor/Sky.js';
+import { Area, loadMosaic, loadHeights, colorGrid } from './geo.js';
+import { Terrain, groundMaterial, makeWater } from './terrain.js';
+import { buildNetwork, buildTrackMesh } from './track.js';
+import { plantTrees, makePyramid, makeClouds, makeStars, makeAurora, makeHouse } from './scenery.js';
+import { PYRAMIDS } from './levels.js';
+import { canvasTexture, rng, smooth } from './util.js';
+
+/* Builds one place: ground from the real photo and elevation, sky and
+   light for its time of day, the track network, trees and landmarks. */
+
+export const TIMES = {
+  morning: { elev: 24, az: 115, turb: 3.5, ray: 1.4, sun: 0xfff0d8, sunI: 3.0, hemiS: 0xcfe6ff, hemiG: 0x6c7f5a, hemiI: 0.9, fog: 0xc9dcec, density: 0.00011, exposure: 0.62 },
+  noon: { elev: 62, az: 170, turb: 2.5, ray: 1.0, sun: 0xffffff, sunI: 3.3, hemiS: 0xd2ebff, hemiG: 0x7a8a60, hemiI: 0.85, fog: 0xc6dcf0, density: 0.0001, exposure: 0.55 },
+  golden: { elev: 13, az: 245, turb: 5, ray: 2.0, sun: 0xffcf8a, sunI: 3.1, hemiS: 0xffe2c4, hemiG: 0x7a6040, hemiI: 0.8, fog: 0xe9cfae, density: 0.00012, exposure: 0.62 },
+  sunset: { elev: 5, az: 262, turb: 7, ray: 2.6, sun: 0xffa060, sunI: 2.8, hemiS: 0xffc2a6, hemiG: 0x6a4a3a, hemiI: 0.85, fog: 0xe8a988, density: 0.00012, exposure: 0.7 },
+  night: { elev: 30, az: 200, sun: 0xa8c0ff, sunI: 0.9, hemiS: 0x3a5aa8, hemiG: 0x1a2340, hemiI: 0.9, fog: 0x0d1838, density: 0.00012, exposure: 0.95, night: true },
+};
+
+export async function buildWorld(level, renderer, onProgress) {
+  const T = TIMES[level.time] || TIMES.noon;
+  const scene = new THREE.Scene();
+  const inner = new Area(level.lat, level.lon, level.z, 8);
+  const outer = new Area(level.lat, level.lon, level.z - 3, level.outerN || 8);
+  const N1 = 64, N2 = outer.N * outer.N;
+  let done = 0;
+  const total = N1 + N2 + 20;
+  const tick = () => onProgress && onProgress(Math.min(1, ++done / total));
+  const fb = { base: level.snow ? [200, 205, 215] : level.time === 'sunset' || level.id === 'giza' ? [200, 150, 100] : [92, 140, 70] };
+
+  const [innerC, outerC, hIn, hOut] = await Promise.all([
+    loadMosaic(inner, tick, fb),
+    loadMosaic(outer, tick, fb),
+    loadHeights(inner, level.z - 2, tick),
+    loadHeights(outer, level.z - 5, tick),
+  ]);
+  const exag = level.exag || 1;
+  const L = level.loop;
+  const base = hIn(L.dx, L.dz);
+  const ground = (x, z) => {
+    const h = inner.minX < x && x < inner.minX + inner.size && inner.minZ < z && z < inner.minZ + inner.size ? hIn(x, z) : hOut(x, z);
+    return (Math.max(h, -12) - base) * exag;
+  };
+  const outerGround = (x, z) => (Math.max(hOut(x, z), -12) - base) * exag;
+  const waterY = level.sea ? (0 - base) * exag + 0.3 : null;
+
+  /* track */
+  const net = buildNetwork(level, ground, waterY);
+  const stations = placeStations(level, net);
+  const pads = stations.map((s) => ({ x: s.px, z: s.pz, y: s.y + 0.3, r: 16 }));
+
+  const terrain = new Terrain(inner, ground, 255);
+  terrain.carve([net.main, ...net.branches.map((b) => b.path)], pads);
+
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const tIn = canvasTexture(innerC, { aniso: Math.min(8, maxAniso) });
+  const tOut = canvasTexture(outerC, { aniso: Math.min(8, maxAniso) });
+  const sat = level.time === 'night' ? 1.0 : 1.15;
+  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat }), { skirt: 5 });
+  scene.add(gIn);
+
+  const far = new Terrain(outer, outerGround, 160);
+  /* Sink the far ground well under the near ground so cuttings never meet it. */
+  {
+    const n = far.n, cell = far.step;
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const x = outer.minX + i * cell, z = outer.minZ + j * cell;
+        const m = cell * 1.5;
+        const deep = x > inner.minX + m && x < inner.minX + inner.size - m && z > inner.minZ + m && z < inner.minZ + inner.size - m;
+        far.h[j * n + i] += deep ? -80 : -3;
+      }
+  }
+  const gOut = far.mesh(groundMaterial(tOut, { snow: level.snow, sat }));
+  gOut.receiveShadow = false;
+  scene.add(gOut);
+
+  let water = null;
+  if (waterY !== null) {
+    water = makeWater(waterY, outer.size, outer.minX + outer.size / 2, outer.minZ + outer.size / 2, new THREE.Vector3(0, 1, 0));
+    scene.add(water);
+  }
+
+  /* track meshes */
+  const groundAt = (x, z) => terrain.heightAt(x, z);
+  scene.add(buildTrackMesh(net.main, groundAt));
+  for (const b of net.branches) scene.add(buildTrackMesh(b.path, groundAt));
+
+  /* sky + light */
+  const sunDir = new THREE.Vector3();
+  const phi = THREE.MathUtils.degToRad(90 - T.elev), theta = THREE.MathUtils.degToRad(T.az);
+  sunDir.setFromSphericalCoords(1, phi, theta);
+  let sky = null, stars = null, aurora = null;
+  if (!T.night) {
+    sky = new Sky();
+    sky.scale.setScalar(45000);
+    const u = sky.material.uniforms;
+    u.turbidity.value = T.turb;
+    u.rayleigh.value = T.ray;
+    u.mieCoefficient.value = 0.004;
+    u.mieDirectionalG.value = 0.82;
+    u.sunPosition.value.copy(sunDir);
+    scene.add(sky);
+  } else {
+    scene.background = nightSky();
+    stars = makeStars(scene);
+    aurora = makeAurora(scene, { x: 0, z: 0 });
+  }
+  scene.fog = new THREE.FogExp2(T.fog, T.density);
+  if (water) water.material.uniforms.uSun.value.copy(sunDir);
+
+  const hemi = new THREE.HemisphereLight(T.hemiS, T.hemiG, T.hemiI);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(T.sun, T.sunI);
+  sun.position.copy(sunDir).multiplyScalar(300);
+  sun.castShadow = true;
+  const sm = renderer.userData.quality === 'low' ? 1024 : 2048;
+  sun.shadow.mapSize.set(sm, sm);
+  const sc = sun.shadow.camera;
+  sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 10; sc.far = 900;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.06;
+  scene.add(sun, sun.target);
+
+  /* environment reflections from the sky */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  if (sky) {
+    const s2 = new Sky();
+    s2.scale.setScalar(1000);
+    s2.material.uniforms.turbidity.value = T.turb;
+    s2.material.uniforms.rayleigh.value = T.ray;
+    s2.material.uniforms.sunPosition.value.copy(sunDir);
+    envScene.add(s2);
+  } else {
+    envScene.background = new THREE.Color(0x1a2a55);
+  }
+  const env = pmrem.fromScene(envScene, 0.04).texture;
+  scene.environment = env;
+  scene.environmentIntensity = T.night ? 0.5 : 0.55;
+  pmrem.dispose();
+
+  /* trees, where the photo has trees */
+  const grid = inner.online !== false ? colorGrid(innerC) : null;
+  const allPaths = [net.main, ...net.branches.map((b) => b.path)];
+  const nearTrack = trackDistance(allPaths);
+  const avoid = stations.map((s) => ({ x: s.px, z: s.pz, r: 45 }));
+  const props = [];
+  if ((level.props || []).includes('pyramids')) {
+    for (const p of PYRAMIDS) {
+      const w = inner.world(p.lat, p.lon);
+      const py = makePyramid(p.base, p.h * exag);
+      const y = Math.min(groundAt(w.x, w.z), groundAt(w.x + p.base / 3, w.z), groundAt(w.x - p.base / 3, w.z));
+      py.position.set(w.x, y - 2, w.z);
+      scene.add(py);
+      avoid.push({ x: w.x, z: w.z, r: p.base * 0.8 });
+      props.push(py);
+    }
+  }
+  const trees = plantTrees(scene, {
+    kind: level.trees.kind, count: renderer.userData.quality === 'low' ? Math.round(level.trees.count * 0.6) : level.trees.count,
+    grid, area: inner, heightAt: groundAt, nearTrack, waterY, seed: level.loop.seed, dark: level.trees.dark, avoid,
+  });
+
+  /* a few toy houses around each station */
+  const r = rng(level.loop.seed + 3);
+  for (const s of stations) {
+    for (let i = 0; i < 3; i++) {
+      const h = makeHouse(level.loop.seed * 10 + i + s.idx * 3);
+      const side = 1;
+      const along = (i - 1) * 26 + (r() - 0.5) * 6;
+      const out = 42 + r() * 18;
+      const x = s.px + s.tx * along + s.tz * out * side, z = s.pz + s.tz * along - s.tx * out * side;
+      if (nearTrack(x, z) < 22) continue;
+      h.position.set(x, groundAt(x, z) - 0.2, z);
+      h.rotation.y = Math.atan2(-s.tz, s.tx) + (r() - 0.5) * 0.5;
+      h.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      scene.add(h);
+    }
+  }
+
+  const clouds = T.night ? null : makeClouds(scene, { x: 0, z: 0 }, 22, level.loop.seed, level.time === 'sunset' ? 0xffd3c0 : 0xffffff);
+
+  return {
+    scene, inner, outer, terrain, net, stations, waterY, water, sky, stars, aurora, sun, hemi, T,
+    groundAt, nearTrack, sunDir, innerCanvas: innerC, trees, clouds, props, online: inner.online,
+    update(dt, t, focus) {
+      if (water) water.material.uniforms.uTime.value = t;
+      if (aurora) aurora.userData.mat.uniforms.uTime.value = t;
+      if (focus) {
+        sun.position.copy(focus).addScaledVector(sunDir, 300);
+        sun.target.position.copy(focus);
+        if (stars) stars.position.copy(focus);
+      }
+      if (clouds) clouds.children.forEach((c, i) => { c.position.x += dt * (4 + (i % 3)); });
+    },
+    dispose() {
+      scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          ms.forEach((m) => {
+            if (m.map && m.map !== tIn) m.map.dispose?.();
+            m.dispose();
+          });
+        }
+      });
+      tIn.dispose();
+      tOut.dispose();
+      env.dispose();
+    },
+  };
+}
+
+function nightSky() {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#03061a');
+  gr.addColorStop(0.55, '#0b1640');
+  gr.addColorStop(1, '#1b2c66');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* Stations sit on the straightest stretches, spread around the loop and
+   clear of the junctions. */
+function placeStations(level, net) {
+  const main = net.main;
+  const n = level.stations;
+  const out = [];
+  const blocked = (s) =>
+    net.branches.some((b) => {
+      const a = b.sA - 120, c = b.sB + 120;
+      return (s > a && s < c) || (s + main.L > a && s + main.L < c);
+    });
+  for (let i = 0; i < n; i++) {
+    const center = (main.L * (i + 0.15)) / n;
+    let best = null, bestScore = 1e9;
+    for (let k = -0.3; k <= 0.3; k += 0.01) {
+      const s = main.wrap(center + (k * main.L) / n);
+      if (blocked(s)) continue;
+      const c = main.curvature(s, 30) + main.curvature(s + 25, 30) + main.curvature(s - 25, 30);
+      const g = Math.abs(main.at(s + 25).y - main.at(s - 25).y) / 50;
+      const score = c * 400 + g * 20 + Math.abs(k) * 0.4;
+      if (score < bestScore) { bestScore = score; best = s; }
+    }
+    if (best === null) best = main.wrap(center);
+    const o = main.at(best);
+    out.push({
+      idx: i, s: best, x: o.x, y: o.y, z: o.z, tx: o.tx, tz: o.tz,
+      px: o.x + o.tz * 9, pz: o.z - o.tx * 9,
+    });
+  }
+  return out;
+}
+
+/* Distance to the nearest track sample, via a coarse grid. */
+export function trackDistance(paths) {
+  const cell = 40;
+  const grid = new Map();
+  const key = (a, b) => a * 92821 + b;
+  for (const p of paths)
+    for (let i = 0; i < p.n; i += 2) {
+      const k = key(Math.floor(p.x[i] / cell), Math.floor(p.z[i] / cell));
+      let a = grid.get(k);
+      if (!a) grid.set(k, (a = []));
+      a.push(p.x[i], p.z[i]);
+    }
+  return (x, z) => {
+    const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+    let best = 1e9;
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const a = grid.get(key(cx + dx, cz + dz));
+        if (!a) continue;
+        for (let q = 0; q < a.length; q += 2) {
+          const d = (a[q] - x) ** 2 + (a[q + 1] - z) ** 2;
+          if (d < best) best = d;
+        }
+      }
+    return Math.sqrt(best);
+  };
+}
+
+export { smooth };
