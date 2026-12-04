@@ -17,7 +17,7 @@ const DEG = Math.PI / 180;
 export const SATS = [
   { id: 25544, name: 'Space Station', emoji: '🧑‍🚀', kind: 'station', color: 0xffd23f, fact: 'Astronauts live inside it!',
     tle: ['1 25544U 98067A   26337.58623248  .00006631  00000+0  12531-3 0  9999', '2 25544  51.6308 181.7467 0007407  91.4631 268.7206 15.49700788598014'] },
-  { id: 40115, name: 'WorldView-3', emoji: '📸', kind: 'camera', color: 0xff5fa8, fact: 'A camera satellite, like the ones that took the pictures of our train tracks!',
+  { id: 40115, name: 'WorldView-3', emoji: '📸', kind: 'camera', color: 0xff5fa8, fact: 'A Vantor camera satellite, like the ones that took the pictures of our train tracks!',
     tle: ['1 40115U 14048A   26337.55169951  .00000545  00000+0  70313-4 0  9991', '2 40115  97.8606  49.9398 0001697  84.9169 275.2239 14.84941900667044'] },
   { id: 20580, name: 'Hubble Telescope', emoji: '🔭', kind: 'telescope', color: 0x9ad7ff, fact: 'It takes pictures of faraway stars!',
     tle: ['1 20580U 90037B   26337.23081484  .00005512  00000+0  16335-3 0  9998', '2 20580  28.4752   3.7080 0001959 218.0980 141.9478 15.32486539814514'] },

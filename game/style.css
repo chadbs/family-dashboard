@@ -301,3 +301,18 @@ body.satcam #satview { opacity: 1; }
 
 #hud .junction .jarrow { width: calc(var(--u) * 9.5); height: calc(var(--u) * 9.5); }
 body.tv #hud .junction .jarrow { width: calc(var(--u) * 7); height: calc(var(--u) * 7); font-size: calc(var(--u) * 4); }
+
+/* Sky Watch: a real satellite going over, shown with pictures (the kids
+   can't read yet): the satellite, and the real Earth with a blinking dot
+   where it really is, and our train */
+.skycard { position: absolute; top: calc(var(--u) * 10); left: calc(var(--u) * 2); display: flex; align-items: center; gap: calc(var(--u) * 1);
+  padding: calc(var(--u) * .8); border-radius: calc(var(--u) * 2.2); pointer-events: none;
+  background: linear-gradient(180deg, rgba(16,22,58,.9), rgba(34,24,86,.9)); box-shadow: 0 6px 22px rgba(0,0,0,.35), inset 0 0 0 2px rgba(140,190,255,.35);
+  opacity: 0; transform: translateX(-30px) scale(.9); transition: opacity .35s, transform .45s var(--spring); }
+.skycard.on { opacity: 1; transform: none; }
+.skycard .se { font-size: calc(var(--u) * 7); line-height: 1; animation: skybob 1.6s ease-in-out infinite; }
+.skycard canvas { width: calc(var(--u) * 24); height: calc(var(--u) * 15); border-radius: calc(var(--u) * 1.2); }
+.skycard .live { position: absolute; top: calc(var(--u) * -1); right: calc(var(--u) * -1); font-size: calc(var(--u) * 1.5); font-weight: 700; color: #fff; background: #ff3b6b;
+  padding: calc(var(--u) * .2) calc(var(--u) * .8); border-radius: 99px; animation: skyblink 1.2s infinite; }
+@keyframes skyblink { 50% { opacity: .45; } }
+@keyframes skybob { 50% { transform: translateY(calc(var(--u) * -.6)) rotate(-6deg); } }

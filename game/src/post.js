@@ -77,11 +77,11 @@ export class Post {
       uniforms: {
         tScene: { value: null }, tBloom: { value: null },
         uStrength: { value: 0.5 }, uVig: { value: 0.3 }, uSat: { value: 1.08 }, uAspect: { value: 1 },
-        uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0.45 },
+        uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0.45 }, uPop: { value: 1.0 },
       },
       vertexShader: VERT,
       fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uStrength; uniform float uVig; uniform float uSat; uniform float uAspect;
-        uniform vec2 uTexel; uniform float uSharp;
+        uniform vec2 uTexel; uniform float uSharp; uniform float uPop;
         varying vec2 vUv;
         void main(){
           vec3 c = texture2D(tScene, vUv).rgb;
@@ -102,6 +102,16 @@ export class Post {
           c *= 1.0 - uVig * v;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
+          {
+            /* "pop": a gentle S-curve and richer colour after tone mapping,
+               so bright days look sunny rather than washed out */
+            vec3 g = sqrt(clamp(gl_FragColor.rgb, 0.0, 1.0));
+            float lg = dot(g, vec3(0.2126, 0.7152, 0.0722));
+            g = mix(vec3(lg), g, 1.0 + 0.12 * uPop);
+            g = clamp(g, 0.0, 1.0);
+            g = mix(g, g * g * (3.0 - 2.0 * g), 0.5 * uPop);
+            gl_FragColor.rgb = g * g;
+          }
           #include <colorspace_fragment>
         }`,
       depthTest: false,

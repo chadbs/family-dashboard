@@ -30,6 +30,15 @@ mission, where to pick the family up and where they're going.
 
 Finish every mission (3 to 5 a place) to win.
 
+**Sky Watch.** Every minute or so a real satellite flies over the line:
+the Space Station first, then Vantor's WorldView-3 (the kind of camera
+satellite that took the photos the ground is made from), Tiangong, Hubble
+and more. A picture card (no reading needed) shows the satellite and the
+real Earth with a blinking dot where it really is right now, worked out
+from its live orbit, plus a 🚂 where you are, and the voice says where it
+is ("Right now it is really over the Pacific Ocean!"). Toot (or jump) to
+wave hello.
+
 | | Phone | Shield remote / controller |
 |---|---|---|
 | Change track | swipe, or ⬅ ➡ | Left / Right (d-pad or stick) |
@@ -137,10 +146,17 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
   them wherever they are loaded and fades back to the base photo beyond.
   Where a place has no zoom-19 photo, zoom 18 fills in. `?nonear` turns it
   off.
+- **Trees:** lumpy, layered crowns with baked shading (dark underneath,
+  sunlit on top) and a soft rim light, in varied greens.
 - **Characters:** soft "sheen" fur, a cartoon rim light, and big glossy
   eyes with sparkles; carrots are real ridged models with a glossy coat.
-- **Ground up close:** the photo is lit by the real sun as if it had
-  relief (dark bits read as low), and grass is 3D blade clumps coloured
+- **Painted ground:** up close, the satellite photo only decides what is
+  where (grass, trees, dirt, road, roof, water); the ground is then painted
+  in crisp cartoon materials at world scale, so it is sharp at any
+  distance instead of a blurry photo. From high up (satellite view) the
+  real photo comes back. `?photo` shows the plain photo everywhere.
+- **Ground up close:** the ground is lit by the real sun as if it had
+  relief, and grass is 3D blade clumps coloured
   from the photo, not flat cards. Steam fades out near the camera so it
   never hides the track.
 - **Graphics:** HDR rendering with bloom, a colour grade and

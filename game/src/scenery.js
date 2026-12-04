@@ -4,23 +4,68 @@ import { toy, mesh, roundedBox, canvas, canvasTexture, rng, softDot, PALETTE, he
 
 /* ---------- trees ---------- */
 
+/* Lumpy foliage: an icosphere pushed in and out by smooth noise, so a crown
+   reads as a mass of leaves rather than a ball. */
+function lumpy(r, detail, seed) {
+  const g = new THREE.IcosahedronGeometry(r, detail);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = v.clone().normalize();
+    const k = 1 + 0.13 * Math.sin(n.x * 5.1 + seed) * Math.sin(n.y * 4.3 + seed * 1.7) * Math.sin(n.z * 4.7 + seed * 0.6)
+      + 0.06 * Math.sin(n.x * 11 + n.z * 9 + seed);
+    v.multiplyScalar(k);
+    if (v.y < -r * 0.35) v.y = -r * 0.35 + (v.y + r * 0.35) * 0.4; /* flatter underside */
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/* Shade a part dark at the bottom and sunlit at the top (baked ambient
+   occlusion), with a little speckle, as vertex colours. */
+function shadeY(geo, y0, y1, lo = 0.5, hi = 1.12, seed = 1) {
+  const pos = geo.attributes.position, col = [];
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.max(0, (pos.getY(i) - y0) / (y1 - y0)));
+    const sp = 0.94 + 0.12 * Math.abs(Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453 % 1);
+    const k = (lo + (hi - lo) * Math.pow(t, 0.8)) * sp;
+    col.push(k, k, k);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+
 function treeParts(kind) {
-  const trunkM = new THREE.MeshStandardMaterial({ color: 0x7a5236, roughness: 0.9 });
-  const leaf = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: false });
+  const trunkM = new THREE.MeshStandardMaterial({ color: 0x5c3d26, roughness: 0.95 });
+  const leaf = (c) => addRim(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, vertexColors: true }), 0.3, 0xe8ffb0);
   const P = [];
   const add = (geo, mat, x, y, z, tint) => {
     geo.translate(x, y, z);
     P.push({ geo, mat, tint });
   };
   if (kind === 'round' || kind === 'blossom') {
-    add(new THREE.CylinderGeometry(0.5, 0.75, 6, 7), trunkM, 0, 3, 0);
+    const trunk = new THREE.CylinderGeometry(0.38, 0.7, 6.4, 8);
+    trunk.translate(0, 3.2, 0);
+    const br1 = new THREE.CylinderGeometry(0.18, 0.3, 2.6, 6);
+    br1.rotateZ(0.8); br1.translate(0.9, 5.6, 0);
+    const br2 = new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6);
+    br2.rotateZ(-0.75); br2.rotateY(0.6); br2.translate(-0.8, 5.4, 0.4);
+    add(shadeY(mergeGeos([trunk, br1, br2]), 0, 7, 0.75, 1.05), trunkM, 0, 0, 0);
+    trunkM.vertexColors = true;
     const m = leaf(0xffffff);
-    const g = new THREE.IcosahedronGeometry(3.6, 2);
-    g.translate(0.4, 0, 0);
-    const a = g.clone(); a.scale(0.75, 0.75, 0.75); a.translate(1.4, -0.9, 0.9);
-    const b = g.clone(); b.scale(0.7, 0.7, 0.7); b.translate(-1.6, -0.6, -0.6);
-    const merged = mergeGeos([g, a, b]);
-    add(merged, m, 0, 7.6, 0, true);
+    const blobs = [
+      [0, 1.2, 0, 3.3], [1.9, 0.1, 0.8, 2.4], [-1.8, 0.0, -0.5, 2.5], [0.4, -0.3, -1.9, 2.3],
+      [-0.6, 0.2, 1.9, 2.2], [0.7, 2.6, 0.3, 2.1], [-1.0, 2.2, -0.6, 1.8],
+    ].map(([x, y, z, r], i) => {
+      const g = lumpy(r, 3, i * 2.3 + 1);
+      g.translate(x, y, z);
+      return g;
+    });
+    const crown = mergeGeos(blobs);
+    shadeY(crown, -2.2, 4.8, 0.42, 1.15, 3);
+    add(crown, m, 0, 7.8, 0, true);
   } else if (kind === 'pine' || kind === 'snowpine') {
     add(new THREE.CylinderGeometry(0.4, 0.6, 4, 6), trunkM, 0, 2, 0);
     const m = leaf(0xffffff);
@@ -30,7 +75,7 @@ function treeParts(kind) {
       c.translate(0, y, 0);
       cones.push(c);
     });
-    add(mergeGeos(cones), m, 0, 0, 0, true);
+    add(shadeY(mergeGeos(cones), 2.0, 11.0, 0.45, 1.1), m, 0, 0, 0, true);
     if (kind === 'snowpine') {
       const caps = [];
       [[2.0, 2.2, 6.5], [1.5, 2.0, 8.6], [1.0, 1.8, 10.5]].forEach(([r, h, y]) => {
@@ -66,7 +111,7 @@ function treeParts(kind) {
     }
     const lm = leaf(0xffffff);
     lm.side = THREE.DoubleSide;
-    add(mergeGeos(leaves), lm, 0, 0, 0, true);
+    add(shadeY(mergeGeos(leaves), 8, 12, 0.55, 1.1), lm, 0, 0, 0, true);
   } else if (kind === 'cactus') {
     const m = leaf(0xffffff);
     const main = new THREE.CapsuleGeometry(0.8, 6, 4, 10);
@@ -81,7 +126,7 @@ function treeParts(kind) {
     const c2 = new THREE.CylinderGeometry(0.45, 0.45, 1.0, 8);
     c2.rotateZ(Math.PI / 2);
     c2.translate(-0.9, 3.0, 0);
-    add(mergeGeos([main, a1, c1, a2, c2]), m, 0, 0, 0, true);
+    add(shadeY(mergeGeos([main, a1, c1, a2, c2]), 0, 8, 0.6, 1.08), m, 0, 0, 0, true);
   }
   return P;
 }
@@ -119,7 +164,7 @@ export function mergeGeos(list) {
 }
 
 const TINTS = {
-  round: [0x4caf50, 0x2e8b3e, 0x6cc04a, 0x3d9a48, 0x8bc34a],
+  round: [0x3f8f3a, 0x2f7a34, 0x569c3c, 0x3b8442, 0x6aa040, 0x4b7f2e],
   rounddark: [0x2e6b34, 0x3c7d3a, 0x2a5e2e, 0x4a8a3c],
   blossom: [0xffb7d5, 0xffc8e0, 0xff9ec7, 0xfff0f6, 0xffaad0],
   pine: [0x2f6b45, 0x24593a, 0x3a7d50],

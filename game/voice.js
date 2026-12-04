@@ -82,6 +82,16 @@ function lines() {
     out.add(`Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
   }
   for (const c of COLORS) out.add(`Pick them up at the ${c} station!`);
+  /* Sky Watch (src/skywatch.js) */
+  const sw = src('skywatch.js');
+  const sayBlock = sw.slice(sw.indexOf('const SAY = {'), sw.indexOf('};', sw.indexOf('const SAY = {')));
+  for (const m of sayBlock.matchAll(/:\s*(?:'([^']+)'|"([^"]+)"),/g)) {
+    const t = m[1] || m[2];
+    out.add(`Look up! ${t[0].toUpperCase() + t.slice(1)} is flying over us! Toot to wave hello!`);
+  }
+  for (const m of sw.slice(sw.indexOf('WAVE_LINES = [')).split('\n')[0].matchAll(/'([^']+)'/g)) out.add(m[1]);
+  const ps = sw.slice(sw.indexOf('PLACES_SAID = ['), sw.indexOf('];', sw.indexOf('PLACES_SAID = [')));
+  for (const m of ps.matchAll(/'([^']+)'/g)) out.add(`Right now it is really over ${m[1]}!`);
   out.add("You saved them! Now let's take them home!");
   out.add('Home sweet home! Mission complete!');
   out.add("Let's take baby home to Mommy and Daddy!");

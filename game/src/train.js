@@ -152,14 +152,14 @@ export class Train {
     const main = ENGINE_COLORS[L.engine] ?? ENGINE_COLORS.red;
     const trim = TRIM_FOR[L.engine] ?? 0xffd23f;
     const carC = ENGINE_COLORS[L.cars] ?? ENGINE_COLORS.blue;
-    const paint = new THREE.MeshStandardMaterial({ color: main, roughness: 0.28, metalness: 0.15 });
-    const trimM = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.3, metalness: 0.2 });
+    const paint = new THREE.MeshPhysicalMaterial({ color: main, roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.18 });
+    const trimM = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.4, metalness: 0.05 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.22, metalness: 0.9 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x2b2d36, roughness: 0.55, metalness: 0.3 });
     const black = new THREE.MeshStandardMaterial({ color: 0x1c1d22, roughness: 0.5, metalness: 0.4 });
     const tire = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: 0.3, metalness: 0.9 });
     const faceW = new THREE.MeshStandardMaterial({ map: wheelFaceTex('#' + new THREE.Color(trim === 0x26262e ? 0xe63946 : main).getHexString()), roughness: 0.4 });
-    const carPaint = new THREE.MeshStandardMaterial({ color: carC, roughness: 0.3, metalness: 0.1 });
+    const carPaint = new THREE.MeshPhysicalMaterial({ color: carC, roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.18 });
     this.mats = { paint, carPaint };
 
     /* ---- locomotive ---- */

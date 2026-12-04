@@ -8,6 +8,7 @@ import { input } from './input.js';
 import { rng, clamp, damp, lerp, easeInOut, smooth, PALETTE, STATION_COLORS, STATION_ICONS } from './util.js';
 import { profile as getProfile, save } from './save.js';
 import { SatEvent } from './satgame.js';
+import { SkyWatch, SKY_LINES, WAVE_LINES, WHERE_LINES } from './skywatch.js';
 import { LANES, LANE_W } from './track.js';
 import { LEVELS } from './levels.js';
 import { makeHazard, makeRocket, HAZARD_INFO, ANIMAL_EMOJI } from './hazards.js';
@@ -114,6 +115,7 @@ export class Game {
     this.setupCarrots();
     this.setupDecor();
     this.satEvent = new SatEvent(this);
+    this.skyWatch = new SkyWatch(this);
 
     /* camera */
     this.cam = app.camera;
@@ -135,7 +137,7 @@ export class Game {
         for (const k of ['bunny', 'turtle']) pre.push(`New mission! The ${k} family wants to go to ${P}!`);
       }
       for (const k of ['bunny', 'turtle']) pre.push(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`, `Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
-      pre.push('You saved them! Now let\'s take them home!', 'Home sweet home! Mission complete!');
+      pre.push('You saved them! Now let\'s take them home!', 'Home sweet home! Mission complete!', ...SKY_LINES, ...WAVE_LINES, ...WHERE_LINES);
       preloadSpeech(pre);
     }
     this.unsub = input.on((a) => this.onAction(a));
@@ -332,7 +334,9 @@ export class Game {
     const m = this.mission;
     if (m && m.cloud) animateRain(m.cloud, dt);
     for (const o of this.placeCritters) {
-      if (o.userData.rig) animateRig(o, dt);
+      const R = o.userData.rig;
+      if (!R) continue;
+      if (R.eyes) animateRig(o, dt);
       else animateAnimal(o, dt, false);
     }
   }
@@ -698,6 +702,7 @@ export class Game {
   toot() {
     audio.whistle();
     this.satEvent.toot();
+    this.skyWatch.toot();
     this.tootT = 1.2;
     const wp = this.train.whistleTip.getWorldPosition(new THREE.Vector3());
     for (let i = 0; i < 6; i++) this.fx.puff(wp.x, wp.y, wp.z, { vy: 9, big: 0.5 });
@@ -811,6 +816,7 @@ export class Game {
     this.updateCarrots(dt);
     this.updateDecor(dt);
     this.satEvent.update(dt);
+    this.skyWatch.update(dt);
     this.cullFar(dt);
     this.updateCamera(dt);
     this.fx.update(dt, this.app.viewH);
@@ -1656,7 +1662,7 @@ export class Game {
       /* the driver's seat: just above the back of the boiler, looking down the line */
       const loco = this.train.vehicles[0];
       /* the driver leans out of the cab window, beside the boiler */
-      loco.localToWorld(want.set(-2.3, 7.7, -3.0));
+      loco.localToWorld(want.set(-2.2, 7.2, -0.4));
       look.copy(want).addScaledVector(F, 70).addScaledVector(right, 1.6);
       look.y -= 7;
       lam = 30;
@@ -1672,6 +1678,13 @@ export class Game {
       want.y += 17 + sp * 0.16;
       look.copy(centre).addScaledVector(F, 28 + sp * 1.0);
       look.y += 1.5;
+      const sk = this.skyWatch && this.skyWatch.lookAt();
+      if (sk) {
+        /* glance up at the satellite going over */
+        _v3.copy(sk);
+        _v3.y = Math.min(_v3.y, L.y + 60);
+        look.lerp(_v3, 0.3);
+      }
       const R = this.rocket;
       if (R && (R.state === 'count' || (R.state === 'fly' && R.t < 9))) {
         /* glance at the launch, but keep the tracks in view */
@@ -1792,6 +1805,7 @@ export class Game {
   dispose() {
     this.unsub && this.unsub();
     this.satEvent.dispose();
+    this.skyWatch.dispose();
     document.body.classList.remove('satcam');
     this.cam.up.set(0, 1, 0);
     this.train.dispose();

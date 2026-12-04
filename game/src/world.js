@@ -12,10 +12,10 @@ import { canvasTexture, rng, smooth } from './util.js';
    light for its time of day, the track network, trees and landmarks. */
 
 export const TIMES = {
-  morning: { elev: 24, az: 115, turb: 3.5, ray: 1.4, sun: 0xfff0d8, sunI: 3.0, hemiS: 0xcfe6ff, hemiG: 0x6c7f5a, hemiI: 0.9, fog: 0xc9dcec, density: 0.00011, exposure: 0.96 },
-  noon: { elev: 62, az: 170, turb: 2.5, ray: 1.0, sun: 0xffffff, sunI: 3.3, hemiS: 0xd2ebff, hemiG: 0x7a8a60, hemiI: 0.85, fog: 0xc6dcf0, density: 0.0001, exposure: 0.85 },
-  golden: { elev: 13, az: 245, turb: 5, ray: 2.0, sun: 0xffcf8a, sunI: 3.1, hemiS: 0xffe2c4, hemiG: 0x7a6040, hemiI: 0.8, fog: 0xe9cfae, density: 0.00012, exposure: 0.96 },
-  sunset: { elev: 5, az: 262, turb: 7, ray: 2.6, sun: 0xffa060, sunI: 2.8, hemiS: 0xffc2a6, hemiG: 0x6a4a3a, hemiI: 0.85, fog: 0xe8a988, density: 0.00012, exposure: 1.08 },
+  morning: { elev: 24, az: 115, turb: 3.5, ray: 1.4, sun: 0xfff0d8, sunI: 3.0, hemiS: 0xcfe6ff, hemiG: 0x6c7f5a, hemiI: 0.62, fog: 0xa8c6e4, density: 0.00007, exposure: 0.96 },
+  noon: { elev: 62, az: 170, turb: 2.5, ray: 1.0, sun: 0xffffff, sunI: 3.3, hemiS: 0xd2ebff, hemiG: 0x7a8a60, hemiI: 0.58, fog: 0xa4c4e6, density: 0.000065, exposure: 0.85 },
+  golden: { elev: 13, az: 245, turb: 5, ray: 2.0, sun: 0xffcf8a, sunI: 3.1, hemiS: 0xffe2c4, hemiG: 0x7a6040, hemiI: 0.6, fog: 0xe0bf98, density: 0.00008, exposure: 0.96 },
+  sunset: { elev: 5, az: 262, turb: 7, ray: 2.6, sun: 0xffa060, sunI: 2.8, hemiS: 0xffc2a6, hemiG: 0x6a4a3a, hemiI: 0.65, fog: 0xe39a76, density: 0.00008, exposure: 1.08 },
   night: { elev: 30, az: 200, sun: 0xa8c0ff, sunI: 0.9, hemiS: 0x3a5aa8, hemiG: 0x1a2340, hemiI: 0.9, fog: 0x0d1838, density: 0.00012, exposure: 1.47, night: true },
 };
 
@@ -64,7 +64,9 @@ export async function buildWorld(level, renderer, onProgress) {
   const sat = level.time === 'night' ? 1.0 : 1.15;
   /* sharper photos streamed in around the train (see neartiles.js) */
   const near = inner.online !== false && !/[?&]nonear/.test(location.search) ? new NearTiles(renderer, inner) : null;
-  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near }), { skirt: 5 });
+  /* the painted ground up close (?photo shows the plain satellite photo) */
+  const paint = !level.snow && inner.online !== false && !/[?&]photo/.test(location.search);
+  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near, paint }), { skirt: 5 });
   scene.add(gIn);
 
   const far = new Terrain(outer, outerGround, 160);
@@ -144,7 +146,7 @@ export async function buildWorld(level, renderer, onProgress) {
   }
   const env = pmrem.fromScene(envScene, 0.04).texture;
   scene.environment = env;
-  scene.environmentIntensity = T.night ? 0.5 : 0.55;
+  scene.environmentIntensity = T.night ? 0.5 : 0.32;
   pmrem.dispose();
 
   /* trees, where the photo has trees */
