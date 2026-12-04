@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake } from './bake.js';
 import { canvas, canvasTexture, roundedBox, toy, mesh, softDot } from './util.js';
 
 /* Toy satellites, built from shapes like everything else: the Space
@@ -217,6 +218,7 @@ export function makeSatellite(kind = 'camera', color = 0xff5fa8) {
   }
   g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   g.userData = { spin, panels, blinks, lens, kind, seed: Math.random() * 10 };
+  bake(g);
   return g;
 }
 

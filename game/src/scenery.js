@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake } from './bake.js';
 import { toy, mesh, roundedBox, canvas, canvasTexture, rng, softDot, PALETTE, hex } from './util.js';
 
 /* ---------- trees ---------- */
@@ -312,6 +313,7 @@ export function makeStation(colorName, icon) {
   g.add(ring);
   g.userData.ring = ring;
   g.userData.color = color;
+  bake(g);
   return g;
 }
 
@@ -342,6 +344,7 @@ export function makeSignal() {
     halo.position.y = state === 'red' ? 10.4 : 8.6;
   };
   g.userData.set('green');
+  bake(g);
   return g;
 }
 
@@ -444,6 +447,7 @@ export function makeHouse(seed) {
   const door = mesh(roundedBox(1.6, 2.8, 0.2, 0.1), toy(0x8a5a3c), { cast: false });
   door.position.set(0, 1.4, d / 2 + 0.05);
   g.add(door);
+  bake(g);
   return g;
 }
 

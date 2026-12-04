@@ -136,6 +136,14 @@ export class HUD {
     this.toastT = 2.6;
   }
 
+  combo(n) {
+    const el = $('combo');
+    el.textContent = `x${n}`;
+    el.className = 'combo';
+    void el.offsetWidth;
+    el.className = 'combo on' + (n >= 10 ? ' party' : n >= 6 ? ' hot' : '');
+  }
+
   hint(kind) {
     this.hintKind = kind;
   }

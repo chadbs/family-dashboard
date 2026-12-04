@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake } from './bake.js';
 import { toy, mesh, roundedBox, canvas, canvasTexture, rng } from './util.js';
 
 /* Bunnies, turtles and the animals that wander onto the line. All built from
@@ -148,6 +149,7 @@ export function makeBunny({ fur = FUR.white, inner = 0xff9fbf, hat = null, scarf
 
   root.scale.setScalar(size);
   root.userData.rig = { kind: 'bunny', body, head, ears, arms, eyes, feet, t: r() * 10, blink: 2 + r() * 3, mood: 'idle', moodT: 0 };
+  bake(root);
   return root;
 }
 
@@ -298,6 +300,7 @@ export function makeTurtle({ skin = 0x8fd46b, shell = SHELLS[0], size = 1, seed 
   }
   root.scale.setScalar(size);
   root.userData.rig = { kind: 'turtle', body, head, ears: [], arms, eyes, feet, t: r() * 10, blink: 2 + r() * 3, mood: 'idle', moodT: 0 };
+  bake(root);
   return root;
 }
 
@@ -579,6 +582,7 @@ export function makeAnimal(kind, seed = 1) {
     addEyes(0.3, 0, 0, 1.2);
   }
   root.userData.rig = { kind, body, head, legs, t: rng(seed)() * 10, sound, mood: 'idle' };
+  bake(root);
   return root;
 }
 

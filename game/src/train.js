@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake } from './bake.js';
 import { toy, mesh, roundedBox, canvas, canvasTexture, rng } from './util.js';
 import { makeBunny, FUR } from './characters.js';
 
@@ -438,6 +439,8 @@ export class Train {
     this.group.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
+    const keep = [...this.wheels.map((w) => w.m), ...this.rods.map((r) => r.m), ...this.seats, this.chimneyTip, this.whistleTip];
+    for (const v of this.vehicles) bake(v, keep);
   }
 
   /* Distances from the front of the train to each vehicle's centre. */

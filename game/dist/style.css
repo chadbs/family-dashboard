@@ -23,8 +23,10 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; outli
 #speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0.0) 0deg 4deg, rgba(255,255,255,0.18) 4.5deg 5deg); mask-image: radial-gradient(circle at 50% 50%, transparent 32%, #000 75%); -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 32%, #000 75%); animation: spin 0.6s linear infinite; }
 #speedlines.on { opacity: 1; }
 @keyframes spin { to { transform: rotate(5deg); } }
-#fade { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .6s ease; z-index: 50; }
-#fade.on { opacity: 1; }
+/* iris wipe: a circle closes in on the middle of the screen, then opens */
+@property --iris { syntax: '<length>'; inherits: false; initial-value: 150vmax; }
+#fade { position: fixed; inset: 0; background: radial-gradient(circle at 50% 50%, #3b2a8a, #160f3a); --iris: 150vmax; -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--iris), #000 calc(var(--iris) + 1px)); mask: radial-gradient(circle at 50% 50%, transparent var(--iris), #000 calc(var(--iris) + 1px)); pointer-events: none; transition: --iris .6s cubic-bezier(.6, 0, .4, 1); z-index: 50; }
+#fade.on { --iris: 0px; }
 #credit { position: fixed; left: 50%; bottom: 0.4vh; transform: translateX(-50%); font-size: calc(var(--u) * 0.9); color: rgba(255,255,255,0.65); text-shadow: 0 1px 2px #0008; pointer-events: none; z-index: 40; white-space: nowrap; }
 
 .screen { position: fixed; inset: 0; display: none; z-index: 10; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -260,3 +262,15 @@ body.satcam #satview { opacity: 1; }
 #satview .alt { position: absolute; left: 50%; bottom: 14%; transform: translate(-50%, 140%); color: #fff; font-size: calc(var(--u) * 1.8); text-shadow: 0 2px 6px #000a; font-variant-numeric: tabular-nums; }
 #satview .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.04) 0 2px, transparent 2px 5px); }
 #satview .cross { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 5); height: calc(var(--u) * 5); transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,.6); border-radius: 50%; }
+
+/* carrot combo */
+.combo { position: absolute; left: 50%; top: 30%; transform: translate(-50%, 0) scale(.3); opacity: 0; font-weight: 700; font-size: calc(var(--u) * 7); color: #ff9a1f; -webkit-text-stroke: calc(var(--u) * .35) #fff; paint-order: stroke fill; filter: drop-shadow(0 4px 0 rgba(0,0,0,.25)); pointer-events: none; }
+.combo.on { animation: comboPop .9s var(--spring) forwards; }
+.combo.hot { color: #ff4d5e; }
+.combo.party { color: #a66bff; font-size: calc(var(--u) * 10); }
+@keyframes comboPop {
+  0% { opacity: 0; transform: translate(-50%, 20px) scale(.3) rotate(-12deg); }
+  25% { opacity: 1; transform: translate(-50%, 0) scale(1.15) rotate(4deg); }
+  60% { opacity: 1; transform: translate(-50%, -6px) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -40px) scale(.9); }
+}

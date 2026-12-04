@@ -12,6 +12,7 @@ import { PROFILES, profile as getProfile, save, settings, totalStars, lastProfil
 import { hex, wait } from './util.js';
 import { refreshTLEs, SATS } from './orbits.js';
 import { Album } from './album.js';
+import { Post } from './post.js';
 
 const TIPS = [
   'Tip: press ▼ near a glowing ring to stop at the station.',
@@ -40,6 +41,9 @@ class App {
     this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.scale = isTV ? 0.85 : 1;
     this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
+    /* glow + grade; switched off automatically if the device can't keep up */
+    this.post = new Post(R, { samples: isTV || lowGPU ? 2 : 4 });
+    this.post.on = !/[?&]nopost/.test(location.search);
     this.hud = new HUD();
     this.nav = new Nav();
     this.globe = new Globe(R);
@@ -300,21 +304,41 @@ class App {
     this.musicFor = null;
     speak(`Let's go to ${L.name}!`);
     const t0 = performance.now();
-    const world = await buildWorld(L, this.renderer, (f) => this.progress(f * 0.95));
-    /* compile shaders before the reveal so the first frames are smooth */
-    this.renderer.compile(world.scene, this.camera);
-    this.progress(1);
-    const minShow = 1400 - (performance.now() - t0);
-    if (minShow > 0) await wait(minShow);
+    const world = await buildWorld(L, this.renderer, (f) => this.progress(f * 0.9));
     this.world = world;
     this.renderer.toneMappingExposure = world.T.exposure;
     this.game = new Game(this, L, this.who, world);
+    this.progress(0.95);
+    /* Compile every shader the level will ever use (including things that
+       are hidden for now: the satellite's light, balloons, signs) before
+       the reveal, so nothing stutters the first time it appears. */
+    await this.precompile(world.scene);
+    this.progress(1);
+    const minShow = 1400 - (performance.now() - t0);
+    if (minShow > 0) await wait(minShow);
     this.mode = 'level';
     show('hud');
     audio.play(L.music);
     this.musicFor = L.id;
     setTimeout(() => speak(L.intro), 900);
     if (!world.online) this.hud.toast('No internet: using a pretend map', '📡');
+  }
+
+  async precompile(scene) {
+    const hidden = [];
+    scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    try {
+      if (this.renderer.compileAsync) await this.renderer.compileAsync(scene, this.camera);
+      else this.renderer.compile(scene, this.camera);
+      /* one real frame off-screen so shadow and post-processing variants exist too */
+      this.renderFrame(scene, this.camera);
+    } catch (e) { /* */ }
+    for (const o of hidden) o.visible = false;
   }
 
   disposeLevel() {
@@ -486,15 +510,32 @@ class App {
     const R = this.renderer;
     if (this.mode === 'level' && this.game) {
       this.game.update(dt);
-      R.render(this.world.scene, this.camera);
+      this.looks(this.world.T.night ? 'night' : 'day');
+      this.renderFrame(this.world.scene, this.camera);
     } else if (this.mode === 'garage') {
       this.garage.update(dt);
-      R.render(this.garage.scene, this.garage.camera);
+      this.looks('menu');
+      this.renderFrame(this.garage.scene, this.garage.camera);
     } else if (this.mode === 'title' || this.mode === 'map' || this.mode === 'boot' || this.mode === 'album') {
       this.globe.update(dt, this.mode === 'map' ? this.sel : -1);
-      R.render(this.globe.scene, this.globe.camera);
+      this.looks('globe');
+      this.renderFrame(this.globe.scene, this.globe.camera);
     }
     this.adapt(dt);
+  }
+
+  /* how much glow each kind of scene gets */
+  looks(kind) {
+    if (this.lookKind === kind) return;
+    this.lookKind = kind;
+    const P = this.post;
+    const L = { globe: [0.5, 0.9, 0.3], menu: [0.35, 1.2, 0.2], day: [0.35, 1.7, 0.2], night: [0.7, 1.25, 0.3] }[kind];
+    [P.strength, P.threshold, P.vignette] = L;
+  }
+
+  renderFrame(scene, camera) {
+    if (this.post && this.post.on) this.post.render(scene, camera);
+    else this.renderer.render(scene, camera);
   }
 
   /* Keep it smooth: render fewer pixels when frames are slow. */
@@ -504,6 +545,12 @@ class App {
     const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
     this.frames.length = 0;
     let s = this.scale;
+    /* first give up resolution, then the glow, never smoothness */
+    if (avg > 1 / 45 && s <= 0.6 && this.post.on && this.mode === 'level') {
+      this.post.on = false;
+      this.slowStrikes = 0;
+      return;
+    }
     if (avg > 1 / 45 && s > 0.5) s = Math.max(0.5, s - 0.1);
     else if (avg < 1 / 58 && s < 1) s = Math.min(1, s + 0.05);
     if (s !== this.scale) {

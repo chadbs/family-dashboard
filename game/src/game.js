@@ -348,6 +348,10 @@ export class Game {
       audio.move();
     } else if (a === 'left' || a === 'right') {
       const j = this.upcomingJunction();
+      if (!j) {
+        this.waveHi(a);
+        return;
+      }
       if (j) {
         const side = a === 'left' ? -1 : 1;
         const want = side === j.b.side ? 1 : 0;
@@ -358,6 +362,29 @@ export class Game {
         }
       }
     }
+  }
+
+  /* Left/right with no fork ahead: everyone waves at the world. */
+  waveHi(a) {
+    if ((this.waveT || 0) > this.t) return;
+    this.waveT = this.t + 0.8;
+    const dr = this.train.driver.userData.rig;
+    dr.mood = 'wave';
+    dr.moodT = 0;
+    setTimeout(() => { if (dr.mood === 'wave') dr.mood = 'drive'; }, 1600);
+    for (const p of this.riders) {
+      const r = p.obj.userData.rig;
+      if (!r) continue;
+      r.mood = 'cheer';
+      r.moodT = 0;
+      setTimeout(() => { if (r.mood === 'cheer') r.mood = 'ride'; }, 1500);
+    }
+    audio.tone(a === 'left' ? 784 : 988, { type: 'square', peak: 0.07, rel: 0.12, verb: 0.1 });
+    audio.tone(a === 'left' ? 988 : 1175, { type: 'square', peak: 0.07, rel: 0.12, verb: 0.1, t: audio.t + 0.13 });
+    const hp = this.train.loco.getWorldPosition(_v2);
+    this.fx.sparkle(hp.x, hp.y + 8, hp.z, 10, { r: 1, g: 0.8, b: 0.95 }, 8);
+    for (const c of this.critters) if (c.obj.visible && c.obj.position.distanceTo(this.locoPos) < 90) c.jump = 0.01;
+    this.hud.toast(a === 'left' ? 'Beep beep! 👋' : 'Hello! 👋', a === 'left' ? '🐰' : '🐢');
   }
 
   toot() {
@@ -460,6 +487,7 @@ export class Game {
     this.updateCarrots(dt);
     this.updateDecor(dt);
     this.satEvent.update(dt);
+    this.cullFar(dt);
     this.updateCamera(dt);
     this.fx.update(dt, this.app.viewH);
     this.world.update(dt, this.t, this.locoPos);
@@ -792,6 +820,9 @@ export class Game {
       this.fx.sparkle(wp.x, wp.y + 3, wp.z, 20);
       audio.cheer();
       this.hud.delivered(this.delivered, this.goal, p.kind);
+      const left = this.goal - this.delivered;
+      const NUM = ['zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+      if (left > 0) setTimeout(() => speak(`${NUM[this.delivered] || this.delivered} home! ${left === 1 ? 'Just one more!' : `${NUM[left] ? NUM[left].toLowerCase() : left} to go!`}`), 900);
       /* float the balloon away */
       const b = p.balloon;
       this.scene.attach(b);
@@ -952,6 +983,17 @@ export class Game {
         this.addCarrots(1);
         this.power = Math.min(1, this.power + 0.07);
         audio.carrot();
+        /* streaks: grab carrots in a row for a combo, 10 in a row is a party */
+        this.combo = this.t - (this.comboT || -9) < 1.6 ? (this.combo || 0) + 1 : 1;
+        this.comboT = this.t;
+        if (this.combo >= 3) this.hud.combo(this.combo);
+        if (this.combo === 10) {
+          this.addCarrots(5, 'Carrot party!');
+          this.hud.toast('CARROT PARTY! +5', '🥕');
+          speak('Carrot party!');
+          audio.fanfare();
+          this.fx.confettiBurst(c.x, c.y + 2, c.z, 80, 12);
+        }
         this.fx.sparkle(c.x, c.y, c.z, 12, { r: 1, g: 0.6, b: 0.15 }, 8);
         if (this.power >= 1 && !this.powerSaid) {
           this.powerSaid = true;
@@ -979,6 +1021,7 @@ export class Game {
   updateDecor(dt) {
     this.updateTweens(dt);
     for (const c of this.critters) {
+      if (!c.obj.visible) continue;
       if (c.bunny) {
         animateRig(c.obj, dt);
         c.hopT -= dt;
@@ -1024,6 +1067,24 @@ export class Game {
         return true;
       });
     }
+  }
+
+  /* Characters far from the camera are a few pixels tall but cost ~16 draw
+     calls each; hide them (and stop animating them) until we get closer. */
+  cullFar(dt) {
+    this.cullT = (this.cullT || 0) - dt;
+    if (this.cullT > 0) return;
+    this.cullT = 0.2;
+    const c = this.cam.position;
+    const far = this.camMode === 3 ? 380 : this.app.renderer.userData.quality === 'low' ? 230 : 300;
+    const f2 = far * far;
+    const vis = (o) => {
+      const wp = o.getWorldPosition(_v3);
+      return wp.distanceToSquared(c) < f2;
+    };
+    for (const cr of this.critters) cr.obj.visible = vis(cr.obj);
+    for (const p of this.passengers) if (p.state !== 'riding') p.obj.visible = vis(p.obj);
+    for (const ob of this.obstacles) ob.a.visible = vis(ob.a);
   }
 
   /* ---------- camera ---------- */
