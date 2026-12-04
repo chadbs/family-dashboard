@@ -14,7 +14,9 @@ const path = require('path');
 
 const G = __dirname;
 const DIST = path.join(G, 'dist');
-fs.rmSync(DIST, { recursive: true, force: true });
+// Files are overwritten in place, never wiped first: a failed bundle then
+// leaves the checked-in dist intact, and files this script doesn't make
+// (BunnyExpress.apk) survive.
 fs.mkdirSync(path.join(DIST, 'fonts'), { recursive: true });
 
 const esbuild = process.env.ESBUILD || 'npx';
@@ -24,13 +26,19 @@ const args = [
   `--alias:three=${path.join(G, 'vendor/three.module.js')}`,
   `--outfile=${path.join(DIST, 'game.js')}`,
 ];
-const r = esbuild === 'npx'
-  ? spawnSync('npx', ['--yes', 'esbuild@0.25', ...args], { stdio: 'inherit' })
-  : spawnSync(esbuild, args, { stdio: 'inherit' });
-if (r.status !== 0) process.exit(r.status || 1);
+const [cmd, cmdArgs] = esbuild === 'npx' ? ['npx', ['--yes', 'esbuild@0.25', ...args]] : [esbuild, args];
+// On Windows npx is npx.cmd, which Node only runs through a shell; the shell
+// then needs the arguments quoted (the repo path has spaces). The command
+// itself stays bare: a quoted "npx" makes npx.cmd look for npm in the wrong place.
+const win = process.platform === 'win32';
+const r = win
+  ? spawnSync([cmd, ...cmdArgs.map(a => `"${a}"`)].join(' '), { stdio: 'inherit', shell: true })
+  : spawnSync(cmd, cmdArgs, { stdio: 'inherit' });
+if (r.error) console.error(`build: could not run ${cmd}: ${r.error.message}`);
+if (r.status !== 0) { console.error('build: bundling failed; dist left unchanged'); process.exit(r.status || 1); }
 
 let html = fs.readFileSync(path.join(G, 'index.html'), 'utf8');
-html = html.replace(/<!--DEV-->[\s\S]*?<!--\/DEV-->\n?/, '');
+html = html.replace(/<!--DEV-->[\s\S]*?<!--\/DEV-->\r?\n?/, '');
 html = html.replace('<script type="module" src="./src/main.js"></script>', '<script src="./game.js" defer></script>');
 fs.writeFileSync(path.join(DIST, 'index.html'), html);
 for (const f of ['style.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/Fredoka.woff2', 'fonts/OFL.txt']) {
