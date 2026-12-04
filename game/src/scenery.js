@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bake } from './bake.js';
-import { toy, mesh, roundedBox, canvas, canvasTexture, rng, softDot, PALETTE, hex } from './util.js';
+import { toy, mesh, roundedBox, canvas, canvasTexture, rng, softDot, PALETTE, hex, addRim } from './util.js';
 
 /* ---------- trees ---------- */
 
@@ -352,27 +352,56 @@ export function makeSignal() {
 export class CarrotField {
   constructor(scene, max) {
     this.max = max;
-    const body = new THREE.ConeGeometry(0.75, 3.0, 12);
-    body.rotateX(Math.PI);
-    const leaves = mergeGeos([0, 1, 2].map((i) => {
-      const c = new THREE.ConeGeometry(0.35, 1.4, 6);
-      c.rotateZ((i - 1) * 0.45);
-      c.translate((i - 1) * 0.3, 2.0, 0);
-      return c;
-    }));
-    this.bodyM = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ color: 0xff8c1a, emissive: 0xff6a00, emissiveIntensity: 0.35, roughness: 0.35 }), max);
-    this.leafM = new THREE.InstancedMesh(leaves, new THREE.MeshStandardMaterial({ color: 0x3fcf4f, roughness: 0.5 }), max);
+    /* a proper carrot: a round-shouldered, ridged root that tapers to a
+       point, with a crown of leafy fronds. Real geometry, no glow sprites,
+       so it stays crisp at any distance. */
+    const prof = [];
+    const N = 14;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N; /* 0 = tip, 1 = shoulder */
+      const r = 0.82 * Math.pow(Math.sin((t * Math.PI) / 2), 0.75) * (t > 0.92 ? 1 - (t - 0.92) * 4 : 1);
+      prof.push(new THREE.Vector2(Math.max(0.02, r), -1.6 + t * 3.1));
+    }
+    prof.push(new THREE.Vector2(0.001, 1.55));
+    const body = new THREE.LatheGeometry(prof, 28);
+    {
+      /* shallow growth rings, and a warm two-tone from tip to shoulder */
+      const pos = body.attributes.position, col = [];
+      const c = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i), x = pos.getX(i), z = pos.getZ(i);
+        const ring = 1 - 0.07 * Math.pow(Math.abs(Math.sin(y * 5.3 + Math.atan2(z, x) * 0.5)), 6);
+        pos.setX(i, x * ring);
+        pos.setZ(i, z * ring);
+        const k = (y + 1.6) / 3.1;
+        c.setRGB(1.0, 0.36 + 0.16 * k, 0.04 + 0.03 * k).multiplyScalar(0.92 + 0.08 * ring);
+        col.push(c.r, c.g, c.b);
+      }
+      body.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      body.computeVertexNormals();
+    }
+    const fronds = [];
+    for (let i = 0; i < 5; i++) {
+      const leaf = new THREE.CapsuleGeometry(0.16, 1.1, 4, 8);
+      leaf.scale(1.4, 1, 0.45);
+      leaf.translate(0, 0.75, 0);
+      leaf.rotateZ(0.35 + (i % 2) * 0.15);
+      leaf.rotateY((i / 5) * Math.PI * 2);
+      leaf.translate(0, 1.45, 0);
+      fronds.push(leaf);
+    }
+    const stem = new THREE.CylinderGeometry(0.12, 0.18, 0.5, 8);
+    stem.translate(0, 1.6, 0);
+    fronds.push(stem);
+    const leaves = mergeGeos(fronds);
+    const bodyMat = addRim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25, emissive: 0xff5a00, emissiveIntensity: 0.12 }), 0.6, 0xffe2b0);
+    const leafMat = addRim(new THREE.MeshStandardMaterial({ color: 0x35c447, roughness: 0.45 }), 0.5, 0xd8ffb0);
+    this.bodyM = new THREE.InstancedMesh(body, bodyMat, max);
+    this.leafM = new THREE.InstancedMesh(leaves, leafMat, max);
     this.bodyM.castShadow = true;
+    this.leafM.castShadow = true;
     scene.add(this.bodyM, this.leafM);
     this.items = [];
-    this.glow = new THREE.Points(
-      new THREE.BufferGeometry(),
-      new THREE.PointsMaterial({ map: softDot(), color: 0xffb347, size: 7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 })
-    );
-    this.glowPos = new Float32Array(max * 3);
-    this.glow.geometry.setAttribute('position', new THREE.BufferAttribute(this.glowPos, 3));
-    this.glow.frustumCulled = false;
-    scene.add(this.glow);
     this.m4 = new THREE.Matrix4();
     this.q = new THREE.Quaternion();
     this.e = new THREE.Euler();
@@ -404,17 +433,12 @@ export class CarrotField {
       this.m4.compose(this.p.set(c.x, c.y + Math.sin(c.t * 2.5) * 0.5, c.z), this.q, this.s.set(sc, sc, sc));
       this.bodyM.setMatrixAt(n, this.m4);
       this.leafM.setMatrixAt(n, this.m4);
-      this.glowPos[n * 3] = c.x;
-      this.glowPos[n * 3 + 1] = c.y + Math.sin(c.t * 2.5) * 0.5;
-      this.glowPos[n * 3 + 2] = c.z;
       n++;
     }
     this.bodyM.count = n;
     this.leafM.count = n;
     this.bodyM.instanceMatrix.needsUpdate = true;
     this.leafM.instanceMatrix.needsUpdate = true;
-    this.glow.geometry.setDrawRange(0, n);
-    this.glow.geometry.attributes.position.needsUpdate = true;
   }
 }
 
@@ -548,6 +572,46 @@ function grassTex() {
   return t;
 }
 
+function grassClump(seed) {
+  const r = rng(seed * 7 + 1);
+  const pos = [], col = [], idx = [];
+  const BL = 12, SEG = 4;
+  for (let b = 0; b < BL; b++) {
+    const a = r() * Math.PI * 2, rad = Math.pow(r(), 0.6) * 0.75;
+    const bx = Math.cos(a) * rad, bz = Math.sin(a) * rad;
+    const face = r() * Math.PI;
+    const fx = Math.cos(face), fz = Math.sin(face);
+    const lean = 0.25 + r() * 0.55, la = a + (r() - 0.5) * 0.8;
+    const h = 1.3 + r() * 1.5, w = 0.13 + r() * 0.06;
+    const base = pos.length / 3;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG;
+      const ww = w * (1 - t * 0.92);
+      const off = lean * t * t * h * 0.6;
+      const cx = bx + Math.cos(la) * off, cz = bz + Math.sin(la) * off, cy = h * t * (1 - 0.12 * t);
+      pos.push(cx - fx * ww, cy, cz - fz * ww, cx + fx * ww, cy, cz + fz * ww);
+      const k = 0.35 + 0.75 * t;
+      col.push(k, k, k * 0.9, k, k, k * 0.9);
+      if (i < SEG) {
+        const q = base + i * 2;
+        idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  /* point the normals mostly up so clumps take the light like a lawn does */
+  const n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) {
+    const v = new THREE.Vector3(n.getX(i) * 0.4, 1, n.getZ(i) * 0.4).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
 export function plantCover(scene, { paths, area, grid, heightAt, nearTrack, waterY, kind, count, avoid = [], seed = 5 }) {
   const r = rng(seed);
   const group = new THREE.Group();
@@ -577,15 +641,19 @@ export function plantCover(scene, { paths, area, grid, heightAt, nearTrack, wate
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), pv = new THREE.Vector3();
   const color = new THREE.Color();
   if (kind !== 'rock') {
-    const plane = new THREE.PlaneGeometry(3.2, 2.4);
-    plane.translate(0, 1.15, 0);
-    const p2 = plane.clone();
-    p2.rotateY(Math.PI / 2);
-    const geo = mergeGeos([plane, p2]);
-    const mat = new THREE.MeshLambertMaterial({ map: grassTex(), alphaTest: 0.5, side: THREE.DoubleSide });
+    /* real 3D grass: a clump of curved, tapering blades, dark at the root
+       and sunlit at the tips (the clump's colour comes from the photo) */
+    const geo = grassClump(seed);
+    const gm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    /* both faces of a blade take the light from above */
+    gm.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    };
+    gm.customProgramCacheKey = () => 'grass3d';
+    const mat = addRim(gm, 0.3, 0xf4ffd0);
     const im = new THREE.InstancedMesh(geo, mat, spots.length);
     spots.forEach((sp, i) => {
-      const sc = 0.45 + r() * 0.65;
+      const sc = 0.55 + r() * 0.7;
       e.set(0, r() * 3.14, 0);
       q.setFromEuler(e);
       m4.compose(pv.set(sp.x, sp.y - 0.15, sp.z), q, s.set(sc, sc * (0.8 + r() * 0.5), sc));

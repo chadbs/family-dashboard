@@ -148,7 +148,8 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
       )
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
+        `float gLum = 0.0;
+        #include <map_fragment>
         ${near ? `{ vec4 nr = nearSample(vWp); diffuseColor.rgb = mix(diffuseColor.rgb, nr.rgb, nr.a); }` : ''}
         {
           float camD = length(vWp - cameraPosition);
@@ -160,11 +161,33 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
           diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.12));
           diffuseColor.rgb = diffuseColor.rgb * 1.18 / (1.0 + diffuseColor.rgb * 0.32);
           float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          gLum = l + (dA - 0.5) * 0.08 * fade;
           diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, uSat);
           if (uSnow > 0.5) {
             float flt = smoothstep(0.55, 0.9, vWn.y);
             float sn = flt * smoothstep(0.05, 0.5, 1.0 - l * 1.3) * (0.75 + 0.25 * dB);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), clamp(sn, 0.0, 0.92));
+          }
+        }`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          /* Relief from the photo: dark things (tree crowns' shadows, ditches,
+             roof edges) read as low, bright as high. Lit by the real sun, the
+             flat photo gets depth up close; it fades out with distance where
+             it would only shimmer. */
+          float camD2 = length(vWp - cameraPosition);
+          float bumpK = (1.0 - smoothstep(20.0, 200.0, camD2)) * 0.55;
+          if (bumpK > 0.001) {
+            vec3 sp = -vViewPosition;
+            vec3 sX = dFdx(sp), sY = dFdy(sp);
+            vec2 dH = clamp(vec2(dFdx(gLum), dFdy(gLum)), -0.12, 0.12) * bumpK;
+            vec3 R1 = cross(sY, normal), R2 = cross(normal, sX);
+            float det = dot(sX, R1) * faceDirection;
+            vec3 grad = sign(det) * (dH.x * R1 + dH.y * R2);
+            normal = normalize(abs(det) * normal - grad);
           }
         }`
       );

@@ -121,6 +121,30 @@ export class HUD {
     $('btnToot').innerHTML = g.little ? '🐰<span>JUMP!</span>' : '📯<span>TOOT!</span>';
     this.buildScout(g);
     $('nextStop').classList.remove('on');
+    if (g.mission) this.mission(g.mission);
+  }
+
+  /* The mission card: who, where from, where to. */
+  mission(m) {
+    const el = $('nextStop');
+    if (!m) {
+      el.classList.remove('on');
+      return;
+    }
+    const face = m.kind === 'turtle' ? '🐢' : '🐰';
+    const who = m.type === 'baby' ? '🍼' + face : face.repeat(Math.min(4, m.members.length));
+    const place = (st) => st.place.name.replace(/^the /, '');
+    const dot = (st) => `<span class="dot" style="background:${hex(st.color)}">${st.place.icon}</span>`;
+    let html;
+    if (m.done) html = `<span class="mk">⭐</span><span class="mt">Mission complete!</span>`;
+    else if (m.boarded < m.members.length)
+      html = `<span class="mk">${m.type === 'rescue' ? '🆘' : ''}${who}</span><span class="mt">Pick up at</span>${dot(m.from)}<span class="ar">➜</span>${dot(m.dest)}`;
+    else html = `<span class="mk">${who}</span><span class="mt">Going to</span>${dot(m.dest)}<b>${place(m.dest)}</b>`;
+    el.innerHTML = html;
+    el.classList.add('on');
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
   }
 
   delivered(n, goal, kind) {
@@ -398,17 +422,6 @@ export class HUD {
     arc.style.strokeDashoffset = String(119.4 * (1 - g.power));
     $('powerRing').classList.toggle('ready', g.power >= 1);
     $('btnTurbo').classList.toggle('ready', g.power >= 1 && g.turboT <= 0);
-    /* next stop */
-    const ns = $('nextStop');
-    const r = g.riders[0];
-    if (r) {
-      ns.classList.add('on');
-      const key = r.dest.i + ':' + g.riders.length;
-      if (ns.dataset.k !== key) {
-        ns.dataset.k = key;
-        ns.innerHTML = `<span class="dot" style="background:${hex(r.dest.color)}">${['🍓', '🫐', '🌻', '🍀', '🍇'][r.dest.i % 5]}</span>Next stop` + g.riders.slice(1).map((p) => `<span class="dot" style="background:${hex(p.dest.color)};width:2.2em;height:2.2em"></span>`).join('');
-      }
-    } else ns.classList.remove('on');
     /* prompts, most important first */
     let p = null;
     if (g.state === 'play') {

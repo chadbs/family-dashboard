@@ -1,22 +1,66 @@
 import * as THREE from 'three';
 import { bake } from './bake.js';
-import { toy, mesh, roundedBox, canvas, canvasTexture, rng } from './util.js';
+import { toy as flatToy, mesh, roundedBox, canvas, canvasTexture, rng, addRim } from './util.js';
 
 /* Bunnies, turtles and the animals that wander onto the line. All built from
    soft primitives and animated in code (no rigs), so they squash, hop,
    blink and wiggle. */
 
-const S = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
+const S = (r, w = 32, h = 24) => new THREE.SphereGeometry(Math.max(r, 0.001), Math.max(w, 16), Math.max(h, 12));
+
+/* Character materials: soft velvety sheen on fur and skin plus a bright rim
+   light at the edges, so the critters look like modern cartoon-game
+   characters instead of plastic toys. Shared per colour. */
+const charMats = new Map();
+function toy(color, { rough = 0.42, metal = 0, emissive = 0 } = {}) {
+  const key = `${color}|${rough}|${metal}|${emissive}`;
+  let m = charMats.get(key);
+  if (!m) {
+    const c = new THREE.Color(color);
+    const soft = rough > 0.55; /* fur, felt, skin */
+    /* keep white fur off pure white so the bloom doesn't make it glow */
+    const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+    if (soft && lum > 0.8) c.multiplyScalar(0.86);
+    m = new THREE.MeshPhysicalMaterial({
+      color: c,
+      roughness: soft ? Math.min(0.85, rough) : rough,
+      metalness: metal,
+      emissive: emissive ? c : 0x000000,
+      emissiveIntensity: emissive,
+      sheen: soft ? 0.5 : 0,
+      sheenRoughness: 0.5,
+      sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.25),
+      clearcoat: soft ? 0 : 0.5,
+      clearcoatRoughness: 0.3,
+    });
+    addRim(m, soft ? 0.24 : 0.16, 0xfff4e6);
+    charMats.set(key, m);
+  }
+  return m;
+}
+void flatToy;
 const geoCache = {};
 const G = (k, f) => geoCache[k] || (geoCache[k] = f());
 
 function eye(group, x, y, z, s = 1) {
-  const e = mesh(G('eye', () => S(0.13, 14, 10)), toy(0x1b1420, { rough: 0.15 }), { cast: false });
-  e.position.set(x, y, z);
+  /* a white, slightly flattened eyeball with a big dark-brown iris, a black
+     pupil and two sparkles: reads as "cute" from far away */
+  const e = new THREE.Group();
+  e.position.set(x, y + 0.02, z - 0.02);
   e.scale.setScalar(s);
-  const hl = mesh(G('eyehl', () => S(0.045, 8, 6)), toy(0xffffff, { emissive: 0.6 }), { cast: false });
-  hl.position.set(0.04, 0.05, 0.1);
-  e.add(hl);
+  const part = (k, r, col, o, px, py, pz, sz) => {
+    const m = mesh(G(k, () => S(r)), toy(col, o), { cast: false });
+    m.position.set(px, py, pz);
+    if (sz) m.scale.set(1, 1, sz);
+    e.add(m);
+    return m;
+  };
+  const sc = part('sclera', 0.175, 0xffffff, { rough: 0.2 }, 0, 0, 0, 0.7);
+  sc.scale.y = 1.1;
+  part('iris', 0.12, 0x3a2216, { rough: 0.15 }, 0, -0.012, 0.072, 0.5);
+  part('pupil', 0.07, 0x07040a, { rough: 0.1 }, 0, -0.012, 0.1, 0.5);
+  part('eyehl', 0.042, 0xffffff, { emissive: 1.2 }, 0.045, 0.045, 0.135, 0.6);
+  part('eyehl2', 0.02, 0xffffff, { emissive: 1.2 }, -0.04, -0.055, 0.135, 0.6);
   group.add(e);
   return e;
 }

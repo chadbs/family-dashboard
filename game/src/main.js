@@ -291,7 +291,7 @@ class App {
     $('pcPlace').textContent = L.place;
     $('pcStars').innerHTML = [0, 1, 2].map((k) => `<span class="${k < st.stars ? '' : 'no'}">⭐</span>`).join('');
     const best = getProfile(this.who.id).best[L.id];
-    $('pcMeta').textContent = `Deliver ${L.goal} friends · ${L.stations} stations${best ? ` · best ${fmt(best)}` : ''}`;
+    $('pcMeta').textContent = `${Math.min(5, Math.max(3, Math.round(L.goal / 2)))} family missions · ${L.stations} stations${best ? ` · best ${fmt(best)}` : ''}`;
     $('mapGo').disabled = st.locked;
     if (!quiet) {
       audio.move();
@@ -439,8 +439,8 @@ class App {
     }
     const bumpsOk = game.little || r.bonks <= 1;
     $('rGoals').innerHTML = r.fail
-      ? `<div>🐰 ${r.delivered}/${game.goal} friends home</div><div>💥 ${r.bonks} bumps</div><div class="ok">💡 Watch the Satellite Scout!</div>`
-      : `<div class="ok">✅ Everyone home</div><div class="${r.carrotsGot >= L.carrotGoal ? 'ok' : ''}">🥕 ${r.carrotsGot}/${L.carrotGoal} carrots</div><div class="${bumpsOk ? 'ok' : ''}">💥 ${game.little ? 'Bumps are OK!' : `${r.bonks} bump${r.bonks === 1 ? '' : 's'} (1 or less)`}</div>`;
+      ? `<div>⭐ ${r.delivered}/${game.goal} missions</div><div>💥 ${r.bonks} bumps</div><div class="ok">💡 Watch the Satellite Scout!</div>`
+      : `<div class="ok">✅ Every mission complete</div><div class="${r.carrotsGot >= L.carrotGoal ? 'ok' : ''}">🥕 ${r.carrotsGot}/${L.carrotGoal} carrots</div><div class="${bumpsOk ? 'ok' : ''}">💥 ${game.little ? 'Bumps are OK!' : `${r.bonks} bump${r.bonks === 1 ? '' : 's'} (1 or less)`}</div>`;
     $('rStats').textContent = r.fail ? 'Try again: dodge with ◀ ▶' : `+${r.carrots} carrots for the Train Shed!${r.dodged ? `  ·  ${r.dodged} dodges` : ''}`;
     $('rPostcard').style.backgroundImage = `url(${postcardUrl(L.lat, L.lon, 14)})`;
     $('rPostcard').textContent = `${L.flag} Postcard from ${L.name}`;

@@ -12,9 +12,23 @@ live satellite photos and real elevation data.
 
 ## How to play
 
-The train drives itself. Your job is to steer it between **three tracks**,
-dodging whatever is on the line, grabbing carrot trails and pulling in at
-the stations.
+The train drives itself. Every place is a set of **family missions**, and
+the train is how the families get where they're going. You steer it
+between **three tracks**, dodging whatever is on the line, grabbing carrot
+trails and pulling in at the stations.
+
+**Missions.** Each station is a place with its own sign and something to
+see: Home 🏠, the Beach 🏖️, Grandma's House 👵, the Playground 🛝, the
+Farm 🚜, the Ice Cream Shop 🍦 or the Zoo 🦩. The card at the top shows the
+mission, where to pick the family up and where they're going.
+- **Trip:** a bunny or turtle family (with their suitcase) wants to go to
+  the Beach, Grandma's House... Pick them all up and take them there.
+- **Rescue:** a family is stuck in the rain holding up a HELP! sign. Go
+  save them and take them Home.
+- **Lost baby:** a baby needs a ride to Mommy and Daddy, who wait at
+  another station.
+
+Finish every mission (3 to 5 a place) to win.
 
 | | Phone | Shield remote / controller |
 |---|---|---|
@@ -22,19 +36,19 @@ the stations.
 | Faster / slower | green ▲ and red ▼ | Up / Down |
 | Toot (shoo animals off the tracks, pop balloons, say cheese) | TOOT! | OK / A |
 | Super speed when the power ring is full (smashes through anything) | ⚡ | ⏩ fast-forward, or X / R1 |
-| Camera | 🎥 | ⏪ rewind / ☰ menu, or Y / L1 |
+| Camera: chase, driver's seat, sky, side, satellite | 🎥 | ⏪ rewind / ☰ menu, or Y / L1 |
 | Pause / back | ⏸ | Back / B |
 
 At each place:
 1. **Dodge.** Rocks, logs, hay bales, cones, boxes and animals sit on the
    tracks; mud puddles just slow you down. Each bump costs a heart ❤️
-   (4 hearts, 3 for grown-ups); every friend you bring home mends one. Out
+   (4 hearts, 3 for grown-ups); every finished mission mends one. Out
    of hearts and you try again. Animals hop off if you toot in time.
 2. **Watch the Satellite Scout.** The panel on the right is the real
    satellite photo of the tracks ahead, re-"photographed" every few
    seconds, with everything on the line marked. A voice calls out what is
    coming and which way to go ("Rocks ahead! Go left!").
-3. **Stations are on the left track.** A friend's balloon color is the
+3. **Stations are on the left track.** A family's balloon color is the
    station they want. Move to the left track when a station is coming and
    the train brakes in by itself; stay out and you go right past.
 4. **Carrots** run in trails along the tracks, often leading to the safe
@@ -44,7 +58,7 @@ Later places are faster, put things on two tracks at once, and have
 animals that wander from track to track. Each lap reshuffles the line.
 
 Each place awards up to three stars:
-- ⭐ for getting everyone home.
+- ⭐ for finishing every mission.
 - ⭐ for reaching the carrot goal.
 - ⭐ for no more than one bump.
 
@@ -79,9 +93,9 @@ Carrots buy paint, chimneys, extra cars and more in the Train Shed.
 There are three players:
 - **Sophie (Little Engineer):** no dodging at all. The big button
   (A on the controller, JUMP! on a phone) makes the whole train hop to
-  grab carrots floating up high, and a voice says when to jump. Every
-  passenger is a baby going home: Mommy and Daddy wait at the station and
-  hug the baby when it arrives (with hearts). Bunny and turtle families
+  grab carrots floating up high, and a voice says when to jump. Her
+  missions alternate lost babies (Mommy and Daddy wait at the station and
+  hug the baby when it arrives, with hearts) and family trips. Bunny and turtle families
   wave beside the line; press the button to say hi. The train steers
   itself onto the station track and back.
 - **Addison (Big Engineer):** the normal game.
@@ -123,6 +137,12 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
   them wherever they are loaded and fades back to the base photo beyond.
   Where a place has no zoom-19 photo, zoom 18 fills in. `?nonear` turns it
   off.
+- **Characters:** soft "sheen" fur, a cartoon rim light, and big glossy
+  eyes with sparkles; carrots are real ridged models with a glossy coat.
+- **Ground up close:** the photo is lit by the real sun as if it had
+  relief (dark bits read as low), and grass is 3D blade clumps coloured
+  from the photo, not flat cards. Steam fades out near the camera so it
+  never hides the track.
 - **Graphics:** HDR rendering with bloom, a colour grade and
   contrast-adaptive sharpening; 16× anisotropic filtering keeps the
   satellite photo sharp to the horizon. Resolution only drops if a

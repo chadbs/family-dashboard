@@ -119,6 +119,12 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; outli
 @keyframes pop2 { from { transform: scale(0.2) rotate(-40deg); } }
 .nextstop { display: none; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * .7) calc(var(--u) * 1.8) calc(var(--u) * .7) calc(var(--u) * .8); border-radius: 99px; background: var(--glass); font-size: calc(var(--u) * 2.4); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .nextstop.on { display: flex; }
+.nextstop .mk { font-size: calc(var(--u) * 2.8); letter-spacing: -.1em; }
+.nextstop .mt { opacity: .8; white-space: nowrap; }
+.nextstop .ar { opacity: .6; }
+.nextstop b { white-space: nowrap; }
+.nextstop.bump { animation: cardpop .5s var(--spring); }
+@keyframes cardpop { from { transform: scale(.6); } }
 .nextstop .dot { width: calc(var(--u) * 4); height: calc(var(--u) * 4); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 2.4); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
 .carrotbox { display: flex; align-items: center; gap: calc(var(--u) * .8); padding: calc(var(--u) * .5) calc(var(--u) * 2) calc(var(--u) * .5) calc(var(--u) * .5); border-radius: 99px; background: var(--glass); box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: calc(var(--u) * 3); position: relative; }
 .carrotbox b { min-width: calc(var(--u) * 4); }

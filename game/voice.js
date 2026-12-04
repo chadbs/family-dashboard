@@ -66,6 +66,27 @@ function lines() {
     out.add(`${c} station! All aboard!`);
     out.add(`Next stop: ${c} station!`);
   }
+  /* missions (see src/missions.js) */
+  const ms = src('missions.js');
+  const places = [...ms.matchAll(/name: (?:'([^']+)'|"([^"]+)"), icon/g)].map((m) => m[1] || m[2]).filter((n) => n !== 'Home');
+  for (const P of places) {
+    out.add(`All aboard! Next stop, ${P}!`);
+    out.add(`Mission complete! Have fun at ${P}!`);
+    for (const k of ['bunny', 'turtle']) out.add(`New mission! The ${k} family wants to go to ${P}!`);
+  }
+  out.add('All aboard! Next stop, Home!');
+  out.add('Mission complete! Have fun at Home!');
+  for (const k of ['bunny', 'turtle']) {
+    out.add(`New mission! The ${k} family wants to go to Home!`);
+    out.add(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`);
+    out.add(`Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
+  }
+  for (const c of COLORS) out.add(`Pick them up at the ${c} station!`);
+  out.add("You saved them! Now let's take them home!");
+  out.add('Home sweet home! Mission complete!');
+  out.add("Let's take baby home to Mommy and Daddy!");
+  out.add('Yay! Baby is home with Mommy and Daddy!');
+  out.add('Mommy and Daddy give baby a big hug!');
   const NUM = ['zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   for (const goal of new Set(goals)) {
     for (let d = 1; d < goal; d++) {

@@ -48,7 +48,7 @@ function heartTex() {
 }
 
 export class Particles {
-  constructor(max, { texture = softDot(), additive = false, depthWrite = false } = {}) {
+  constructor(max, { texture = softDot(), additive = false, depthWrite = false, nearFade = 0 } = {}) {
     this.max = max;
     this.n = 0;
     this.p = [];
@@ -63,11 +63,13 @@ export class Particles {
       transparent: true,
       depthWrite,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { map: { value: texture }, scale: { value: 600 } },
+      uniforms: { map: { value: texture }, scale: { value: 600 }, nearFade: { value: nearFade } },
       vertexShader: `
-        attribute float size; attribute vec4 color; varying vec4 vC; uniform float scale;
+        attribute float size; attribute vec4 color; varying vec4 vC; uniform float scale; uniform float nearFade;
         void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);
-          gl_PointSize = min(size * scale / -mv.z, 900.0); gl_Position = projectionMatrix * mv; }`,
+          /* puffs close to the camera thin out, so they never fill the screen */
+          if (nearFade > 0.0) vC.a *= smoothstep(nearFade * 0.35, nearFade, -mv.z);
+          gl_PointSize = min(size * scale / -mv.z, 420.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `
         uniform sampler2D map; varying vec4 vC;
         void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC.rgb, vC.a * t.a); if (gl_FragColor.a < 0.01) discard; }`,
@@ -131,7 +133,7 @@ const _c = new THREE.Color();
 
 export class FX {
   constructor(scene) {
-    this.steam = new Particles(420);
+    this.steam = new Particles(420, { nearFade: 34 });
     this.spark = new Particles(500, { texture: starTex(), additive: true });
     this.confetti = new Particles(600, { texture: squareTex() });
     this.glow = new Particles(200, { additive: true });
@@ -145,7 +147,7 @@ export class FX {
       x: x + (Math.random() - 0.5) * 0.6, y, z: z + (Math.random() - 0.5) * 0.6,
       vx: vx + (Math.random() - 0.5) * 2, vy: vy + Math.random() * 2, vz: vz + (Math.random() - 0.5) * 2,
       life: 2.2 + Math.random() * 1.2, s0: 1.6 * big, s1: 9 * big,
-      r: c.r, g: c.g, b: c.b, a: 0.75, drag: 1.3, grav: -1.2, fadeIn: 0.12, hue,
+      r: c.r, g: c.g, b: c.b, a: 0.6, drag: 1.3, grav: -1.2, fadeIn: 0.12, hue,
     });
   }
 

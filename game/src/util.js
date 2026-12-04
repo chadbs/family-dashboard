@@ -139,6 +139,30 @@ export function toy(color, { rough = 0.42, metal = 0, emissive = 0, flat = false
   return m;
 }
 
+/* A cartoon rim light: a soft, bright edge on the side away from the
+   viewer, the way hand-made game characters pop off the background. */
+export function addRim(m, strength = 0.5, tint = 0xffffff) {
+  const prev = m.onBeforeCompile;
+  const col = new THREE.Color(tint);
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.rimColor = { value: col };
+    sh.uniforms.rimK = { value: strength };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nuniform float rimK;')
+      .replace(
+        '#include <opaque_fragment>',
+        `{ float fr = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+           float rimA = smoothstep(0.45, 1.0, fr) * rimK;
+           outgoingLight += (diffuseColor.rgb * 0.7 + rimColor * 0.3) * rimA; }
+        #include <opaque_fragment>`
+      );
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => key() + '|rim' + strength;
+  return m;
+}
+
 export function mesh(geo, mat, { cast = true, receive = false } = {}) {
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = cast;
