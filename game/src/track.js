@@ -6,6 +6,10 @@ import { rng, smooth, canvas, canvasTexture, noise2, fbm } from './util.js';
    branches that leave it and rejoin it further on. */
 
 export const DS = 2;
+/* Three parallel tracks, this far apart (centre to centre). */
+export const LANE_W = 5.4;
+export const LANES = [LANE_W, 0, -LANE_W]; /* lateral offset (left +) of lanes 0 (left), 1, 2 (right) */
+
 export const GAUGE = 3.0;
 
 export class Path {
@@ -303,19 +307,21 @@ function materials() {
 
 export function buildTrackMesh(path, groundAt, opts = {}) {
   const M = materials();
+  const lanes = opts.lanes || [0];
+  const W = Math.max(...lanes.map(Math.abs));
   const g = new THREE.Group();
   const closed = path.closed;
   const last = closed ? path.n - 1 : path.n - 1;
 
   const ballast = new THREE.Mesh(
-    sweep(path, [[-4.2, -1.6], [-2.9, 0], [2.9, 0], [4.2, -1.6]], 0, last, { closedLoop: closed, vScale: 0.12 }),
+    sweep(path, [[-4.2 - W, -1.6], [-2.9 - W, 0], [2.9 + W, 0], [4.2 + W, -1.6]], 0, last, { closedLoop: closed, vScale: 0.12 }),
     M.ballast
   );
   ballast.receiveShadow = true;
   g.add(ballast);
 
-  for (const side of [-1, 1]) {
-    const c = side * GAUGE / 2;
+  for (const lane of lanes) for (const side of [-1, 1]) {
+    const c = lane + side * GAUGE / 2;
     const rail = new THREE.Mesh(
       sweep(path, [[c - 0.2, 0.3], [c - 0.2, 0.75], [c + 0.2, 0.75], [c + 0.2, 0.3]], 0, last, { closedLoop: closed }),
       M.rail
@@ -325,15 +331,17 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
   }
 
   /* Sleepers */
-  const count = Math.floor(path.L / 1.8);
+  const per = Math.floor(path.L / 1.8);
+  const count = per * lanes.length;
   const sl = new THREE.InstancedMesh(new THREE.BoxGeometry(4.8, 0.36, 0.9), M.sleeper, count);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const o = {};
   for (let i = 0; i < count; i++) {
-    path.at(i * 1.8 + 0.9, o);
+    path.at((i % per) * 1.8 + 0.9, o);
+    const lat = lanes[Math.floor(i / per)];
     e.set(0, Math.atan2(o.tx, o.tz), 0);
     q.setFromEuler(e);
-    v.set(o.x, o.y + 0.14, o.z);
+    v.set(o.x + o.tz * lat, o.y + 0.14, o.z - o.tx * lat);
     m4.compose(v, q, one);
     sl.setMatrixAt(i, m4);
   }
@@ -355,13 +363,13 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
   }
   const piers = [];
   for (const [a, b] of spans) {
-    const deck = new THREE.Mesh(sweep(path, [[-4.4, -1.4], [-4.4, -3.2], [4.4, -3.2], [4.4, -1.4]], a, b), M.girder);
+    const deck = new THREE.Mesh(sweep(path, [[-4.4 - W, -1.4], [-4.4 - W, -3.2], [4.4 + W, -3.2], [4.4 + W, -1.4]], a, b), M.girder);
     deck.castShadow = true;
     deck.receiveShadow = true;
     g.add(deck);
     for (const side of [-1, 1]) {
       const rail = new THREE.Mesh(
-        sweep(path, [[side * 4.3, 1.6], [side * 4.3, 2.0], [side * 4.0, 2.0]], a, b),
+        sweep(path, [[side * (4.3 + W), 1.6], [side * (4.3 + W), 2.0], [side * (4.0 + W), 2.0]], a, b),
         M.girder
       );
       g.add(rail);
@@ -377,7 +385,7 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
     let k = 0;
     for (const i of piers) {
       for (const side of [-1, 1]) {
-        const x = path.x[i] - path.tz[i] * side * 2.6, z = path.z[i] + path.tx[i] * side * 2.6;
+        const x = path.x[i] - path.tz[i] * side * (2.6 + W), z = path.z[i] + path.tx[i] * side * (2.6 + W);
         const top = path.y[i] - 3.1;
         const h = Math.max(1, top - groundAt(x, z) + 3);
         m4.compose(v.set(x, top, z), q.identity(), new THREE.Vector3(1, h, 1));
@@ -390,4 +398,17 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
   }
   path.bridgeGap = gap;
   return g;
+}
+
+/* A copy of a path shifted sideways (left +), sharing its heights and
+   sample spacing: sample i of both is the same cross-section. */
+export function offsetPath(path, lat) {
+  const xs = [], zs = [];
+  for (let i = 0; i < path.n; i++) {
+    xs.push(path.x[i] + path.tz[i] * lat);
+    zs.push(path.z[i] - path.tx[i] * lat);
+  }
+  const p = new Path(xs, zs, path.closed);
+  p.y.set(path.y);
+  return p;
 }

@@ -31,3 +31,5 @@ Thumbs.db
 node_modules/
 data/state.json.bak
 /BunnyExpress.apk
+# Local secrets written by `elevenlabs onboard`
+/.env
