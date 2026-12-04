@@ -70,7 +70,7 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; outli
 /* ---------- map ---------- */
 .topbar { position: absolute; top: calc(var(--u) * 2); left: calc(var(--u) * 2); right: calc(var(--u) * 2); display: flex; gap: calc(var(--u) * 1.4); align-items: center; }
 .badge { padding: calc(var(--u) * .9) calc(var(--u) * 2); border-radius: 99px; background: var(--glass); font-size: calc(var(--u) * 2.4); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-#mapGarage { margin-left: auto; }
+#mapSat { margin-left: auto; }
 .placecard { position: absolute; left: calc(var(--u) * 3); top: 50%; transform: translateY(-48%); width: calc(var(--u) * 34); padding: calc(var(--u) * 1.6); border-radius: calc(var(--u) * 3); background: var(--glass); box-shadow: 0 calc(var(--u)*1) calc(var(--u)*4) rgba(0,0,0,0.4); }
 .placecard.pop { animation: pop .5s var(--spring); }
 @keyframes pop { from { transform: translateY(-48%) scale(.9) rotate(-2deg); opacity: .4; } }
@@ -202,3 +202,61 @@ body.little .lever .lb.down { opacity: .4; }
   .cards { flex-direction: column; align-items: center; }
   #garage .shop { left: 3vw; right: 3vw; width: auto; top: 45vh; }
 }
+
+/* ---------- satellites ---------- */
+.satcard { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 12); width: calc(var(--u) * 40); display: flex; gap: calc(var(--u) * 1.6); align-items: flex-start; padding: calc(var(--u) * 2); border-radius: calc(var(--u) * 3); background: var(--glass); box-shadow: 0 12px 40px rgba(0,0,0,.35); opacity: 0; transform: translateX(-40px) scale(.9); transition: all .45s var(--spring); pointer-events: none; }
+.satcard.on { opacity: 1; transform: none; }
+.sc-emoji { font-size: calc(var(--u) * 7); line-height: 1; animation: bob 2.4s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(calc(var(--u) * -.8)) rotate(6deg); } }
+.sc-name { font-size: calc(var(--u) * 3.4); font-weight: 700; }
+.sc-where { margin-top: calc(var(--u) * .4); font-size: calc(var(--u) * 2.3); font-weight: 600; color: #3f6fe4; }
+.sc-fact { margin-top: calc(var(--u) * .6); font-size: calc(var(--u) * 2.1); }
+.sc-meta { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 1.6); opacity: .65; }
+#map.sat .placecard { opacity: 0; transform: translateX(40px) scale(.9); pointer-events: none; }
+.placecard { transition: opacity .4s, transform .4s var(--spring); }
+@media (orientation: portrait) {
+  .satcard { left: 50%; top: 12vh; width: 86vw; transform: translateX(-50%) scale(.9); }
+  .satcard.on { transform: translateX(-50%); }
+}
+
+/* ---------- space photos ---------- */
+.album-grid { position: absolute; left: 0; right: 0; top: calc(var(--u) * 11); bottom: 0; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 6); }
+.snap { width: calc(var(--u) * 26); padding: calc(var(--u) * 1.2) calc(var(--u) * 1.2) calc(var(--u) * 1); background: #fff; border-radius: calc(var(--u) * .6); box-shadow: 0 10px 28px rgba(0,0,0,.4); transform: rotate(var(--tilt)); transition: transform .35s var(--spring); color: var(--ink); text-align: center; font-weight: 600; font-size: calc(var(--u) * 1.9); }
+.snap img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: calc(var(--u) * .3); background: #223; }
+.snap span { display: block; margin-top: calc(var(--u) * .8); }
+.snap small { display: block; font-size: calc(var(--u) * 1.4); opacity: .6; font-weight: 500; }
+.snap.big { position: fixed; left: 50%; top: 50%; width: min(70vh, 80vw); transform: translate(-50%, -50%) rotate(-1deg); z-index: 30; font-size: calc(var(--u) * 3); }
+.snap.big small { font-size: calc(var(--u) * 2); }
+.album-empty { margin-top: 10vh; text-align: center; color: #fff; font-size: calc(var(--u) * 4); font-weight: 700; text-shadow: 0 2px 8px #0008; }
+.album-empty div { font-size: calc(var(--u) * 12); animation: bob 2.4s ease-in-out infinite alternate; }
+.album-empty small { display: block; max-width: calc(var(--u) * 60); margin: calc(var(--u) * 2) auto 0; font-size: calc(var(--u) * 2.4); font-weight: 500; }
+
+/* the photo being taken in a level */
+#flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 45; }
+#flash.on { animation: flash .7s ease-out; }
+@keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+.polaroid { position: fixed; left: 50%; top: 50%; width: min(46vh, 60vw); padding: calc(var(--u) * 1.4) calc(var(--u) * 1.4) calc(var(--u) * 1.2); background: #fff; border-radius: calc(var(--u) * .6); box-shadow: 0 20px 60px rgba(0,0,0,.5); z-index: 44; text-align: center; color: var(--ink); font-weight: 700; font-size: calc(var(--u) * 2.6); pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(-20deg); }
+.polaroid img { width: 100%; aspect-ratio: 1; display: block; border-radius: calc(var(--u) * .3); }
+.polaroid small { display: block; font-size: calc(var(--u) * 1.7); font-weight: 500; opacity: .65; }
+.polaroid.in { animation: polIn 3.4s var(--spring) forwards; }
+@keyframes polIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(-20deg); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-3deg); }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(2deg); }
+  100% { opacity: 0; transform: translate(30vw, -60vh) scale(.15) rotate(25deg); }
+}
+
+/* satellite view camera */
+#satview { position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .5s; }
+body.satcam #satview { opacity: 1; }
+#satview .corner { position: absolute; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border: calc(var(--u) * .5) solid rgba(255,255,255,.85); }
+#satview .tl { left: 18%; top: 14%; border-right: 0; border-bottom: 0; }
+#satview .tr { right: 18%; top: 14%; border-left: 0; border-bottom: 0; }
+#satview .bl { left: 18%; bottom: 14%; border-right: 0; border-top: 0; }
+#satview .br { right: 18%; bottom: 14%; border-left: 0; border-top: 0; }
+#satview .lbl { position: absolute; left: 50%; top: 14%; transform: translate(-50%, -130%); color: #fff; font-weight: 700; font-size: calc(var(--u) * 2.4); text-shadow: 0 2px 6px #000a; letter-spacing: .08em; }
+#satview .rec { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: #ff3b5c; margin-right: .4em; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#satview .alt { position: absolute; left: 50%; bottom: 14%; transform: translate(-50%, 140%); color: #fff; font-size: calc(var(--u) * 1.8); text-shadow: 0 2px 6px #000a; font-variant-numeric: tabular-nums; }
+#satview .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.04) 0 2px, transparent 2px 5px); }
+#satview .cross { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 5); height: calc(var(--u) * 5); transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,.6); border-radius: 50%; }

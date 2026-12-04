@@ -44,7 +44,18 @@
     <div class="badge" id="mapWho"></div>
     <div class="badge carrots">🥕 <b id="mapCarrots">0</b></div>
     <div class="badge stars">⭐ <b id="mapStars">0</b></div>
+    <button class="pill" id="mapSat">🛰️ Satellites</button>
+    <button class="pill" id="mapAlbum">📸 Photos</button>
     <button class="pill" id="mapGarage">🚂 Train Shed</button>
+  </div>
+  <div class="satcard" id="satCard">
+    <div class="sc-emoji" id="scEmoji"></div>
+    <div class="sc-body">
+      <div class="sc-name" id="scName"></div>
+      <div class="sc-where" id="scWhere"></div>
+      <div class="sc-fact" id="scFact"></div>
+      <div class="sc-meta" id="scMeta"></div>
+    </div>
   </div>
   <div class="placecard" id="placeCard">
     <div class="pc-img"><img id="pcImg" alt=""><div class="pc-flag" id="pcFlag"></div></div>
@@ -61,6 +72,16 @@
   </div>
 </section>
 
+<!-- space photos -->
+<section id="album" class="screen dim">
+  <div class="topbar">
+    <button class="pill" id="albumBack">◀ Back</button>
+    <div class="badge">📸 Space Photos</div>
+    <div class="badge" id="albumCount"></div>
+  </div>
+  <div class="album-grid" id="albumGrid"></div>
+</section>
+
 <!-- train shed -->
 <section id="garage" class="screen">
   <div class="topbar">
@@ -73,6 +94,7 @@
 
 <!-- in-game HUD -->
 <section id="hud" class="screen">
+  <div id="satview"><div class="scan"></div><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div><div class="cross"></div><div class="lbl"><span class="rec"></span>SATELLITE VIEW</div><div class="alt" id="satAlt"></div></div>
   <div class="hud-top">
     <button class="pill hb" id="btnPause">⏸</button>
     <div class="goal" id="goal"></div>
@@ -123,6 +145,8 @@
 </section>
 
 <div id="fade"></div>
+<div id="flash"></div>
+<div class="polaroid" id="polaroid"><img id="polImg" alt=""><div id="polText"></div></div>
 <div id="credit">Imagery © Esri, Maxar, Earthstar Geographics · Elevation: Terrain Tiles (AWS Open Data)</div>
 <script src="./game.js" defer></script>
 </body>

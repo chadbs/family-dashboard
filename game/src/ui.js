@@ -150,6 +150,7 @@ export class HUD {
       toot: ['📯', 'TOOT TOOT!'],
       red: ['🚦', 'Red light! Press ▼ to stop'],
       go: ['🟢', 'Press ▲ to GO!'],
+      cheese: ['📸', 'Say cheese! TOOT!'],
     };
     if (!kind) {
       el.classList.remove('on');
@@ -157,8 +158,9 @@ export class HUD {
     }
     const tv = document.body.classList.contains('tv');
     let [ic, txt] = P[kind];
-    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', stop: '', backup: '', red: 'Red light!' }[kind];
+    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', stop: '', backup: '', red: 'Red light!', cheese: 'Say cheese!' }[kind];
     if (!tv && kind === 'toot') txt = 'Tap TOOT!';
+    if (!tv && kind === 'cheese' && !(this.g && this.g.little)) txt = 'Say cheese! Tap TOOT!';
     el.innerHTML = `<span class="ic">${ic}</span>${txt}`;
     el.classList.add('on');
   }
@@ -237,6 +239,18 @@ export class HUD {
       c.textBaseline = 'middle';
       c.fillText('❗', x, y);
     }
+    const se = g.satEvent;
+    if (se && (se.phase === 'open' || se.phase === 'coming')) {
+      const [sx, sy] = this.mmMap(se.center.x, se.center.z);
+      c.fillStyle = `rgba(150,230,255,${0.35 + Math.sin(t * 5) * 0.15})`;
+      c.beginPath();
+      c.arc(sx, sy, 16, 0, 7);
+      c.fill();
+      c.font = '22px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('🛰️', sx, sy);
+    }
     const [x, y] = this.mmMap(g.locoPos.x, g.locoPos.z);
     const a = Math.atan2(g.locoFwd.z, g.locoFwd.x);
     c.translate(x, y);
@@ -279,14 +293,15 @@ export class HUD {
     /* prompts, most important first */
     let p = null;
     if (g.state === 'play') {
-      if (g.tootPrompt) p = 'toot';
+      if (g.cheesePrompt) p = 'cheese';
+      else if (g.tootPrompt) p = 'toot';
       else if (g.redPrompt && g.throttle > 0) p = 'red';
       else if (g.stopPrompt) p = g.stopPrompt;
       else if (this.hintKind === 'go' && (g.throttle <= 0 || g.dwell) && !g.little) p = 'go';
       if (this.hintKind === 'go' && g.throttle > 0 && !g.dwell) this.hintKind = null;
     }
     this.prompt(p);
-    $('btnToot').classList.toggle('call', p === 'toot');
+    $('btnToot').classList.toggle('call', p === 'toot' || p === 'cheese');
     /* junction */
     const j = g.state === 'play' ? g.upcomingJunction() : null;
     const jel = $('junction');

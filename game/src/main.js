@@ -10,6 +10,8 @@ import { audio, speak } from './audio.js';
 import { loadEarth, postcardUrl } from './geo.js';
 import { PROFILES, profile as getProfile, save, settings, totalStars, lastProfile, setLastProfile } from './save.js';
 import { hex, wait } from './util.js';
+import { refreshTLEs, SATS } from './orbits.js';
+import { Album } from './album.js';
 
 const TIPS = [
   'Tip: press ▼ near a glowing ring to stop at the station.',
@@ -42,6 +44,8 @@ class App {
     this.nav = new Nav();
     this.globe = new Globe(R);
     this.garage = null;
+    this.album = new Album(this);
+    refreshTLEs();
     this.mode = 'boot';
     this.level = -1;
     this.sel = 0;
@@ -191,7 +195,10 @@ class App {
     $('mapGo').onclick = () => this.go();
     $('mapBack').onclick = () => this.title();
     $('mapGarage').onclick = () => this.openGarage();
-    this.nav.set([$('mapGo'), $('mapPrev'), $('mapNext'), $('mapGarage'), $('mapBack')], 0, {
+    $('mapSat').onclick = () => this.nextSat();
+    $('mapAlbum').onclick = () => this.album.open(this.who, () => this.map());
+    this.satOff();
+    this.nav.set([$('mapGo'), $('mapPrev'), $('mapNext'), $('mapSat'), $('mapAlbum'), $('mapGarage'), $('mapBack')], 0, {
       custom: (a) => {
         if (a === 'left' && (this.nav.i <= 2)) { this.select(this.sel - 1); return true; }
         if (a === 'right' && (this.nav.i <= 2)) { this.select(this.sel + 1); return true; }
@@ -202,7 +209,39 @@ class App {
     this.menuMusic();
   }
 
+  /* ---------- real satellites ---------- */
+  nextSat() {
+    const g = this.globe;
+    const i = (g.follow + 1) % SATS.length;
+    g.follow = i;
+    g.realTime(true);
+    const portrait = window.innerHeight > window.innerWidth;
+    g.followOffset = portrait ? 0 : -60;
+    const info = g.satInfo(i);
+    $('map').classList.add('sat');
+    const card = $('satCard');
+    card.classList.remove('on');
+    void card.offsetWidth;
+    card.classList.add('on');
+    $('scEmoji').textContent = info.emoji;
+    $('scName').textContent = info.name;
+    $('scWhere').textContent = `Right now it's over ${info.place}!`;
+    $('scFact').textContent = info.fact;
+    const mph = Math.round((2 * Math.PI * (6371 + info.alt)) / (info.period / 60) * 0.621);
+    $('scMeta').textContent = `${Math.round(info.alt * 0.621)} miles up · ${mph.toLocaleString()} mph · once around the Earth every ${Math.round(info.period)} minutes`;
+    audio.whoosh();
+    speak(`This is ${info.name === 'WorldView-3' ? 'World View 3' : info.name}! Right now it's over ${info.place}! ${info.fact}`);
+  }
+
+  satOff() {
+    this.globe.follow = -1;
+    this.globe.realTime(false);
+    $('map').classList.remove('sat');
+    $('satCard').classList.remove('on');
+  }
+
   select(i, quiet) {
+    if (this.globe.follow >= 0) this.satOff();
     const n = LEVELS.length;
     this.sel = ((i % n) + n) % n;
     const L = LEVELS[this.sel];
@@ -235,6 +274,7 @@ class App {
       return;
     }
     this.nav.off();
+    this.satOff();
     audio.whistle(true);
     const L = LEVELS[this.sel];
     this.globe.camWant = 150;
@@ -450,7 +490,7 @@ class App {
     } else if (this.mode === 'garage') {
       this.garage.update(dt);
       R.render(this.garage.scene, this.garage.camera);
-    } else if (this.mode === 'title' || this.mode === 'map' || this.mode === 'boot') {
+    } else if (this.mode === 'title' || this.mode === 'map' || this.mode === 'boot' || this.mode === 'album') {
       this.globe.update(dt, this.mode === 'map' ? this.sel : -1);
       R.render(this.globe.scene, this.globe.camera);
     }

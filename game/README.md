@@ -36,6 +36,32 @@ Each place awards up to three stars:
 
 Carrots buy paint, chimneys, extra cars and more in the Train Shed.
 
+### Satellites
+
+- **Real satellites on the globe.** The Space Station, Hubble, Tiangong,
+  WorldView-3 (a camera satellite of the kind that took the map photos),
+  Landsat 9, Sentinel-2A and NOAA-20 orbit the globe where they really
+  are. Their orbits (two-line elements) come from tle.ivanstanojevic.me,
+  are refreshed twice a day, and fall back to the ones built into
+  `src/orbits.js`.
+  - Normally the globe runs 45× faster than real time so you can see the
+    satellites move.
+  - Press **🛰️ Satellites** to follow one: the globe switches to real time,
+    and a card says where it is right now ("over the Caribbean Sea!"),
+    how high up and how fast. The answer is also read aloud.
+  - Checked against a live ISS position service, the positions were within
+    about 12 km.
+- **"Say cheese!"** In every level a camera satellite comes over and shines a
+  light on the track ahead. Drive into the light and toot. The satellite
+  takes a real top-down picture of your train, and you earn 10 carrots.
+  Little engineers just roll into the light. The pictures go into
+  **📸 Photos**, the Space Photos album on the map screen.
+- **Satellite view camera.** Press the camera button until it says
+  "Satellite view" to drive from straight above, with a viewfinder and live
+  coordinates.
+- Every level starts beside a satellite, zooming down from space. Night
+  levels have satellites gliding across the stars.
+
 There are three players:
 - **Sophie (Little Engineer):** the train never stops dead and glides into
   stations by itself, and par times are easier.
@@ -48,7 +74,7 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
 ## How it's made
 
 - **No Blender.** Every model (bunnies, turtles, trains, animals, stations,
-  trees) is built in code from three.js primitives, so the game has no
+  trees, satellites) is built in code from three.js primitives, so the game has no
   model files.
 - **Ground:**
   - [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9):

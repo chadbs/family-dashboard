@@ -249,6 +249,22 @@ class Audio {
     [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => this.tone(NOTE(m), { type: 'square', t: this.t + i * 0.05, peak: 0.05, rel: 0.2 }));
   }
 
+  /* a satellite calling down: bleep-bloop-bleep */
+  satBeeps() {
+    if (!this.ctx) return;
+    [1320, 1760, 1480, 2093, 1760].forEach((f, i) => this.tone(f, { t: this.t + i * 0.11, type: 'square', peak: 0.05, hold: 0.04, rel: 0.06, verb: 0.4 }));
+    this.tone(220, { type: 'sine', peak: 0.12, a: 0.3, hold: 0.4, rel: 0.6, slide: 2.5, verb: 0.5 });
+  }
+
+  shutter() {
+    if (!this.ctx) return;
+    this.noise({ dur: 0.04, peak: 0.5, filter: 'highpass', freq: 2500 });
+    this.noise({ t: this.t + 0.09, dur: 0.06, peak: 0.4, filter: 'bandpass', freq: 1800, q: 2 });
+    this.tone(2600, { t: this.t + 0.02, type: 'triangle', peak: 0.08, rel: 0.05, verb: 0 });
+    /* camera-flash whine */
+    this.tone(3000, { t: this.t + 0.15, peak: 0.04, a: 0.02, hold: 0.1, rel: 0.5, slide: 1.6, verb: 0.2 });
+  }
+
   oops() {
     this.tone(NOTE(67), { type: 'triangle', peak: 0.15, rel: 0.2 });
     this.tone(NOTE(63), { type: 'triangle', peak: 0.15, rel: 0.4, t: this.t + 0.18 });

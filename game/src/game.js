@@ -7,6 +7,9 @@ import { audio, speak } from './audio.js';
 import { input } from './input.js';
 import { rng, clamp, damp, lerp, easeInOut, smooth, PALETTE, STATION_COLORS, STATION_ICONS } from './util.js';
 import { profile as getProfile, save } from './save.js';
+import { SatEvent } from './satgame.js';
+
+const CAM_NAMES = ['Chase camera', 'Sky camera', 'Side camera', 'Satellite view'];
 
 const SPEED = { '-1': -5, 0: 0, 1: 9, 2: 17, 3: 26 };
 const TURBO = 40;
@@ -83,6 +86,7 @@ export class Game {
     this.setupObstacles();
     this.setupSignals();
     this.setupDecor();
+    this.satEvent = new SatEvent(this);
 
     /* camera */
     this.cam = app.camera;
@@ -322,8 +326,13 @@ export class Game {
     if (a === 'ok') this.toot();
     else if (a === 'turbo') this.tryTurbo();
     else if (a === 'camera') {
-      this.camMode = (this.camMode + 1) % 3;
+      this.camMode = (this.camMode + 1) % 4;
       audio.click();
+      this.hud.toast(CAM_NAMES[this.camMode], ['🎥', '🦅', '👀', '🛰️'][this.camMode]);
+      if (this.camMode === 3) {
+        audio.satBeeps();
+        speak('Satellite view!');
+      }
     } else if (a === 'up') {
       if (this.dwell) return;
       const max = 3;
@@ -353,6 +362,7 @@ export class Game {
 
   toot() {
     audio.whistle();
+    this.satEvent.toot();
     this.tootT = 1.2;
     const wp = this.train.whistleTip.getWorldPosition(new THREE.Vector3());
     for (let i = 0; i < 6; i++) this.fx.puff(wp.x, wp.y, wp.z, { vy: 9, big: 0.5 });
@@ -449,6 +459,7 @@ export class Game {
     this.updateSignals(dt);
     this.updateCarrots(dt);
     this.updateDecor(dt);
+    this.satEvent.update(dt);
     this.updateCamera(dt);
     this.fx.update(dt, this.app.viewH);
     this.world.update(dt, this.t, this.locoPos);
@@ -1038,6 +1049,12 @@ export class Game {
       want.copy(L).addScaledVector(F, -62);
       want.y += 48;
       look.copy(L).addScaledVector(F, 30);
+    } else if (this.camMode === 3) {
+      /* straight down from high above, front of the train at the top */
+      want.copy(this.midPos).addScaledVector(F, 6 + sp * 0.6);
+      want.y += 190 + sp * 2;
+      look.copy(this.midPos).addScaledVector(F, 6 + sp * 0.6);
+      lam = 2.4;
     } else if (this.camMode === 2) {
       want.copy(L).addScaledVector(right, -26).addScaledVector(F, 10);
       want.y += 5;
@@ -1068,8 +1085,24 @@ export class Game {
     const g = this.world.groundAt(this.camPos.x, this.camPos.z);
     if (this.camPos.y < g + 3) this.camPos.y = g + 3;
     this.cam.position.copy(this.camPos);
+    const sat = this.camMode === 3 && this.state === 'play' && !this.dwell;
+    this.satK = damp(this.satK || 0, sat ? 1 : 0, 3, dt);
+    if (sat !== this.satOn) {
+      this.satOn = sat;
+      document.body.classList.toggle('satcam', sat);
+    }
+    this.cam.up.set(0, 1, 0).lerp(_v4.copy(F).setY(0).normalize(), this.satK).normalize();
     this.cam.lookAt(this.camLook);
-    const fov = 56 + (this.turboT > 0 ? 16 : sp * 0.12);
+    if (sat) {
+      this.satAltT = (this.satAltT || 0) - dt;
+      if (this.satAltT <= 0) {
+        this.satAltT = 0.25;
+        const Lv = this.level;
+        const lat = Lv.lat - L.z / 111320, lon = Lv.lon + L.x / (111320 * Math.cos((Lv.lat * Math.PI) / 180));
+        $satAlt().textContent = `${lat.toFixed(4)}°${lat >= 0 ? 'N' : 'S'}  ${Math.abs(lon).toFixed(4)}°${lon >= 0 ? 'E' : 'W'}  ·  ${Math.round(this.camPos.y - L.y)} m up`;
+      }
+    }
+    const fov = sat ? 44 : 56 + (this.turboT > 0 ? 16 : sp * 0.12);
     this.fov = damp(this.fov, fov, 3, dt);
     if (Math.abs(this.cam.fov - this.fov) > 0.01) {
       this.cam.fov = this.fov;
@@ -1116,6 +1149,9 @@ export class Game {
 
   dispose() {
     this.unsub && this.unsub();
+    this.satEvent.dispose();
+    document.body.classList.remove('satcam');
+    this.cam.up.set(0, 1, 0);
     this.train.dispose();
   }
 }
@@ -1133,3 +1169,5 @@ function branchName(kind) {
 }
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
+
+const $satAlt = () => document.getElementById('satAlt');
