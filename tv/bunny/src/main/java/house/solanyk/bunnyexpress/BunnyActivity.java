@@ -94,6 +94,7 @@ public class BunnyActivity extends Activity {
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
         return "application/octet-stream";
     }
 

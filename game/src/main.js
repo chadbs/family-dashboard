@@ -39,7 +39,7 @@ class App {
     const lowGPU = isTV || /Mali|Adreno \(TM\) [1-5]/i.test(this.gpuName());
     R.userData = { quality: lowGPU ? 'low' : 'high' };
     this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    this.scale = isTV ? 0.85 : 1;
+    this.scale = 1;
     this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
     /* glow + grade; switched off automatically if the device can't keep up */
     this.post = new Post(R, { samples: isTV || lowGPU ? 2 : 4 });
@@ -428,7 +428,7 @@ class App {
   results(game, r) {
     show('results');
     const L = game.level;
-    $('rTitle').textContent = ['Hooray!', 'Amazing!', 'Super Star Engineer!'][r.stars - 1];
+    $('rTitle').textContent = r.fail ? 'Oh no! Out of hearts' : ['Hooray!', 'Amazing!', 'Super Star Engineer!'][r.stars - 1];
     const spans = $('rStars').children;
     for (let k = 0; k < 3; k++) {
       spans[k].className = '';
@@ -437,11 +437,14 @@ class App {
         if (k < r.stars) audio.star(k);
       }, 500 + k * 450);
     }
-    $('rGoals').innerHTML = `<div class="ok">✅ Everyone home</div><div class="${r.carrotsGot >= L.carrotGoal ? 'ok' : ''}">🥕 ${r.carrotsGot}/${L.carrotGoal} carrots</div><div class="${r.time <= r.par ? 'ok' : ''}">⏱ ${fmt(r.time)} (beat ${fmt(r.par)})</div>`;
-    $('rStats').textContent = `+${r.carrots} carrots for the Train Shed!`;
+    const bumpsOk = game.little || r.bonks <= 1;
+    $('rGoals').innerHTML = r.fail
+      ? `<div>🐰 ${r.delivered}/${game.goal} friends home</div><div>💥 ${r.bonks} bumps</div><div class="ok">💡 Watch the Satellite Scout!</div>`
+      : `<div class="ok">✅ Everyone home</div><div class="${r.carrotsGot >= L.carrotGoal ? 'ok' : ''}">🥕 ${r.carrotsGot}/${L.carrotGoal} carrots</div><div class="${bumpsOk ? 'ok' : ''}">💥 ${game.little ? 'Bumps are OK!' : `${r.bonks} bump${r.bonks === 1 ? '' : 's'} (1 or less)`}</div>`;
+    $('rStats').textContent = r.fail ? 'Try again: dodge with ◀ ▶' : `+${r.carrots} carrots for the Train Shed!${r.dodged ? `  ·  ${r.dodged} dodges` : ''}`;
     $('rPostcard').style.backgroundImage = `url(${postcardUrl(L.lat, L.lon, 14)})`;
     $('rPostcard').textContent = `${L.flag} Postcard from ${L.name}`;
-    const next = this.level + 1 < LEVELS.length;
+    const next = this.level + 1 < LEVELS.length && !r.fail;
     $('rNext').style.display = next ? '' : 'none';
     $('rNext').onclick = () => {
       hide('results');
@@ -454,10 +457,11 @@ class App {
     };
     $('rMap').onclick = () => {
       hide('results');
-      if (!next) this.sel = 0;
+      if (!next && !r.fail) this.sel = 0;
       this.map();
     };
     this.nav.set(next ? [$('rNext'), $('rAgain'), $('rMap')] : [$('rAgain'), $('rMap')], 0, { onBack: () => $('rMap').click() });
+    if (r.fail) return;
     setTimeout(() => speak(r.stars === 3 ? 'Three stars! You are a super star engineer!' : `You got ${r.stars} star${r.stars > 1 ? 's' : ''}! Great driving!`), 1800);
   }
 
@@ -573,13 +577,14 @@ class App {
     const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
     this.frames.length = 0;
     let s = this.scale;
-    /* first give up resolution, then the glow, never smoothness */
-    if (avg > 1 / 45 && s <= 0.6 && this.post.on && this.mode === 'level') {
+    /* first a little resolution, then the glow, then more resolution;
+       never smoothness. The sharpening keeps a lowered resolution crisp. */
+    if (avg > 1 / 45 && s <= 0.8 && this.post.on && this.mode === 'level') {
       this.post.on = false;
       this.slowStrikes = 0;
       return;
     }
-    if (avg > 1 / 45 && s > 0.5) s = Math.max(0.5, s - 0.1);
+    if (avg > 1 / 45 && s > 0.6) s = Math.max(0.6, s - 0.1);
     else if (avg < 1 / 58 && s < 1) s = Math.min(1, s + 0.05);
     if (s !== this.scale) {
       this.scale = s;

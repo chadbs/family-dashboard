@@ -213,11 +213,11 @@ export class SatEvent {
     const g = this.g;
     const main = g.main;
     let s = g.cur.s + (g.little ? 150 : 200);
-    /* keep clear of stations and signals */
+    /* keep clear of stations and things on the track */
     for (let pass = 0; pass < 4; pass++) {
       let moved = false;
       for (const st of g.stations) if (Math.abs(main.wrap(st.stopS - s + main.L / 2) - main.L / 2) < 55) { s += 70; moved = true; }
-      for (const sg of g.signals) if (Math.abs(main.wrap(sg.s - s + main.L / 2) - main.L / 2) < 45) { s += 60; moved = true; }
+      for (const row of g.rows || []) if (Math.abs(main.wrap(row.s - s + main.L / 2) - main.L / 2) < 50) { s += 60; moved = true; }
       if (!moved) break;
     }
     s = main.wrap(s);

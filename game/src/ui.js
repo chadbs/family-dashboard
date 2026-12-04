@@ -1,6 +1,8 @@
 import { input } from './input.js';
 import { audio, speak } from './audio.js';
 import { hex, clamp } from './util.js';
+import { LANE_W } from './track.js';
+import { HAZARD_INFO, ANIMAL_EMOJI } from './hazards.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -85,7 +87,21 @@ export class HUD {
   constructor() {
     this.toastT = 0;
     for (const [id, a] of [['btnUp', 'up'], ['btnDown', 'down'], ['btnToot', 'ok'], ['btnTurbo', 'turbo'], ['btnCam', 'camera'], ['btnPause', 'back'], ['jl', 'left'], ['jr', 'right']]) input.bind($(id), a);
-    this.mm = $('minimap').getContext('2d');
+    this.sc = $('scout').getContext('2d');
+    /* swipe left / right anywhere on a phone to change tracks */
+    let sx = null, sy = 0;
+    const hud = $('hud');
+    window.addEventListener('pointerdown', (e) => {
+      if (!hud.classList.contains('on') || e.target.closest('button,.lever,.jarrow,.panel')) return;
+      sx = e.clientX;
+      sy = e.clientY;
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (sx === null) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) input.emit(dx < 0 ? 'left' : 'right');
+    });
   }
 
   startLevel(g) {
@@ -95,10 +111,13 @@ export class HUD {
     goal.innerHTML = '';
     for (let i = 0; i < g.goal; i++) goal.appendChild(document.createElement('i'));
     this.setCarrots(0, 0);
-    this.setThrottle(0);
+    this.setThrottle(g.little ? 1 : 2);
     this.turbo(false);
     this.lastPrompt = null;
-    this.buildMinimap(g);
+    this.setHearts(g.hearts, g.maxHearts);
+    $('hearts').style.display = g.little ? 'none' : '';
+    this.setLane(g.lane);
+    this.buildScout(g);
     $('nextStop').classList.remove('on');
   }
 
@@ -123,6 +142,34 @@ export class HUD {
 
   setThrottle(t) {
     document.querySelectorAll('#notches div').forEach((d) => d.classList.toggle('on', +d.dataset.n === t));
+  }
+
+  setHearts(n, max, gained) {
+    const el = $('hearts');
+    let h = '';
+    for (let i = 0; i < max; i++) h += `<span class="${i < n ? 'on' : 'off'}${gained && i === n - 1 ? ' pop' : ''}">${i < n ? '❤️' : '🤍'}</span>`;
+    el.innerHTML = h;
+    el.classList.remove('hurt');
+    void el.offsetWidth;
+    if (!gained) el.classList.add('hurt');
+  }
+
+  setLane(l) {
+    const el = $('lanes');
+    [...el.children].forEach((c, i) => c.classList.toggle('on', i === l));
+  }
+
+  countdown(text) {
+    const el = $('countdown');
+    el.textContent = text;
+    el.className = 'countdown';
+    void el.offsetWidth;
+    el.className = 'countdown on';
+  }
+
+  scoutSnap() {
+    this.snapT = 0.35;
+    if (!this.g || !this.g.little) audio.tone(1760, { type: 'sine', peak: 0.025, rel: 0.05 });
   }
 
   turbo(on) {
@@ -152,11 +199,13 @@ export class HUD {
     if (kind === this.lastPrompt) return;
     this.lastPrompt = kind;
     const el = $('prompt');
+    const tvp = document.body.classList.contains('tv');
     const P = {
-      stop: ['🛑', 'Press ▼ to STOP!'],
-      backup: ['↩️', 'Too far! Press ▼ to back up'],
+      station: ['⬅️', 'Left track for the station!'],
+      left: ['⬅️', 'Go LEFT!'],
+      right: ['➡️', 'Go RIGHT!'],
       toot: ['📯', 'TOOT TOOT!'],
-      red: ['🚦', 'Red light! Press ▼ to stop'],
+      steer: ['↔️', tvp ? 'Press ◀ ▶ to change tracks!' : 'Swipe or tap ⬅ ➡ to change tracks!'],
       go: ['🟢', 'Press ▲ to GO!'],
       cheese: ['📸', 'Say cheese! TOOT!'],
     };
@@ -166,114 +215,173 @@ export class HUD {
     }
     const tv = document.body.classList.contains('tv');
     let [ic, txt] = P[kind];
-    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', stop: '', backup: '', red: 'Red light!', cheese: 'Say cheese!' }[kind];
+    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', station: 'Station!', left: 'Go left!', right: 'Go right!', steer: 'Left and right!', cheese: 'Say cheese!' }[kind];
     if (!tv && kind === 'toot') txt = 'Tap TOOT!';
     if (!tv && kind === 'cheese' && !(this.g && this.g.little)) txt = 'Say cheese! Tap TOOT!';
     el.innerHTML = `<span class="ic">${ic}</span>${txt}`;
     el.classList.add('on');
   }
 
-  buildMinimap(g) {
-    const W = g.world, A = W.inner;
-    const pts = [g.main, ...g.branches.map((b) => b.path)];
-    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    for (const p of pts)
-      for (let i = 0; i < p.n; i++) {
-        minX = Math.min(minX, p.x[i]); maxX = Math.max(maxX, p.x[i]);
-        minZ = Math.min(minZ, p.z[i]); maxZ = Math.max(maxZ, p.z[i]);
-      }
-    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-    const half = Math.max(maxX - minX, maxZ - minZ) / 2 + 160;
-    const S = 220;
-    this.mmMap = (x, z) => [((x - cx) / half) * (S / 2) + S / 2, ((z - cz) / half) * (S / 2) + S / 2];
-    const bg = document.createElement('canvas');
-    bg.width = bg.height = S;
-    const c = bg.getContext('2d');
-    /* the satellite photo under the map */
-    const sx = ((cx - half - A.minX) / A.size) * W.innerCanvas.width;
-    const sz = ((cz - half - A.minZ) / A.size) * W.innerCanvas.height;
-    const sw = ((2 * half) / A.size) * W.innerCanvas.width;
-    c.fillStyle = '#335';
-    c.fillRect(0, 0, S, S);
+  /* The Satellite Scout: the satellite photo of the tracks just ahead,
+     unrolled into a straight strip (forward is up), with whatever is on
+     the tracks marked. It is re-"photographed" every few seconds. */
+  buildScout(g) {
+    const W = g.world, A = W.inner, main = g.main;
+    const PXM = 2; /* pixels per metre across */
+    const HALF = 16; /* metres either side */
+    const STEP = 2; /* metres per strip row */
+    const w = HALF * 2 * PXM, rows = Math.ceil(main.L / STEP);
+    const strip = document.createElement('canvas');
+    strip.width = w;
+    strip.height = rows;
+    const c = strip.getContext('2d');
+    let src = null;
     try {
-      c.drawImage(W.innerCanvas, sx, sz, sw, sw, 0, 0, S, S);
-    } catch (e) { /* */ }
-    c.fillStyle = 'rgba(20,10,60,0.15)';
-    c.fillRect(0, 0, S, S);
-    c.lineCap = c.lineJoin = 'round';
-    for (const [w, col] of [[9, 'rgba(255,255,255,0.95)'], [4, '#7a4a2a']]) {
-      c.lineWidth = w;
-      c.strokeStyle = col;
-      for (const p of pts) {
-        c.beginPath();
-        for (let i = 0; i < p.n; i += 3) {
-          const [x, y] = this.mmMap(p.x[i], p.z[i]);
-          i ? c.lineTo(x, y) : c.moveTo(x, y);
+      src = W.innerCanvas.getContext('2d').getImageData(0, 0, W.innerCanvas.width, W.innerCanvas.height);
+    } catch (e) { /* no photo: plain ground */ }
+    const img = c.createImageData(w, rows);
+    const o = {};
+    const cw = W.innerCanvas.width, ch = W.innerCanvas.height;
+    for (let j = 0; j < rows; j++) {
+      main.at(j * STEP, o);
+      for (let i = 0; i < w; i++) {
+        const lat = HALF - (i + 0.5) / PXM; /* left of the strip = left of the train */
+        const x = o.x + o.tz * lat, z = o.z - o.tx * lat;
+        let r = 90, gg = 130, b = 80;
+        if (src) {
+          const u = Math.floor(((x - A.minX) / A.size) * cw), v = Math.floor(((z - A.minZ) / A.size) * ch);
+          if (u >= 0 && v >= 0 && u < cw && v < ch) {
+            const k = (v * cw + u) * 4;
+            r = src.data[k]; gg = src.data[k + 1]; b = src.data[k + 2];
+          }
         }
-        if (p.closed) c.closePath();
-        c.stroke();
+        const k2 = ((rows - 1 - j) * w + i) * 4; /* forward is up */
+        img.data[k2] = r; img.data[k2 + 1] = gg; img.data[k2 + 2] = b; img.data[k2 + 3] = 255;
       }
     }
-    this.mmBg = bg;
+    c.putImageData(img, 0, 0);
+    /* rails */
+    for (const lane of [0, 1, 2]) {
+      const cx = (HALF - (1 - lane) * LANE_W) * PXM;
+      c.fillStyle = 'rgba(120,90,60,0.85)';
+      c.fillRect(cx - 4, 0, 8, rows);
+      c.fillStyle = 'rgba(230,230,240,0.95)';
+      c.fillRect(cx - 3, 0, 1, rows);
+      c.fillRect(cx + 2, 0, 1, rows);
+    }
+    this.scout = { strip, rows, STEP, PXM, HALF, w };
   }
 
-  drawMinimap(g) {
-    const c = this.mm, S = 220;
-    c.clearRect(0, 0, S, S);
+  drawScout(g) {
+    const c = this.sc, Wc = c.canvas.width, Hc = c.canvas.height;
+    const S = this.scout;
+    if (!S) return;
+    const AHEAD = 320, BEHIND = 30;
+    const span = AHEAD + BEHIND;
+    const k = Hc / span; /* canvas px per metre along */
+    const sx = Wc / S.w; /* canvas px per strip px across */
+    const s0 = g.cur.s - BEHIND;
     c.save();
-    c.beginPath();
-    c.arc(S / 2, S / 2, S / 2, 0, 7);
-    c.clip();
-    c.drawImage(this.mmBg, 0, 0);
-    const t = g.t;
+    c.fillStyle = '#123';
+    c.fillRect(0, 0, Wc, Hc);
+    /* the strip rows for [s0, s0+span] (wrapping round the loop) */
+    const L = g.main.L;
+    const drawPart = (from, len, y) => {
+      const r0 = S.rows - (from + len) / S.STEP;
+      c.drawImage(S.strip, 0, Math.max(0, r0), S.w, len / S.STEP, 0, y, Wc, len * k);
+    };
+    let a = ((s0 % L) + L) % L;
+    let left = span, y = Hc;
+    while (left > 0) {
+      const len = Math.min(left, L - a);
+      y -= len * k;
+      drawPart(a, len, y);
+      left -= len;
+      a = 0;
+    }
+    const toY = (s) => Hc - (((s - s0) % L + L) % L) * k;
+    const toX = (lat) => (S.HALF - lat) * S.PXM * sx;
+    /* carrots */
+    c.fillStyle = '#ff9a1f';
+    const F = g.carrotField;
+    const fwdX = g.locoFwd.x, fwdZ = g.locoFwd.z;
+    for (const it of F.items) {
+      if (!it.on) continue;
+      const dx = it.x - g.locoPos.x, dz = it.z - g.locoPos.z;
+      const along = dx * fwdX + dz * fwdZ;
+      if (along < -20 || along > AHEAD) continue;
+      const lat = dx * fwdZ - dz * fwdX; /* left + */
+      if (Math.abs(lat) > 12) continue;
+      c.beginPath();
+      c.arc(toX(lat + g.latCur), Hc - (along + BEHIND + 7 - g.offsets[0]) * k, 2.6, 0, 7);
+      c.fill();
+    }
+    /* stations */
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
     for (const st of g.stations) {
-      const [x, y] = this.mmMap(st.px, st.pz);
+      const d = g.aheadMain(st.stopS);
+      if (d > AHEAD) continue;
+      const y2 = toY(st.stopS);
       const biz = g.hasBusiness(st);
-      const r = biz ? 11 + Math.sin(t * 6) * 2 : 8;
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(x, y, r + 3, 0, 7);
-      c.fill();
       c.fillStyle = hex(st.color);
-      c.beginPath();
-      c.arc(x, y, r, 0, 7);
-      c.fill();
-    }
-    for (const ob of g.obstacles) {
-      if (ob.state !== 'blocking' && ob.state !== 'crossing') continue;
-      const [x, y] = this.mmMap(ob.a.position.x, ob.a.position.z);
+      c.globalAlpha = biz ? 0.9 : 0.5;
+      c.fillRect(0, y2 - 14, toX(LANE_W) - 10, 28);
+      c.globalAlpha = 1;
       c.font = '20px sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('❗', x, y);
+      c.fillText('🚉', 14, y2);
     }
+    /* things on the tracks (once the satellite has seen them) */
+    const tt = g.t;
+    for (const row of g.rows) {
+      const d = g.aheadMain(row.s);
+      if (d > AHEAD || !row.seen) continue;
+      for (const h of row.items) {
+        if (h.state !== 'on') continue;
+        const x = toX(h.lat), y2 = toY(row.s);
+        const mine = h.lane === g.lane && d < 200 && !row.passed;
+        if (mine) {
+          c.fillStyle = `rgba(255,60,80,${0.45 + Math.sin(tt * 10) * 0.25})`;
+          c.beginPath();
+          c.arc(x, y2, 17, 0, 7);
+          c.fill();
+        }
+        c.font = '22px sans-serif';
+        c.fillText(h.animal ? ANIMAL_EMOJI[h.kind] || '❗' : HAZARD_INFO[h.kind].emoji, x, y2);
+      }
+    }
+    /* the satellite photo spot */
     const se = g.satEvent;
-    if (se && (se.phase === 'open' || se.phase === 'coming')) {
-      const [sx, sy] = this.mmMap(se.center.x, se.center.z);
-      c.fillStyle = `rgba(150,230,255,${0.35 + Math.sin(t * 5) * 0.15})`;
+    if (se && (se.phase === 'open' || se.phase === 'coming') && g.aheadMain(se.s) < AHEAD) {
+      c.fillStyle = `rgba(150,230,255,${0.35 + Math.sin(tt * 5) * 0.15})`;
       c.beginPath();
-      c.arc(sx, sy, 16, 0, 7);
+      c.arc(Wc / 2, toY(se.s), 28, 0, 7);
       c.fill();
-      c.font = '22px sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('🛰️', sx, sy);
     }
-    const [x, y] = this.mmMap(g.locoPos.x, g.locoPos.z);
-    const a = Math.atan2(g.locoFwd.z, g.locoFwd.x);
-    c.translate(x, y);
-    c.rotate(a);
+    /* our train */
+    const ty = Hc - BEHIND * k;
+    const tx = toX(g.latCur);
     c.fillStyle = '#ff3d8f';
     c.strokeStyle = '#fff';
     c.lineWidth = 3;
     c.beginPath();
-    c.moveTo(13, 0);
-    c.lineTo(-8, -9);
-    c.lineTo(-4, 0);
-    c.lineTo(-8, 9);
+    c.moveTo(tx, ty - 14);
+    c.lineTo(tx - 9, ty + 8);
+    c.lineTo(tx + 9, ty + 8);
     c.closePath();
     c.fill();
     c.stroke();
+    /* scan line + snap flash */
+    const scanY = ((tt * 0.33) % 1) * Hc;
+    const gr = c.createLinearGradient(0, scanY - 30, 0, scanY);
+    gr.addColorStop(0, 'rgba(120,230,255,0)');
+    gr.addColorStop(1, 'rgba(120,230,255,0.35)');
+    c.fillStyle = gr;
+    c.fillRect(0, scanY - 30, Wc, 30);
+    if (this.snapT > 0) {
+      c.fillStyle = `rgba(255,255,255,${this.snapT * 1.6})`;
+      c.fillRect(0, 0, Wc, Hc);
+    }
     c.restore();
   }
 
@@ -302,36 +410,22 @@ export class HUD {
     let p = null;
     if (g.state === 'play') {
       if (g.cheesePrompt) p = 'cheese';
-      else if (g.tootPrompt) p = 'toot';
-      else if (g.redPrompt && g.throttle > 0) p = 'red';
+      else if (g.dodgePrompt) p = g.dodgePrompt;
       else if (g.stopPrompt) p = g.stopPrompt;
-      else if (this.hintKind === 'go' && (g.throttle <= 0 || g.dwell) && !g.little) p = 'go';
-      if (this.hintKind === 'go' && g.throttle > 0 && !g.dwell) this.hintKind = null;
+      else if (g.tootPrompt) p = 'toot';
+      else if (this.hintKind === 'steer') p = 'steer';
+      else if (g.dwell && g.dwell.phase === 'ready' && !g.little) p = 'go';
     }
     this.prompt(p);
     $('btnToot').classList.toggle('call', p === 'toot' || p === 'cheese');
-    /* junction */
-    const j = g.state === 'play' ? g.upcomingJunction() : null;
-    const jel = $('junction');
-    jel.classList.toggle('on', !!j);
-    if (j) {
-      const branchLeft = j.b.side < 0;
-      const take = j.b.choice === 1;
-      const leftSel = take === branchLeft;
-      $('jl').classList.toggle('sel', leftSel);
-      $('jr').classList.toggle('sel', !leftSel);
-      const icon = '<small>🥕🌈</small>';
-      $('jl').innerHTML = '⬅' + (branchLeft ? icon : '');
-      $('jr').innerHTML = '➡' + (!branchLeft ? icon : '');
-      if (!this.jSaid || this.jSaid !== j.b) {
-        this.jSaid = j.b;
-        speak('Which way? Left or right?');
-      }
-    }
+    $('jl').classList.toggle('call', p === 'left' || p === 'station');
+    $('jr').classList.toggle('call', p === 'right');
+    $('junction').classList.toggle('on', g.state === 'play' || g.state === 'intro');
+    if (this.snapT > 0) this.snapT -= dt;
     this.mmT = (this.mmT || 0) - dt;
     if (this.mmT <= 0) {
-      this.mmT = 1 / 15;
-      this.drawMinimap(g);
+      this.mmT = 1 / 20;
+      this.drawScout(g);
     }
   }
 }

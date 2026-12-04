@@ -152,6 +152,9 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false } 
           float dB = texture2D(detailMap, vWp.xz / 31.0).r;
           float fade = 1.0 - smoothstep(60.0, 420.0, camD);
           diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * dA, 0.55 * fade) * mix(1.0, 0.9 + 0.2 * dB, 0.5);
+          /* de-haze the photo: deeper mid-tones, pale fields kept off pure white */
+          diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.12));
+          diffuseColor.rgb = diffuseColor.rgb * 1.18 / (1.0 + diffuseColor.rgb * 0.32);
           float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, uSat);
           if (uSnow > 0.5) {

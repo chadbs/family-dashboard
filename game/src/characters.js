@@ -580,6 +580,80 @@ export function makeAnimal(kind, seed = 1) {
     head.position.set(0, 2.0, 0.45);
     body.add(head);
     addEyes(0.3, 0, 0, 1.2);
+  } else if (kind === 'gator') {
+    /* a friendly, toothy-grinned alligator: long and low */
+    sound = 'boing';
+    const skin = toy(0x4f8a3a, { rough: 0.75 });
+    const belly = toy(0xd9e3a0, { rough: 0.8 });
+    const tor = mesh(roundedBox(1.7, 0.9, 3.6, 0.42), skin);
+    tor.position.y = 0.85;
+    body.add(tor);
+    const bel = mesh(roundedBox(1.5, 0.3, 3.3, 0.14), belly);
+    bel.position.y = 0.5;
+    body.add(bel);
+    for (let i = 0; i < 6; i++) {
+      const b = mesh(G('gbump', () => S(0.2, 8, 6)), skin);
+      b.position.set(i % 2 ? 0.35 : -0.35, 1.32, 1.3 - i * 0.5);
+      body.add(b);
+    }
+    const tail = mesh(G('gtail', () => new THREE.ConeGeometry(0.5, 3.2, 10)), skin);
+    tail.rotation.x = -Math.PI / 2;
+    tail.position.set(0, 0.8, -3.2);
+    body.add(tail);
+    legs = legsFor(body, skin, [-0.95, 0.95], [-1.1, 1.1], 0.55, 0.22);
+    head.position.set(0, 1.0, 1.9);
+    body.add(head);
+    const sk = mesh(roundedBox(1.2, 0.7, 1.0, 0.3), skin);
+    sk.position.set(0, 0.1, 0.3);
+    head.add(sk);
+    const snout = mesh(roundedBox(0.95, 0.42, 1.5, 0.2), skin);
+    snout.position.set(0, -0.08, 1.35);
+    head.add(snout);
+    const grin = mesh(roundedBox(0.98, 0.06, 1.45, 0.03), toy(0xffffff, { rough: 0.4 }));
+    grin.position.set(0, -0.2, 1.36);
+    head.add(grin);
+    for (const sx of [-1, 1]) {
+      const bump = mesh(G('geyeb', () => S(0.26, 12, 10)), skin);
+      bump.position.set(sx * 0.35, 0.48, 0.25);
+      head.add(bump);
+    }
+    addEyes(0.35, 0.58, 0.4, 0.9);
+  } else if (kind === 'flamingo') {
+    /* pink, on one long leg (well, two) */
+    sound = 'boing';
+    const pink = toy(0xff8fb8, { rough: 0.6 });
+    const legM = toy(0xff6f9c, { rough: 0.6 });
+    const b = mesh(G('fbody', () => S(0.9, 16, 12)), pink);
+    b.scale.set(0.85, 0.75, 1.3);
+    b.position.y = 3.2;
+    body.add(b);
+    const wing = mesh(G('fwing', () => S(0.6, 12, 10)), toy(0xff5f93, { rough: 0.6 }));
+    wing.scale.set(1.45, 0.7, 1.6);
+    wing.position.set(0, 3.35, -0.25);
+    body.add(wing);
+    legs = legsFor(body, legM, [-0.25, 0.25], [0], 2.7, 0.07);
+    const neck = new THREE.Group();
+    neck.position.set(0, 3.5, 0.8);
+    body.add(neck);
+    for (let i = 0; i < 7; i++) {
+      const k = i / 6;
+      const seg = mesh(G('fneck', () => S(0.18, 10, 8)), pink);
+      seg.position.set(0, k * 2.0, Math.sin(k * Math.PI * 1.1) * 0.55);
+      neck.add(seg);
+    }
+    head.position.set(0, 5.6, 0.95);
+    body.add(head);
+    const sk = mesh(G('fhead', () => S(0.34, 14, 10)), pink);
+    head.add(sk);
+    const beak = mesh(G('fbeak', () => new THREE.ConeGeometry(0.16, 0.7, 10)), toy(0xfff1e0, { rough: 0.5 }));
+    beak.rotation.x = Math.PI / 2 + 0.7;
+    beak.position.set(0, -0.2, 0.45);
+    head.add(beak);
+    const tip = mesh(G('ftip', () => new THREE.ConeGeometry(0.1, 0.3, 8)), toy(0x1b1530));
+    tip.rotation.x = Math.PI / 2 + 0.7;
+    tip.position.set(0, -0.42, 0.68);
+    head.add(tip);
+    addEyes(0.2, 0.08, 0.22, 0.7);
   }
   root.userData.rig = { kind, body, head, legs, t: rng(seed)() * 10, sound, mood: 'idle' };
   bake(root);

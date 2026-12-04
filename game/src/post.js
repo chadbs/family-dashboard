@@ -77,12 +77,22 @@ export class Post {
       uniforms: {
         tScene: { value: null }, tBloom: { value: null },
         uStrength: { value: 0.5 }, uVig: { value: 0.3 }, uSat: { value: 1.08 }, uAspect: { value: 1 },
+        uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0.45 },
       },
       vertexShader: VERT,
       fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uStrength; uniform float uVig; uniform float uSat; uniform float uAspect;
+        uniform vec2 uTexel; uniform float uSharp;
         varying vec2 vUv;
         void main(){
           vec3 c = texture2D(tScene, vUv).rgb;
+          /* contrast-adaptive sharpening: crisp edges and ground detail,
+             gentler where there is already strong contrast (no halos) */
+          vec3 n = texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb, s2 = texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb;
+          vec3 e = texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb, w = texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb;
+          vec3 mn = min(c, min(min(n, s2), min(e, w))), mx = max(c, max(max(n, s2), max(e, w)));
+          vec3 amp = clamp(min(mn, 2.0 - mx) / max(mx, 1e-3), 0.0, 1.0);
+          vec3 wgt = -uSharp * 0.2 * sqrt(amp);
+          c = max((c + (n + s2 + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0);
           vec3 b = texture2D(tBloom, vUv).rgb;
           c += b * uStrength;
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -113,6 +123,7 @@ export class Post {
       if (i < 2) this.ups[i].setSize(mw, mh);
     }
     this.final.uniforms.uAspect.value = w / h;
+    this.final.uniforms.uTexel.value.set(1 / w, 1 / h);
   }
 
   pass(mat, target) {

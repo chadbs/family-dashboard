@@ -402,10 +402,82 @@ class Audio {
 
 export const audio = new Audio();
 
-/* Spoken words for little ones who can't read yet: Android TTS through the
-   app's bridge when there is one, otherwise the browser's voice. */
+/* Spoken words for little ones who can't read yet. Every line the game
+   says was recorded with a real voice (game/voice, see voice.js); those
+   play through Web Audio, with the music dipped underneath. Anything
+   without a recording falls back to Android TTS through the app's bridge,
+   or the browser's own voice. */
+let clips = null, clipsP = null, cur = null, voiceGain = null, speakSeq = 0;
+const vbuf = new Map();
+function vnorm(t) {
+  return t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function loadClips() {
+  if (!clipsP) clipsP = fetch('voice/index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => (clips = j));
+  return clipsP;
+}
+loadClips();
+function clipBuffer(id) {
+  if (!vbuf.has(id)) {
+    vbuf.set(id, fetch(`voice/${id}.mp3`).then((r) => r.arrayBuffer()).then((b) => new Promise((res, rej) => audio.ctx.decodeAudioData(b, res, rej))).catch(() => null));
+  }
+  return vbuf.get(id);
+}
+/* Warm the cache for lines that are about to be needed. */
+export function preloadSpeech(texts) {
+  loadClips().then(() => {
+    if (!audio.ctx) return;
+    for (const t of texts) {
+      const id = clips[vnorm(t)];
+      if (id) clipBuffer(id);
+    }
+  });
+}
+function stopVoice() {
+  if (cur) {
+    try { cur.stop(); } catch (e) { /* */ }
+    cur = null;
+  }
+  try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* */ }
+}
+export function speak(text, opts) {
+  const seq = ++speakSeq;
+  if (!clips) {
+    loadClips().then(() => { if (seq === speakSeq) speak(text, opts); });
+    return;
+  }
+  const id = clips[vnorm(text)];
+  if (id && audio.ctx) {
+    stopVoice();
+    clipBuffer(id).then((buf) => {
+      if (seq !== speakSeq) return;
+      if (!buf) return ttsSpeak(text, opts);
+      const c = audio.ctx;
+      if (!voiceGain) {
+        voiceGain = c.createGain();
+        voiceGain.gain.value = 1.15;
+        voiceGain.connect(audio.master);
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(voiceGain);
+      src.start();
+      cur = src;
+      audio.duck(0.4);
+      src.onended = () => {
+        if (cur === src) {
+          cur = null;
+          audio.duck(1);
+        }
+      };
+    });
+    return;
+  }
+  ttsSpeak(text, opts);
+}
+
 let voice = null;
-export function speak(text, { pitch = 1.25, rate = 0.95 } = {}) {
+function ttsSpeak(text, { pitch = 1.25, rate = 0.95 } = {}) {
   try {
     if (window.BunnyNative && window.BunnyNative.speak) {
       window.BunnyNative.speak(text);

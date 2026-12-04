@@ -719,6 +719,7 @@ const GAME_TYPES: Record<string, string> = {
   css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml",
   png: "image/png", woff2: "font/woff2", txt: "text/plain; charset=utf-8",
   apk: "application/vnd.android.package-archive",
+  mp3: "audio/mpeg",
 };
 const gameCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 

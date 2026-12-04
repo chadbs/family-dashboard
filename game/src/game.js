@@ -3,16 +3,21 @@ import { Train } from './train.js';
 import { FX } from './fx.js';
 import { makeBunny, makeTurtle, makeBalloon, makeAnimal, animateRig, animateAnimal, makeAlert, FUR, SHELLS } from './characters.js';
 import { makeStation, makeSignal, CarrotField } from './scenery.js';
-import { audio, speak } from './audio.js';
+import { audio, speak, preloadSpeech } from './audio.js';
 import { input } from './input.js';
 import { rng, clamp, damp, lerp, easeInOut, smooth, PALETTE, STATION_COLORS, STATION_ICONS } from './util.js';
 import { profile as getProfile, save } from './save.js';
 import { SatEvent } from './satgame.js';
+import { LANES, LANE_W } from './track.js';
+import { LEVELS } from './levels.js';
+import { makeHazard, makeRocket, HAZARD_INFO, ANIMAL_EMOJI } from './hazards.js';
 
 const CAM_NAMES = ['Chase camera', 'Sky camera', 'Side camera', 'Satellite view'];
 
-const SPEED = { '-1': -5, 0: 0, 1: 9, 2: 17, 3: 26 };
-const TURBO = 40;
+const SPEED = { 0: 0, 1: 10, 2: 16, 3: 23 };
+const TURBO = 36;
+const STATICS = ['rocks', 'log', 'hay', 'cones', 'crates', 'mud'];
+const DIRS = ['left', 'middle', 'right'];
 const TRAIL_N = 1024, TRAIL_STEP = 0.5;
 const COLOR_WORDS = { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green', purple: 'Purple' };
 
@@ -41,6 +46,22 @@ export class Game {
     this.turboT = 0;
     this.goal = level.goal;
     this.fx = new FX(this.scene);
+    /* how hard: later places are faster and busier */
+    this.levelIdx = Math.max(0, LEVELS.findIndex((l) => l.id === level.id));
+    this.diff = clamp(this.levelIdx / (LEVELS.length - 1) + (this.hard ? 0.3 : 0), 0, 1.3);
+    this.speedMul = this.little ? 0.8 : 1 + this.diff * 0.28;
+    /* three tracks: 0 left (the station side), 1 middle, 2 right */
+    this.lane = 1;
+    this.latCur = 0;
+    this.roll = 0;
+    this.maxHearts = this.hard ? 3 : 4; /* grown-ups get fewer */
+    this.hearts = this.maxHearts;
+    this.bonks = 0;
+    this.dodged = 0;
+    this.dodgeRun = 0;
+    this.slowT = 0;
+    this.shake = 0;
+    this.scanT = 1.5;
 
     /* train */
     this.train = new Train(this.save.look);
@@ -82,9 +103,10 @@ export class Game {
     }
 
     this.setupStations();
+    this.signals = [];
+    this.obstacles = [];
+    this.setupHazards();
     this.setupCarrots();
-    this.setupObstacles();
-    this.setupSignals();
     this.setupDecor();
     this.satEvent = new SatEvent(this);
 
@@ -95,6 +117,15 @@ export class Game {
     this.camLook = new THREE.Vector3();
     this.fov = 58;
 
+    /* have this place's voice lines ready before they are needed */
+    {
+      const what = [...Object.values(HAZARD_INFO).map((x) => x.say), ...level.animals.map((x) => `A ${x}`)];
+      const pre = ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
+      for (const w of what) pre.push(`${w} ahead! Go left!`, `${w} ahead! Go right!`);
+      for (const st of this.stations) pre.push(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`, `${COLOR_WORDS[st.colorName]} station! All aboard!`, `${COLOR_WORDS[st.colorName]} station! Everybody off!`);
+      if (this.rocket) pre.push('Rocket launch! Five! Four! Three! Two! One! Blast off!');
+      preloadSpeech(pre);
+    }
     this.unsub = input.on((a) => this.onAction(a));
     this.hud.startLevel(this);
     this.placeTrain(0);
@@ -128,7 +159,7 @@ export class Game {
     this.stations = W.stations.map((st, i) => {
       const colorName = STATION_COLORS[i % STATION_COLORS.length];
       const g = makeStation(colorName, STATION_ICONS[i % STATION_ICONS.length]);
-      g.position.set(st.x, st.y + 0.2, st.z);
+      g.position.set(st.lx, st.y + 0.2, st.lz);
       g.rotation.y = Math.atan2(st.tx, st.tz);
       g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
       this.scene.add(g);
@@ -177,41 +208,39 @@ export class Game {
   }
 
   setupCarrots() {
-    this.carrotField = new CarrotField(this.scene, 260);
     const L = this.main.L;
+    this.carrotField = new CarrotField(this.scene, 700);
     const o = {};
-    const busy = (s) =>
-      this.stations.some((st) => Math.abs(this.main.wrap(s - st.s + L / 2) - L / 2) < 90) ||
-      this.branches.some((b) => s > b.sA - 40 && s < b.sB + 40);
-    const groups = Math.floor(L / 230);
-    for (let gi = 0; gi < groups; gi++) {
-      const s0 = (gi + 0.5) * (L / groups);
-      if (busy(s0)) continue;
-      const style = gi % 3;
-      for (let k = 0; k < 6; k++) {
-        const s = s0 + k * 9;
-        this.main.at(s, o);
-        const lift = style === 1 ? Math.sin((k / 5) * Math.PI) * 5 : 0;
-        this.carrotField.add(o.x, o.y + 4 + lift, o.z, { respawn: true, path: 'main' });
+    const r = this.r;
+    const rows = this.rows;
+    const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 120); return k < 200; });
+    const put = (s, lat, lift = 0) => {
+      this.main.at(s, o);
+      this.carrotField.add(o.x + o.tz * lat, o.y + 3.4 + lift, o.z - o.tx * lat, { respawn: true });
+    };
+    for (let i = 0; i < rows.length; i++) {
+      const a = rows[i], b = rows[(i + 1) % rows.length];
+      const len = this.main.wrap(b.s - a.s);
+      if (len < 60 || len > 400) continue;
+      /* lead towards a free track at the next row */
+      const free = [0, 1, 2].filter((l) => !b.items.some((h) => h.lane === l));
+      const to = free.length ? free[Math.floor(r() * free.length)] : 1;
+      const from = [0, 1, 2][Math.floor(r() * 3)];
+      const n = Math.min(9, Math.floor((len - 50) / 8));
+      const start = a.s + 25;
+      const style = r();
+      for (let k = 0; k < n; k++) {
+        const s = start + k * 8;
+        if (busy(s)) continue;
+        const f = n > 1 ? k / (n - 1) : 1;
+        let lane;
+        if (style < 0.45) lane = to;
+        else lane = lerp(from, to, smooth(0.3, 0.75, f)); /* weave across */
+        const lat = (1 - lane) * LANE_W;
+        put(s, lat, style > 0.8 ? Math.sin(f * Math.PI) * 4 : 0);
       }
     }
-    for (const b of this.branches) {
-      for (let s = 30; s < b.path.L - 30; s += 11) {
-        b.path.at(s, o);
-        this.carrotField.add(o.x, o.y + 4 + Math.sin(s / 20) * 1.5, o.z, { respawn: true });
-      }
-      /* rainbow arch over the branch */
-      b.path.at(b.path.L / 2, o);
-      const arch = new THREE.Group();
-      const cols = [0xff4d5e, 0xff8a2b, 0xffd23f, 0x3fcf6e, 0x3f8cff, 0xa66bff];
-      cols.forEach((c, i) => {
-        const t = new THREE.Mesh(new THREE.TorusGeometry(10 - i * 0.7, 0.36, 8, 40, Math.PI), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.4 }));
-        arch.add(t);
-      });
-      arch.position.set(o.x, o.y + 0.5, o.z);
-      arch.rotation.y = Math.atan2(o.tx, o.tz) + Math.PI / 2;
-      this.scene.add(arch);
-    }
+    /* golden-ish bonus lines on the outside tracks near the start */
     /* balloon bunches beside the line: toot to pop them */
     this.bunches = [];
     const nb = Math.floor(L / 420);
@@ -219,13 +248,14 @@ export class Game {
       const s = (i + 0.25) * (L / nb);
       this.main.at(s, o);
       const side = i % 2 ? 1 : -1;
-      const x = o.x - o.tz * 22 * side, z = o.z + o.tx * 22 * side;
+      const off = 26;
+      const x = o.x - o.tz * off * side, z = o.z + o.tx * off * side;
       const g = new THREE.Group();
       for (let k = 0; k < 4; k++) {
-        const b = makeBalloon([0xff4d5e, 0x3f8cff, 0xffc928, 0xa66bff, 0x3fcf6e][(i + k) % 5]);
-        b.position.set((k - 1.5) * 1.4, (k % 2) * 1.2, 0);
-        b.scale.setScalar(1.6);
-        g.add(b);
+        const bl = makeBalloon([0xff4d5e, 0x3f8cff, 0xffc928, 0xa66bff, 0x3fcf6e][(i + k) % 5]);
+        bl.position.set((k - 1.5) * 1.4, (k % 2) * 1.2, 0);
+        bl.scale.setScalar(1.6);
+        g.add(bl);
       }
       g.position.set(x, this.world.groundAt(x, z) + 9, z);
       this.scene.add(g);
@@ -233,63 +263,136 @@ export class Game {
     }
   }
 
-  setupObstacles() {
-    const L = this.main.L;
-    const n = Math.round(this.level.obstacles * (this.hard ? 1.5 : 1));
-    this.obstacles = [];
-    for (let i = 0; i < n; i++) {
-      let s = ((i + 0.6) / n) * L;
-      for (let tries = 0; tries < 20; tries++) {
-        const near = this.stations.some((st) => Math.abs(this.main.wrap(s - st.s + L / 2) - L / 2) < 160) || this.branches.some((b) => s > b.sA - 80 && s < b.sB + 30);
-        if (!near) break;
-        s += 47;
+  /* Rows of things on the tracks. Each row blocks one track (two on harder
+     places), never all three. When the train has gone by, a row is
+     reshuffled, so the next lap is different. */
+  setupHazards() {
+    const L = this.main.L, r = this.r;
+    const d = Math.min(1, this.diff);
+    const gap = this.little ? 240 : lerp(170, 92, d);
+    const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 300); return k < 400; });
+    this.rows = [];
+    this.pool = {};
+    for (let s = 80; s < L - 60; s += gap * (0.8 + r() * 0.45)) {
+      const ss = this.main.wrap(s + this.cur.s);
+      if (busy(ss)) continue;
+      const row = { s: ss, items: [], passed: false, hit: false };
+      this.rows.push(row);
+    }
+    this.rows.sort((a, b) => a.s - b.s);
+    for (const row of this.rows) {
+      /* nothing in the first stretch: time to learn the controls */
+      if (this.aheadMain(row.s) < 260) {
+        row.passed = true;
+        continue;
       }
-      s = this.main.wrap(s);
-      const kind = this.level.animals[i % this.level.animals.length];
-      const a = makeAnimal(kind, i + 3);
-      a.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      const alert = makeAlert();
-      alert.visible = false;
-      this.scene.add(a, alert);
-      const ob = { s, kind, a, alert, state: 'away', side: i % 2 ? 1 : -1, t: 0 };
-      this.placeObstacle(ob, 26);
-      this.obstacles.push(ob);
+      this.fillRow(row);
     }
   }
 
-  placeObstacle(ob, off) {
-    const o = this.main.at(ob.s);
-    const x = o.x - o.tz * off * ob.side, z = o.z + o.tx * off * ob.side;
-    const y = off < 5 ? o.y + 0.75 : this.world.groundAt(x, z);
-    ob.a.position.set(x, y, z);
-    ob.base = { x: o.x, y: o.y, z: o.z, tx: o.tx, tz: o.tz };
+  takeObj(kind, animal) {
+    const list = this.pool[kind] || (this.pool[kind] = []);
+    let obj = list.pop();
+    if (!obj) {
+      obj = animal ? makeAnimal(kind, 7 + Math.floor(this.r() * 50)) : makeHazard(kind, Math.floor(this.r() * 99));
+      obj.traverse((m) => { if (m.isMesh && m.castShadow !== false) m.castShadow = true; });
+      this.scene.add(obj);
+    }
+    obj.visible = true;
+    obj.userData.hidden = false;
+    return obj;
   }
 
-  setupSignals() {
-    const L = this.main.L;
-    this.signals = [];
-    const n = this.level.signals;
-    for (let i = 0; i < n; i++) {
-      let s = ((i + 0.3) / n) * L;
-      for (let k = 0; k < 20; k++) {
-        const near =
-          this.stations.some((st) => Math.abs(this.main.wrap(s - st.s + L / 2) - L / 2) < 140) ||
-          this.obstacles.some((ob) => Math.abs(this.main.wrap(s - ob.s + L / 2) - L / 2) < 140) ||
-          this.branches.some((b) => s > b.sA - 100 && s < b.sB + 30);
-        if (!near) break;
-        s += 53;
+  dropObj(h) {
+    h.obj.visible = false;
+    h.obj.userData.hidden = true;
+    (this.pool[h.kind] || (this.pool[h.kind] = [])).push(h.obj);
+    if (h.alert) h.alert.visible = false;
+  }
+
+  fillRow(row) {
+    for (const h of row.items) this.dropObj(h);
+    row.items = [];
+    row.passed = false;
+    row.hit = false;
+    row.warned = false;
+    const r = this.r;
+    const d = Math.min(1, this.diff + (this.lap || 0) * 0.08);
+    const two = this.little ? 0 : 0.1 + d * 0.45;
+    const n = r() < two ? 2 : 1;
+    const lanes = [0, 1, 2].sort(() => r() - 0.5).slice(0, n);
+    const o = this.main.at(row.s);
+    for (const lane of lanes) {
+      const animalP = this.little ? 0.45 : 0.3;
+      const animal = r() < animalP;
+      let kind;
+      if (animal) kind = this.level.animals[Math.floor(r() * this.level.animals.length)];
+      else {
+        const pick = STATICS.filter((k) => k !== 'mud' || n === 1);
+        kind = pick[Math.floor(r() * pick.length)];
       }
-      s = this.main.wrap(s);
-      const g = makeSignal();
-      const o = this.main.at(s);
-      g.position.set(o.x - o.tz * 5.5, o.y, o.z + o.tx * 5.5);
-      g.rotation.y = Math.atan2(o.tx, o.tz) + Math.PI;
-      this.scene.add(g);
-      this.signals.push({ s, g, state: 'green', armed: true, t: 0, stopT: 0 });
+      const obj = this.takeObj(kind, animal);
+      const h = { kind, animal, lane, lat: (1 - lane) * LANE_W, obj, row, state: 'on', t: r() * 6 };
+      /* on busy places some animals wander from track to track */
+      if (animal && n === 1 && !this.little && r() < d * 0.55) {
+        h.moving = true;
+        h.phase = r() * 6.28;
+        h.speed = 0.5 + d * 0.5;
+      }
+      if (animal) {
+        if (!h.alert) {
+          h.alert = makeAlert();
+          this.scene.add(h.alert);
+        }
+        h.alert.visible = false;
+        obj.userData.rig.mood = 'look';
+      }
+      obj.rotation.set(0, Math.atan2(o.tx, o.tz) + (animal ? Math.PI : 0) + (kind === 'rocks' ? r() * 6 : 0), 0);
+      row.items.push(h);
+      this.placeHazard(h);
     }
+  }
+
+  placeHazard(h) {
+    const o = this.main.at(h.row.s, _o);
+    const x = o.x + o.tz * h.lat, z = o.z - o.tx * h.lat;
+    h.obj.position.set(x, o.y + (h.animal ? 0.75 : 0.28), z);
+    if (h.alert && h.alert.visible) h.alert.position.set(x, o.y + 8 + Math.sin(this.t * 5) * 0.4, z);
+  }
+
+  /* Which track is the train on (by where it is, mid-change included). */
+  laneAt() {
+    return clamp(Math.round(1 - this.latCur / LANE_W), 0, 2);
+  }
+
+  steer(dir) {
+    if (this.dwell || this.state !== 'play') return;
+    const to = clamp(this.lane + dir, 0, 2);
+    if (to === this.lane) {
+      audio.tone(220, { type: 'square', peak: 0.05, rel: 0.08 });
+      this.roll += dir * -0.04;
+      return;
+    }
+    this.lane = to;
+    this.steerT = this.t;
+    audio.tone(dir < 0 ? 660 : 880, { type: 'triangle', peak: 0.09, rel: 0.12 });
+    audio.tone(dir < 0 ? 520 : 1040, { type: 'triangle', peak: 0.07, rel: 0.12, t: audio.t + 0.06 });
+    this.hud.setLane(this.lane);
   }
 
   setupDecor() {
+    if ((this.level.props || []).includes('rocket')) {
+      const L = this.main.L;
+      const s = this.main.wrap(this.cur.s + L * 0.33);
+      const o = this.main.at(s);
+      const g = makeRocket();
+      const off = 110; /* to the right of the tracks */
+      const x = o.x - o.tz * off, z = o.z + o.tx * off;
+      g.position.set(x, this.world.groundAt(x, z) - 0.5, z);
+      g.rotation.y = Math.atan2(o.tx, o.tz);
+      this.scene.add(g);
+      this.rocket = { g, s, state: 'wait', t: 0 };
+    }
     /* wild bunnies hopping in the fields, and grazing animals */
     this.critters = [];
     const r = this.r;
@@ -323,6 +426,10 @@ export class Game {
       return;
     }
     if (this.state === 'finish') return;
+    if (this.dwell && this.dwell.phase === 'ready' && (a === 'up' || a === 'ok')) {
+      this.depart();
+      return;
+    }
     if (a === 'ok') this.toot();
     else if (a === 'turbo') this.tryTurbo();
     else if (a === 'camera') {
@@ -335,33 +442,16 @@ export class Game {
       }
     } else if (a === 'up') {
       if (this.dwell) return;
-      const max = 3;
-      this.throttle = Math.min(max, this.throttle + 1);
-      if (this.little && this.throttle < 1) this.throttle = 1;
+      this.throttle = Math.min(this.little ? 2 : 3, this.throttle + 1);
       this.hud.setThrottle(this.throttle);
       audio.move();
     } else if (a === 'down') {
       if (this.dwell) return;
-      const min = this.little ? 1 : this.v < 0.5 && this.throttle <= 0 ? -1 : 0;
-      this.throttle = Math.max(min, this.throttle - 1);
+      this.throttle = Math.max(1, this.throttle - 1);
       this.hud.setThrottle(this.throttle);
       audio.move();
-    } else if (a === 'left' || a === 'right') {
-      const j = this.upcomingJunction();
-      if (!j) {
-        this.waveHi(a);
-        return;
-      }
-      if (j) {
-        const side = a === 'left' ? -1 : 1;
-        const want = side === j.b.side ? 1 : 0;
-        if (j.b.choice !== want) {
-          j.b.choice = want;
-          audio.click();
-          audio.tone(want ? 880 : 660, { type: 'triangle', peak: 0.12, rel: 0.15 });
-        }
-      }
-    }
+    } else if (a === 'left') this.steer(-1);
+    else if (a === 'right') this.steer(1);
   }
 
   /* Left/right with no fork ahead: everyone waves at the world. */
@@ -393,11 +483,11 @@ export class Game {
     this.tootT = 1.2;
     const wp = this.train.whistleTip.getWorldPosition(new THREE.Vector3());
     for (let i = 0; i < 6; i++) this.fx.puff(wp.x, wp.y, wp.z, { vy: 9, big: 0.5 });
-    /* animals on the line */
-    for (const ob of this.obstacles) {
-      if (ob.state !== 'blocking' && ob.state !== 'crossing') continue;
-      const d = this.aheadMain(ob.s);
-      if (d !== null && d < 200) this.shoo(ob);
+    /* animals on the tracks hop off when they hear the whistle */
+    for (const row of this.rows) {
+      const d = this.aheadMain(row.s);
+      if (d > 220) continue;
+      for (const h of row.items) if (h.animal && h.state === 'on') this.shoo(h);
     }
     /* balloons */
     for (const b of this.bunches) {
@@ -439,25 +529,29 @@ export class Game {
     this.hud.setCarrots(this.carrots, n);
   }
 
-  shoo(ob) {
-    ob.state = 'leaving';
-    ob.t = 0;
-    ob.alert.visible = false;
-    audio.animal(ob.a.userData.rig.sound);
-    this.addCarrots(5);
-    this.hud.toast('Thank you! 💛', '🎉');
-    this.fx.sparkle(ob.a.position.x, ob.a.position.y + 3, ob.a.position.z, 24);
+  shoo(h) {
+    h.state = 'leaving';
+    h.t = 0;
+    h.from = h.obj.position.clone();
+    h.side = h.lane === 0 ? 1 : h.lane === 2 ? -1 : this.r() < 0.5 ? 1 : -1;
+    if (h.alert) h.alert.visible = false;
+    audio.animal(h.obj.userData.rig.sound);
+    this.addCarrots(3);
+    if (!this.shooSaid || this.t - this.shooSaid > 6) {
+      this.shooSaid = this.t;
+      this.hud.toast(`Bye bye, ${h.kind}! Thank you!`, ANIMAL_EMOJI[h.kind] || '💛');
+    }
+    this.fx.sparkle(h.obj.position.x, h.obj.position.y + 3, h.obj.position.z, 24);
   }
 
   /* Distance ahead along the main line to arc length s (null if not on main
      or the train is going the other way). */
   aheadMain(s) {
-    if (this.cur.branch) return null;
     return this.main.wrap(s - this.cur.s);
   }
 
   upcomingJunction() {
-    if (this.cur.branch) return null;
+    if (this.cur.branch || !this.branches.length) return null;
     let best = null;
     for (const b of this.branches) {
       const d = this.main.wrap(b.sA - this.cur.s);
@@ -474,16 +568,17 @@ export class Game {
     if (this.state === 'intro') this.introT += dt;
     if (this.state === 'intro' && this.introT > 4.2) {
       this.state = 'play';
-      this.throttle = this.little ? 2 : 0;
+      this.throttle = this.little ? 1 : 2;
       this.hud.setThrottle(this.throttle);
-      speak(this.little ? 'Here we go! Choo choo!' : 'Press up to go! Choo choo!');
-      this.hud.hint(this.little ? null : 'go');
+      speak('Here we go! Press left and right to change tracks!');
+      this.hud.hint('steer');
+      setTimeout(() => this.hud.hint(null), 6000);
     }
     if (this.state === 'play') this.time += dt;
     this.drive(dt);
     this.updateStations(dt);
-    this.updateObstacles(dt);
-    this.updateSignals(dt);
+    this.updateHazards(dt);
+    this.updateRocket(dt);
     this.updateCarrots(dt);
     this.updateDecor(dt);
     this.satEvent.update(dt);
@@ -512,48 +607,19 @@ export class Game {
   targetSpeed() {
     if (this.state !== 'play') return 0;
     if (this.dwell) return 0;
-    let thr = this.throttle;
-    let vt = SPEED[thr];
-    /* With the lever at STOP (or for little drivers), the brakes glide the
-       train in to a station or a red light that is close ahead. */
-    if (vt === 0 || this.little) {
-      const glide = (d) => d !== null && d > 1 && d < 200;
-      const st = this.stations.some((x) => this.hasBusiness(x) && glide(this.aheadMain(x.stopS)));
-      const sg = this.signals.some((x) => x.state === 'red' && glide(this.aheadMain(x.s) - 14));
-      if ((st || sg) && vt === 0) vt = SPEED[1];
-    }
-    if (this.turboT > 0 && thr > 0) vt = TURBO;
-    if (this.hard && vt > 0) vt *= 1.12;
-    let limit = Infinity;
-    const brakeTo = (dist) => Math.sqrt(2 * 3.2 * Math.max(0, dist));
-    /* stations with business: Little stops automatically; Big stops when
-       the lever is at STOP (the brakes guide it to the platform). */
-    for (const st of this.stations) {
-      if (!this.hasBusiness(st)) continue;
-      const d = this.aheadMain(st.stopS);
-      if (d === null) continue;
-      if (vt >= 0 && d < 200) {
-        if (this.little || thr === 0) limit = Math.min(limit, brakeTo(d) + 0.4);
-      }
-      if (vt < 0) {
-        const back = this.main.L - d; /* how far we have overshot */
-        if (back < 90) limit = Math.min(limit, brakeTo(back) + 0.25);
+    let vt = SPEED[Math.max(1, this.throttle)] * this.speedMul;
+    if (this.turboT > 0) vt = TURBO;
+    if (this.slowT > 0) vt *= 0.45;
+    /* on the station track, the brakes bring us in to a station that needs us */
+    if (this.laneAt() === 0 && this.lane === 0) {
+      const brakeTo = (dist) => Math.sqrt(2 * 3.2 * Math.max(0, dist));
+      for (const st of this.stations) {
+        if (!this.hasBusiness(st)) continue;
+        const d = this.aheadMain(st.stopS);
+        if (d < 230) vt = Math.min(vt, brakeTo(d - 2) + 0.6);
       }
     }
-    for (const ob of this.obstacles) {
-      if (ob.state !== 'blocking' && ob.state !== 'crossing') continue;
-      const d = this.aheadMain(ob.s);
-      if (d !== null && d < 260) limit = Math.min(limit, brakeTo(d - 24));
-    }
-    for (const sg of this.signals) {
-      if (sg.state !== 'red') continue;
-      const d = this.aheadMain(sg.s);
-      if (d === null || d > 250) continue;
-      if (this.little || thr === 0) limit = Math.min(limit, brakeTo(d - 14));
-    }
-    if (vt > 0) return Math.min(vt, limit);
-    if (vt < 0) return Math.max(vt, -limit);
-    return 0;
+    return vt;
   }
 
   drive(dt) {
@@ -567,6 +633,13 @@ export class Game {
       this.turboT -= dt;
       if (this.turboT <= 0) this.hud.turbo(false);
     }
+    if (this.slowT > 0) this.slowT -= dt;
+    /* glide sideways onto the chosen track; the cars follow the engine */
+    const latT = LANES[this.lane];
+    const prevLat = this.latCur;
+    this.latCur = damp(this.latCur, latT, 6.5, dt);
+    if (Math.abs(this.latCur - latT) < 0.01) this.latCur = latT;
+    this.roll = damp(this.roll, clamp((this.latCur - prevLat) / Math.max(dt, 1e-3) * 0.02, -0.16, 0.16), 8, dt);
     const ds = this.v * dt;
     const prevS = this.cur.s;
     let s = this.cur.s + ds;
@@ -609,8 +682,10 @@ export class Game {
       }
     }
     this.od += ds;
+    if (ds > 0 && this.state === 'play') this.checkHazards(prevS, ds);
+    if (ds > 0 && this.cur.s < prevS) this.lap = (this.lap || 0) + 1;
     const o = this.cur.path.at(this.cur.s);
-    const cx = o.x, cy = o.y, cz = o.z;
+    const cx = o.x + o.tz * this.latCur, cy = o.y, cz = o.z - o.tx * this.latCur;
     /* record the trail */
     if (this.od > this.trailMax) {
       const from = this.trailMax, to = this.od;
@@ -634,7 +709,8 @@ export class Game {
       this.chuffAcc = 0;
       audio.chuff(clamp(0.5 + sp / 25, 0.5, 1.4));
       const back = this.locoFwd;
-      this.fx.puff(tip.x, tip.y, tip.z, { vx: -back.x * sp * 0.6, vy: 7 + sp * 0.15, vz: -back.z * sp * 0.6, big: 1 + sp / 30, color: col, hue });
+      /* small, quick-rising puffs: steam must never hide the tracks ahead */
+      this.fx.puff(tip.x, tip.y, tip.z, { vx: -back.x * sp * 0.75, vy: 9 + sp * 0.3, vz: -back.z * sp * 0.75, big: 0.65 + sp / 70, color: col, hue });
     }
     this.idlePuff -= dt;
     if (sp < 1 && this.idlePuff < 0) {
@@ -656,6 +732,7 @@ export class Game {
       v.position.set((pf.x + pr.x) / 2, (pf.y + pr.y) / 2 + 0.75, (pf.z + pr.z) / 2);
       _v4.set(pf.x, pf.y + 0.75, pf.z);
       if (pf.distanceToSquared(pr) > 0.01) v.lookAt(_v4);
+      if (this.roll) v.rotateZ(this.roll * (i === 0 ? 1 : 0.7));
       if (i === 0) {
         this.locoPos.copy(v.position);
         this.locoFwd.set(pf.x - pr.x, 0, pf.z - pr.z).normalize();
@@ -691,16 +768,28 @@ export class Game {
       for (const p of st.waiting) if (p.state === 'waiting') p.obj.userData.rig.mood = near ? 'wave' : 'look';
       if (!biz || this.dwell || this.state !== 'play') continue;
       const d = this.aheadMain(st.stopS);
-      if (d === null) continue;
       const overshoot = this.main.L - d;
-      if (Math.abs(this.v) < 0.35 && (d < 7 || overshoot < 7)) {
+      if (((d < 3 && Math.abs(this.v) < 3.5) || overshoot < 2) && this.laneAt() === 0 && this.lane === 0) {
         this.beginDwell(st);
         continue;
       }
-      if (!this.little && d < 170 && this.throttle > 0) stopPrompt = 'stop';
-      if (!this.little && overshoot < 90 && overshoot > 7 && this.v <= 0.3) stopPrompt = 'backup';
-      if (this.little && overshoot < 90 && overshoot > 7 && Math.abs(this.v) < 0.3) {
-        this.throttle = -1;
+      if (d < 340 && d > 8) {
+        if (this.lane !== 0) {
+          stopPrompt = 'station';
+          if (!st.said) {
+            st.said = true;
+            speak(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`);
+          }
+          /* the littlest drivers get a hand */
+          if (this.little && d < 240) this.steer(-1);
+        }
+      }
+      if (d > 500 && overshoot > 60) st.said = st.missed = false;
+      if (overshoot > 6 && overshoot < 60 && !st.missed) {
+        st.missed = true;
+        audio.oops();
+        this.hud.toast('We missed the station! Next time, the left track!', '🔁');
+        speak('Oops! We missed it. We will come around again!');
       }
     }
     if (this.dwell) this.updateDwell(dt);
@@ -756,16 +845,22 @@ export class Game {
         this.dwell = null;
         return;
       }
-      if (!this.little) this.hud.hint('go');
       const next = this.riders[0];
       if (next) setTimeout(() => speak(`Next stop: ${COLOR_WORDS[next.dest.colorName]} station!`), 1300);
     }
     D.readyT += dt;
-    if (this.little && D.readyT > 1.4) {
-      this.dwell = null;
-      this.throttle = 2;
-      this.hud.setThrottle(2);
-    }
+    if (D.readyT > (this.little ? 1.4 : 2.2)) this.depart();
+  }
+
+  depart() {
+    if (!this.dwell) return;
+    const st = this.dwell.st;
+    st.said = true;
+    st.missed = true;
+    this.dwell = null;
+    this.throttle = this.little ? 1 : 2;
+    this.hud.setThrottle(this.throttle);
+    this.hud.hint(null);
   }
 
   topUpPassengers(cur) {
@@ -815,6 +910,10 @@ export class Game {
       this.delivered++;
       this.deliveredKinds.push(p.kind);
       this.addCarrots(5);
+      if (!this.little && this.hearts < this.maxHearts) {
+        this.hearts++;
+        this.hud.setHearts(this.hearts, this.maxHearts, true);
+      }
       const wp = p.obj.getWorldPosition(new THREE.Vector3());
       this.fx.confettiBurst(wp.x, wp.y + 3, wp.z, 70, 10);
       this.fx.sparkle(wp.x, wp.y + 3, wp.z, 20);
@@ -868,107 +967,240 @@ export class Game {
   }
 
   /* ---------- obstacles, signals, carrots, decor ---------- */
-  updateObstacles(dt) {
-    let tootPrompt = false;
-    for (const ob of this.obstacles) {
-      ob.t += dt;
-      const d = this.aheadMain(ob.s);
-      const behind = d === null ? 999 : this.main.L - d;
-      const a = ob.a, B = ob.base;
-      switch (ob.state) {
-        case 'away':
-          animateAnimal(a, dt, false);
-          if (this.state === 'play' && d !== null && d < 330 && d > 150) {
-            ob.state = 'crossing';
-            ob.t = 0;
-          }
-          break;
-        case 'crossing': {
-          const k = Math.min(1, ob.t / 3.5);
-          const off = 26 * (1 - k);
-          const x = B.x - B.tz * off * ob.side, z = B.z + B.tx * off * ob.side;
-          a.position.set(x, lerp(this.world.groundAt(x, z), B.y + 0.75, smooth(0.5, 1, k)), z);
-          a.rotation.y = Math.atan2(-(-B.tz * ob.side), -(B.tx * ob.side));
-          animateAnimal(a, dt, true);
-          if (k >= 1) {
-            ob.state = 'blocking';
-            ob.t = 0;
-            a.rotation.y = Math.atan2(B.tx, B.tz) + Math.PI;
-            a.userData.rig.mood = 'look';
-            audio.animal(a.userData.rig.sound);
-          }
-          break;
+  /* The front of the engine crossed rows between prevS and prevS + ds. */
+  checkHazards(prevS, ds) {
+    const front = 7 - this.offsets[0];
+    for (const row of this.rows) {
+      if (row.passed) continue;
+      const before = this.main.wrap(row.s - (prevS + front));
+      if (before > ds) continue;
+      row.passed = true;
+      let hit = false;
+      for (const h of row.items) {
+        if (h.state !== 'on') continue;
+        if (Math.abs(this.latCur - h.lat) < 3.1) {
+          hit = true;
+          this.hitHazard(h);
         }
-        case 'blocking':
-          animateAnimal(a, dt, false);
-          ob.alert.visible = true;
-          ob.alert.position.set(a.position.x, a.position.y + 7 + Math.sin(this.t * 5) * 0.4, a.position.z);
-          if (d !== null && d < 220) tootPrompt = true;
-          if (!ob.said && d !== null && d < 200) {
-            ob.said = true;
-            speak(`Uh oh! A ${ob.kind} on the track! Toot toot!`);
-            this.hud.toast(`A ${ob.kind} is on the track! Toot!`, '📯');
-          }
-          if (this.little && d !== null && d < 40 && Math.abs(this.v) < 0.3) {
-            ob.wait = (ob.wait || 0) + dt;
-            if (ob.wait > 4) this.toot();
-          }
-          break;
-        case 'leaving': {
-          const k = Math.min(1, ob.t / 1.4);
-          const off = 30 * k;
-          const x = B.x + B.tz * off * ob.side, z = B.z - B.tx * off * ob.side;
-          a.position.set(x, lerp(B.y + 0.75, this.world.groundAt(x, z), k) + Math.sin(k * Math.PI) * 6, z);
-          a.rotation.y = Math.atan2(B.tz * ob.side, -B.tx * ob.side);
-          animateAnimal(a, dt, true);
-          if (k >= 1) {
-            ob.state = 'done';
-            ob.side = -ob.side;
-            ob.said = false;
-            ob.wait = 0;
-            a.userData.rig.mood = 'idle';
-          }
-          break;
+      }
+      if (!hit && row.items.some((h) => h.state === 'on' && !this.little)) {
+        this.dodged++;
+        this.dodgeRun++;
+        if (this.dodgeRun % 5 === 0) {
+          this.addCarrots(5);
+          audio.fanfare();
+          this.hud.toast(`${this.dodgeRun} dodges in a row! +5`, '⭐');
+          speak(this.dodgeRun >= 10 ? 'Wow! Super driver!' : 'Great driving!');
+        } else if (Math.abs(this.latCur - row.items[0].lat) < 6.5) {
+          audio.tone(1320, { type: 'triangle', peak: 0.06, rel: 0.1 });
         }
-        case 'done':
-          animateAnimal(a, dt, false);
-          if (behind > 400 && behind < this.main.L - 600) ob.state = 'away';
-          break;
+      }
+    }
+  }
+
+  hitHazard(h) {
+    const p = h.obj.position;
+    if (this.turboT > 0) {
+      /* super speed smashes right through */
+      h.state = 'fly';
+      h.t = 0;
+      h.vel = new THREE.Vector3((this.r() - 0.5) * 18, 22, 0).addScaledVector(this.locoFwd, 30);
+      this.fx.confettiBurst(p.x, p.y + 2, p.z, 50, 10);
+      this.fx.sparkle(p.x, p.y + 2, p.z, 30, { r: 1, g: 0.9, b: 0.3 }, 12);
+      audio.pop();
+      this.addCarrots(2);
+      this.hud.toast('SMASH! Super speed!', '💥');
+      this.shake = 0.5;
+      return;
+    }
+    if (h.kind === 'mud') {
+      this.slowT = 2.2;
+      for (let i = 0; i < 10; i++) this.fx.puff(p.x + (this.r() - 0.5) * 4, p.y + 1, p.z + (this.r() - 0.5) * 4, { vy: 6, big: 0.8, color: { r: 0.45, g: 0.3, b: 0.15 } });
+      audio.boing();
+      this.hud.toast('Splash! Muddy!', '💦');
+      speak('Splash! Muddy wheels!');
+      this.shake = 0.35;
+      return;
+    }
+    this.bonks++;
+    this.dodgeRun = 0;
+    this.v *= 0.35;
+    this.slowT = 1.6;
+    this.shake = 1;
+    h.state = 'fly';
+    h.t = 0;
+    h.vel = new THREE.Vector3(0, 16, 0).addScaledVector(this.locoFwd, 14).add(new THREE.Vector3((this.r() - 0.5) * 16, 0, (this.r() - 0.5) * 16));
+    if (h.alert) h.alert.visible = false;
+    audio.oops();
+    audio.boing();
+    if (h.animal) audio.animal(h.obj.userData.rig.sound);
+    this.fx.sparkle(p.x, p.y + 3, p.z, 30, { r: 1, g: 1, b: 0.6 }, 10);
+    for (let i = 0; i < 6; i++) this.fx.puff(p.x, p.y + 1, p.z, { vy: 5, big: 0.9 });
+    const dr = this.train.driver.userData.rig;
+    dr.mood = 'cheer';
+    if (this.little) {
+      this.hud.toast('Bonk! Oopsie!', '🙈');
+      speak('Bonk! Oopsie!');
+      return;
+    }
+    this.addCarrots(-3);
+    this.hearts--;
+    this.hud.setHearts(this.hearts, this.maxHearts);
+    if (this.hearts <= 0) {
+      this.fail();
+      return;
+    }
+    this.hud.toast(this.hearts === 1 ? 'Bonk! Last heart, be careful!' : 'Bonk! Watch out!', '💥');
+    speak(this.hearts === 1 ? 'Bonk! Last heart! Be careful!' : 'Bonk! Watch out!');
+  }
+
+  updateHazards(dt) {
+    let warn = null, tootPrompt = false;
+    const look = Math.max(95, Math.abs(this.v) * 4.6);
+    /* the satellite scout snaps a new picture every few seconds */
+    this.scanT -= dt;
+    if (this.scanT <= 0 && this.state === 'play') {
+      this.scanT = 3;
+      this.hud.scoutSnap();
+      for (const row of this.rows) if (this.aheadMain(row.s) < 460) row.seen = true;
+    }
+    for (const row of this.rows) {
+      const d = this.aheadMain(row.s);
+      const behind = this.main.L - d;
+      /* reshuffle rows well behind us */
+      if (row.passed && behind > 120 && d > 420 && this.state === 'play') {
+        this.fillRow(row);
+        row.seen = false;
+        continue;
+      }
+      for (const h of row.items) {
+        h.t += dt;
+        if (h.state === 'on') {
+          if (h.animal) {
+            const walking = !!h.moving;
+            animateAnimal(h.obj, dt, walking);
+            if (h.moving && d < 420) {
+              /* wander from track to track (pausing on each) */
+              const w = Math.sin(h.t * h.speed + h.phase);
+              h.lat = clamp(w * 1.25, -1, 1) * LANE_W;
+              h.lane = clamp(Math.round(1 - h.lat / LANE_W), 0, 2);
+              this.placeHazard(h);
+              const o = this.main.at(row.s, _o);
+              h.obj.rotation.y = Math.atan2(o.tz, -o.tx) * (Math.cos(h.t * h.speed + h.phase) > 0 ? 1 : -1);
+            }
+            const show = d < 260 && !row.passed;
+            if (h.alert) {
+              h.alert.visible = show;
+              if (show) h.alert.position.set(h.obj.position.x, h.obj.position.y + 7 + Math.sin(this.t * 5) * 0.4, h.obj.position.z);
+            }
+            if (show && d < 200) tootPrompt = true;
+          }
+        } else if (h.state === 'fly') {
+          h.vel.y -= 40 * dt;
+          h.obj.position.addScaledVector(h.vel, dt);
+          h.obj.rotation.x += dt * 6;
+          h.obj.rotation.z += dt * 4;
+          if (h.t > 1.6) {
+            h.state = 'gone';
+            h.obj.visible = false;
+          }
+        } else if (h.state === 'leaving') {
+          const k = Math.min(1, h.t / 1.2);
+          const o = this.main.at(row.s, _o);
+          const off = (2 + 26 * k) * h.side;
+          h.obj.position.set(h.from.x + o.tz * off, lerp(h.from.y, this.world.groundAt(h.from.x + o.tz * off, h.from.z - o.tx * off), k) + Math.sin(k * Math.PI) * 5, h.from.z - o.tx * off);
+          h.obj.rotation.y = Math.atan2(o.tz * h.side, -o.tx * h.side);
+          animateAnimal(h.obj, dt, true);
+          if (k >= 1) h.state = 'gone';
+        }
+      }
+      /* warn about the nearest thing in our track */
+      if (!row.passed && d < look && d > 12 && !warn) {
+        const blocking = row.items.filter((h) => h.state === 'on' && h.lane === this.lane);
+        if (blocking.length) warn = { row, h: blocking[0], d };
       }
     }
     this.tootPrompt = tootPrompt;
+    let dodge = null;
+    if (warn && this.state === 'play' && !this.dwell) {
+      const taken = new Set(warn.row.items.filter((h) => h.state === 'on').map((h) => h.lane));
+      const free = [0, 1, 2].filter((l) => !taken.has(l)).sort((a, b) => Math.abs(a - this.lane) - Math.abs(b - this.lane));
+      const to = free.length ? free[0] : this.lane;
+      dodge = to < this.lane ? 'left' : to > this.lane ? 'right' : null;
+      if (!warn.row.warned && dodge) {
+        warn.row.warned = true;
+        const h = warn.h;
+        const what = h.animal ? `A ${h.kind}` : HAZARD_INFO[h.kind].say;
+        if (h.animal && h.moving) speak(`${what} is walking on the tracks! Watch out!`);
+        else speak(`${what} ahead! Go ${dodge}!`);
+        audio.satBeeps();
+      }
+    }
+    this.dodgePrompt = dodge;
   }
 
-  updateSignals(dt) {
-    let red = false;
-    for (const sg of this.signals) {
-      const d = this.aheadMain(sg.s);
-      if (sg.state === 'green' && sg.armed && this.state === 'play' && d !== null && d < 230 && d > 90) {
-        sg.state = 'red';
-        sg.t = 0;
-        sg.stopT = 0;
-        sg.g.userData.set('red');
-        speak('Red light! Stop the train!');
+  /* ---------- Florida: the rocket launch ---------- */
+  updateRocket(dt) {
+    const R = this.rocket;
+    if (!R) return;
+    const d = this.aheadMain(R.s);
+    const U = R.g.userData;
+    R.t += dt;
+    if (R.state === 'wait') {
+      if (this.state === 'play' && d < 520 && d > 120) {
+        R.state = 'count';
+        R.t = 0;
+        speak('Rocket launch! Five! Four! Three! Two! One! Blast off!');
+        this.hud.toast('Rocket launch! Look!', '🚀');
       }
-      if (sg.state === 'red') {
-        sg.t += dt;
-        if (d !== null && d < 200) red = true;
-        if (Math.abs(this.v) < 0.3 && d !== null && d < 60) sg.stopT += dt;
-        if (sg.stopT > 2.2 || sg.t > 16) {
-          sg.state = 'green';
-          sg.g.userData.set('green');
-          sg.armed = false;
-          if (sg.stopT > 2.2) {
-            this.addCarrots(5);
-            audio.cheer();
-            this.hud.toast('Green light! Great waiting!', '🟢');
-            speak('Green means go!');
-          }
-        }
+    } else if (R.state === 'count') {
+      const n = 5 - Math.floor(R.t * 0.95);
+      if (n !== R.shown && n >= 1) {
+        R.shown = n;
+        this.hud.countdown(String(n));
+        audio.tone(660, { type: 'square', peak: 0.08, rel: 0.15 });
       }
-      if (!sg.armed && d !== null && this.main.L - d > 300 && d > 400) sg.armed = true;
+      if (R.t > 5.3) {
+        R.state = 'fly';
+        R.t = 0;
+        R.vy = 0;
+        U.flame.visible = true;
+        this.hud.countdown('BLAST OFF! 🚀');
+        audio.whoosh();
+        audio.firework();
+        this.shake = 0.8;
+        this.addCarrots(5);
+        for (const p of this.riders) if (p.obj.userData.rig) p.obj.userData.rig.mood = 'cheer';
+      }
+    } else if (R.state === 'fly') {
+      R.vy += dt * (6 + R.t * 6);
+      U.rocket.position.y += R.vy * dt;
+      U.rocket.rotation.z = Math.min(0.5, R.t * 0.02);
+      U.flame.scale.set(1 + Math.sin(this.t * 40) * 0.12, 1 + Math.sin(this.t * 33) * 0.2 + Math.min(1.5, R.t * 0.1), 1);
+      U.light.intensity = 300000;
+      const wp = U.rocket.getWorldPosition(_v3);
+      R.smoke = (R.smoke || 0) - dt;
+      if (R.smoke <= 0) {
+        R.smoke = 0.05;
+        this.fx.puff(wp.x + (this.r() - 0.5) * 6, wp.y - 6, wp.z + (this.r() - 0.5) * 6, { vy: -4, vx: (this.r() - 0.5) * 20, vz: (this.r() - 0.5) * 20, big: 3 + Math.min(3, R.t * 0.4) });
+      }
+      if (R.t < 3 && this.r() < 0.3) audio.chuff(0.4);
+      if (R.t > 26) {
+        R.state = 'gone';
+        U.rocket.visible = false;
+        U.light.intensity = 0;
+      }
+    } else if (R.state === 'gone') {
+      if (d > 900 && this.main.L - d > 700) {
+        /* a new rocket for next time round */
+        R.state = 'wait';
+        R.shown = 0;
+        U.rocket.position.y = 3;
+        U.rocket.rotation.z = 0;
+        U.rocket.visible = true;
+        U.flame.visible = false;
+      }
     }
-    this.redPrompt = red;
   }
 
   updateCarrots(dt) {
@@ -977,7 +1209,7 @@ export class Game {
     for (const c of F.items) {
       if (!c.on) continue;
       const dx = c.x - fx.x, dz = c.z - fx.z, dy = c.y - (fx.y + 2);
-      if (dx * dx + dz * dz < 30 && Math.abs(dy) < 8) {
+      if (dx * dx + dz * dz < 12 && Math.abs(dy) < 8) {
         c.on = false;
         c.back = 45;
         this.addCarrots(1);
@@ -1084,7 +1316,10 @@ export class Game {
     };
     for (const cr of this.critters) cr.obj.visible = vis(cr.obj);
     for (const p of this.passengers) if (p.state !== 'riding') p.obj.visible = vis(p.obj);
-    for (const ob of this.obstacles) ob.a.visible = vis(ob.a);
+    for (const row of this.rows) {
+      const d = this.aheadMain(row.s), far2 = d < 600 || this.main.L - d < 120;
+      for (const h of row.items) if (h.state === 'on' || h.state === 'leaving') h.obj.visible = far2 && vis(h.obj);
+    }
   }
 
   /* ---------- camera ---------- */
@@ -1122,11 +1357,19 @@ export class Game {
       look.copy(this.midPos);
       look.y += 3;
     } else {
-      /* behind and above the whole train, a little to the outside of the loop */
-      want.copy(L).addScaledVector(F, -(26 + sp * 0.45)).addScaledVector(right, -(17 + sp * 0.1));
-      want.y += 14 + sp * 0.12;
-      look.copy(L).addScaledVector(F, 12 + sp * 0.7);
-      look.y += 2.5;
+      /* behind and above, looking down the tracks so you can see what's coming */
+      const centre = _v4.copy(L).addScaledVector(right, -this.latCur * 0.55);
+      want.copy(centre).addScaledVector(F, -(30 + sp * 0.45));
+      want.y += 17 + sp * 0.16;
+      look.copy(centre).addScaledVector(F, 28 + sp * 1.0);
+      look.y += 1.5;
+      const R = this.rocket;
+      if (R && (R.state === 'count' || (R.state === 'fly' && R.t < 9))) {
+        /* glance at the launch, but keep the tracks in view */
+        const rp = R.g.userData.rocket.getWorldPosition(_v3);
+        rp.y = Math.min(rp.y + 30, L.y + 70);
+        look.lerp(rp, 0.22);
+      }
     }
     if (this.state === 'intro') {
       const k = easeInOut(clamp((this.introT - 0.6) / 3.4, 0, 1));
@@ -1146,6 +1389,13 @@ export class Game {
     const g = this.world.groundAt(this.camPos.x, this.camPos.z);
     if (this.camPos.y < g + 3) this.camPos.y = g + 3;
     this.cam.position.copy(this.camPos);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt * 2.2);
+      const k = this.shake * this.shake * 0.9;
+      this.cam.position.x += (Math.random() - 0.5) * k;
+      this.cam.position.y += (Math.random() - 0.5) * k;
+      this.cam.position.z += (Math.random() - 0.5) * k;
+    }
     const sat = this.camMode === 3 && this.state === 'play' && !this.dwell;
     this.satK = damp(this.satK || 0, sat ? 1 : 0, 3, dt);
     if (sat !== this.satOn) {
@@ -1182,8 +1432,25 @@ export class Game {
     this.hud.toast('You did it!', '🏆');
   }
 
+  fail() {
+    this.state = 'finish';
+    this.failed = true;
+    this.finishT = 0;
+    this.hud.hint(null);
+    audio.oops();
+    speak('Oh no! Out of hearts! Let’s try again!');
+    this.hud.toast('Out of hearts!', '💔');
+  }
+
   updateFinish(dt) {
     this.finishT += dt;
+    if (this.failed) {
+      if (this.finishT > 3.2 && this.state === 'finish') {
+        this.state = 'results';
+        this.app.results(this, { fail: true, stars: 0, carrots: 0, carrotsGot: this.carrotsGot, time: this.time, par: 0, bonks: this.bonks, delivered: this.delivered });
+      }
+      return;
+    }
     this.fwT = (this.fwT || 0) - dt;
     if (this.fwT < 0) {
       this.fwT = 0.35 + Math.random() * 0.4;
@@ -1196,7 +1463,7 @@ export class Game {
       this.state = 'results';
       const L = this.level;
       const par = L.par * (this.hard ? 0.85 : 1) * (this.little ? 1.4 : 1);
-      const stars = 1 + (this.carrotsGot >= L.carrotGoal ? 1 : 0) + (this.time <= par ? 1 : 0);
+      const stars = 1 + (this.carrotsGot >= L.carrotGoal ? 1 : 0) + (this.bonks <= (this.little ? 99 : 1) ? 1 : 0);
       const S = this.save;
       const prev = S.stars[L.id] || 0;
       S.stars[L.id] = Math.max(prev, stars);
@@ -1204,7 +1471,7 @@ export class Game {
       if (!S.best[L.id] || this.time < S.best[L.id]) S.best[L.id] = Math.round(this.time);
       if (!S.postcards.includes(L.id)) S.postcards.push(L.id);
       save();
-      this.app.results(this, { stars, carrots: this.carrots, carrotsGot: this.carrotsGot, time: this.time, par, newBest: stars > prev });
+      this.app.results(this, { stars, carrots: this.carrots, carrotsGot: this.carrotsGot, time: this.time, par, newBest: stars > prev, bonks: this.bonks, dodged: this.dodged });
     }
   }
 
@@ -1229,6 +1496,7 @@ function branchName(kind) {
   }[kind] || 'Secret path!';
 }
 
+const _o = {};
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 
 const $satAlt = () => document.getElementById('satAlt');

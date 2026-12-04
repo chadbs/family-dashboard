@@ -100,17 +100,19 @@
   <div class="hud-top">
     <button class="pill hb" id="btnPause">⏸</button>
     <div class="goal" id="goal"></div>
+    <div class="hearts" id="hearts"></div>
     <div class="spacer"></div>
     <div class="nextstop" id="nextStop"></div>
     <div class="carrotbox"><div class="ring" id="powerRing"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="bg"/><circle cx="22" cy="22" r="19" class="fg" id="powerArc"/></svg><span>🥕</span></div><b id="carrotN">0</b><i id="carrotPlus"></i></div>
   </div>
-  <canvas id="minimap" width="220" height="220"></canvas>
+  <div class="scout" id="scoutBox"><div class="sh">🛰️ SATELLITE SCOUT</div><canvas id="scout" width="150" height="300"></canvas></div>
+  <div class="countdown" id="countdown"></div>
   <div class="prompt" id="prompt"></div>
-  <div class="junction" id="junction"><div class="jarrow" id="jl">⬅</div><div class="jlabel" id="jlabel">Which way?</div><div class="jarrow" id="jr">➡</div></div>
+  <div class="junction" id="junction"><div class="jarrow" id="jl">⬅</div><div class="lanes" id="lanes"><i></i><i></i><i></i></div><div class="jarrow" id="jr">➡</div></div>
   <div class="toast" id="toast"></div>
   <div class="lever" id="lever">
     <button class="lb up" id="btnUp">▲</button>
-    <div class="notches" id="notches"><div data-n="3">🐇</div><div data-n="2">🚂</div><div data-n="1">🐢</div><div data-n="0">✋</div><div data-n="-1">↩</div></div>
+    <div class="notches" id="notches"><div data-n="3">🐇</div><div data-n="2">🚂</div><div data-n="1">🐢</div></div>
     <button class="lb down" id="btnDown">▼</button>
   </div>
   <div class="actions">
@@ -118,7 +120,7 @@
     <button class="act turbo" id="btnTurbo">⚡</button>
     <button class="act toot" id="btnToot">📯<span>TOOT!</span></button>
   </div>
-  <div class="tvkeys" id="tvkeys"><span>▲▼ speed</span><span>◀▶ choose path</span><span>OK toot</span></div>
+  <div class="tvkeys" id="tvkeys"><span>◀▶ change tracks</span><span>▲▼ speed</span><span>OK toot</span></div>
 </section>
 
 <section id="pause" class="screen dim">

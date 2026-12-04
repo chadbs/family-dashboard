@@ -12,27 +12,41 @@ live satellite photos and real elevation data.
 
 ## How to play
 
+The train drives itself. Your job is to steer it between **three tracks**,
+dodging whatever is on the line, grabbing carrot trails and pulling in at
+the stations.
+
 | | Phone | Shield remote / controller |
 |---|---|---|
-| Faster / slower / reverse | green ▲ and red ▼ | Up / Down |
-| Toot (shoo animals, pop balloons, "all aboard") | TOOT! | OK / A |
-| Pick a track at a junction | arrows | Left / Right |
-| Turbo when the power ring is full | ⚡ | ⏩ fast-forward, or X / R1 |
+| Change track | swipe, or ⬅ ➡ | Left / Right (d-pad or stick) |
+| Faster / slower | green ▲ and red ▼ | Up / Down |
+| Toot (shoo animals off the tracks, pop balloons, say cheese) | TOOT! | OK / A |
+| Super speed when the power ring is full (smashes through anything) | ⚡ | ⏩ fast-forward, or X / R1 |
 | Camera | 🎥 | ⏪ rewind / ☰ menu, or Y / L1 |
 | Pause / back | ⏸ | Back / B |
 
 At each place:
-1. Pick up the friends waiting at the stations. A friend's balloon color is
-   the station they want to go to.
-2. Collect carrots along the way.
-3. Wait at red signals. You earn a bonus for waiting and lose carrots for
-   running a red.
-4. Toot to clear animals off the line.
+1. **Dodge.** Rocks, logs, hay bales, cones, boxes and animals sit on the
+   tracks; mud puddles just slow you down. Each bump costs a heart ❤️
+   (4 hearts, 3 for grown-ups); every friend you bring home mends one. Out
+   of hearts and you try again. Animals hop off if you toot in time.
+2. **Watch the Satellite Scout.** The panel on the right is the real
+   satellite photo of the tracks ahead, re-"photographed" every few
+   seconds, with everything on the line marked. A voice calls out what is
+   coming and which way to go ("Rocks ahead! Go left!").
+3. **Stations are on the left track.** A friend's balloon color is the
+   station they want. Move to the left track when a station is coming and
+   the train brakes in by itself; stay out and you go right past.
+4. **Carrots** run in trails along the tracks, often leading to the safe
+   one. Five dodges in a row earns a bonus.
+
+Later places are faster, put things on two tracks at once, and have
+animals that wander from track to track. Each lap reshuffles the line.
 
 Each place awards up to three stars:
 - ⭐ for getting everyone home.
 - ⭐ for reaching the carrot goal.
-- ⭐ for beating the par time.
+- ⭐ for no more than one bump.
 
 Carrots buy paint, chimneys, extra cars and more in the Train Shed.
 
@@ -63,12 +77,15 @@ Carrots buy paint, chimneys, extra cars and more in the Train Shed.
   levels have satellites gliding across the stars.
 
 There are three players:
-- **Sophie (Little Engineer):** the train never stops dead and glides into
-  stations by itself, and par times are easier.
+- **Sophie (Little Engineer):** slower, fewer things on the line, no
+  hearts to lose (a bump is just "oopsie!"), and the train steers itself
+  onto the station track.
 - **Addison (Big Engineer):** the normal game.
-- **Grown-up:** tighter par times.
+- **Grown-up:** faster and busier, with three hearts.
 
-The places are Hudsonville, Hawaii, Giza, Monument Valley, Mt Fuji, the
+The places are Hudsonville, **Florida's Space Coast** (Kennedy Space
+Center, where a rocket blasts off as you go by, and gators and flamingos
+wander the tracks), Hawaii, Giza, Monument Valley, Mt Fuji, the
 Swiss Alps, the Galápagos and the northern lights over Tromsø.
 
 ## How it's made
@@ -87,7 +104,19 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
 - **Offline:** if the photos can't load, each place falls back to a painted
   landscape.
 - **Audio:** music, sound effects and the whistle are synthesized live with
-  Web Audio. Spoken prompts use the device's own voice.
+  Web Audio.
+- **Voice:** every spoken line was recorded once with an
+  [ElevenLabs](https://elevenlabs.io) voice ("Jessica") by `voice.js` and
+  ships in `voice/` (about 3 MB of MP3s), so nothing needs a key or the
+  network at play time. Lines without a recording (a satellite's live
+  position) fall back to the device's own voice. After changing what the
+  game says, run `node game/voice.js` (the key comes from
+  `ELEVENLABS_API_KEY` or the git-ignored `.env`); it only records new
+  lines. `node game/voice.js --list` shows them and the character count.
+- **Graphics:** HDR rendering with bloom, a colour grade and
+  contrast-adaptive sharpening; 16× anisotropic filtering keeps the
+  satellite photo sharp to the horizon. Resolution only drops if a
+  device can't hold a smooth frame rate.
 - **Code:** the game is `src/*.js` (ES modules), with three.js r187
   vendored in `vendor/`. There are no runtime dependencies.
 

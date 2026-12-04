@@ -38,5 +38,11 @@ for (const f of ['style.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(DIST, f));
 }
 fs.copyFileSync(path.join(G, 'vendor/three-LICENSE'), path.join(DIST, 'three-LICENSE.txt'));
+/* recorded voice lines (made by voice.js) */
+const VO = path.join(G, 'voice');
+if (fs.existsSync(VO)) {
+  fs.mkdirSync(path.join(DIST, 'voice'), { recursive: true });
+  for (const f of fs.readdirSync(VO)) fs.copyFileSync(path.join(VO, f), path.join(DIST, 'voice', f));
+}
 const kb = Math.round(fs.statSync(path.join(DIST, 'game.js')).size / 1024);
 console.log(`dist ready: game.js ${kb} KB`);

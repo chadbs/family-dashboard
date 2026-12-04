@@ -58,6 +58,11 @@ class Input {
     this.down.add(a);
     for (const l of this.listeners) l(a);
   }
+  /* A one-off action (a swipe): no key to hold. */
+  emit(a) {
+    this.lastDevice = 'touch';
+    for (const l of this.listeners) l(a);
+  }
   release(a) {
     this.down.delete(a);
   }

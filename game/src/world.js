@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Sky } from '../vendor/Sky.js';
 import { Area, loadMosaic, loadHeights, colorGrid } from './geo.js';
 import { Terrain, groundMaterial, makeWater } from './terrain.js';
-import { buildNetwork, buildTrackMesh } from './track.js';
+import { buildNetwork, buildTrackMesh, offsetPath, LANES, LANE_W } from './track.js';
 import { plantTrees, plantCover, makePyramid, makeClouds, makeStars, makeAurora, makeHouse } from './scenery.js';
 import { PYRAMIDS } from './levels.js';
 import { canvasTexture, rng, smooth } from './util.js';
@@ -47,16 +47,19 @@ export async function buildWorld(level, renderer, onProgress) {
   const waterY = level.sea ? (0 - base) * exag + 0.3 : null;
 
   /* track */
-  const net = buildNetwork(level, ground, waterY, inner);
+  /* one big loop, three tracks side by side (the train steers between them) */
+  const net = buildNetwork({ ...level, branches: [] }, ground, waterY, inner);
+  net.lanes = LANES.map((l) => (l === 0 ? net.main : offsetPath(net.main, l)));
   const stations = placeStations(level, net);
   const pads = stations.map((s) => ({ x: s.px, z: s.pz, y: s.y + 0.3, r: 16 }));
 
   const terrain = new Terrain(inner, ground, 255);
-  terrain.carve([net.main, ...net.branches.map((b) => b.path)], pads);
+  terrain.carve(net.lanes, pads);
 
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const tIn = canvasTexture(innerC, { aniso: Math.min(8, maxAniso) });
-  const tOut = canvasTexture(outerC, { aniso: Math.min(8, maxAniso) });
+  /* full anisotropic filtering: the photo stays sharp out to the horizon */
+  const tIn = canvasTexture(innerC, { aniso: Math.min(16, maxAniso) });
+  const tOut = canvasTexture(outerC, { aniso: Math.min(16, maxAniso) });
   const sat = level.time === 'night' ? 1.0 : 1.15;
   const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat }), { skirt: 5 });
   scene.add(gIn);
@@ -85,8 +88,7 @@ export async function buildWorld(level, renderer, onProgress) {
 
   /* track meshes */
   const groundAt = (x, z) => terrain.heightAt(x, z);
-  scene.add(buildTrackMesh(net.main, groundAt));
-  for (const b of net.branches) scene.add(buildTrackMesh(b.path, groundAt));
+  scene.add(buildTrackMesh(net.main, groundAt, { lanes: LANES }));
 
   /* sky + light */
   const sunDir = new THREE.Vector3();
@@ -116,7 +118,7 @@ export async function buildWorld(level, renderer, onProgress) {
   const sun = new THREE.DirectionalLight(T.sun, T.sunI);
   sun.position.copy(sunDir).multiplyScalar(300);
   sun.castShadow = true;
-  const sm = renderer.userData?.quality === 'low' ? 1024 : 2048;
+  const sm = 2048;
   sun.shadow.mapSize.set(sm, sm);
   const sc = sun.shadow.camera;
   sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 10; sc.far = 900;
@@ -144,7 +146,7 @@ export async function buildWorld(level, renderer, onProgress) {
 
   /* trees, where the photo has trees */
   const grid = inner.online !== false ? colorGrid(innerC) : null;
-  const allPaths = [net.main, ...net.branches.map((b) => b.path)];
+  const allPaths = net.lanes;
   const nearTrack = trackDistance(allPaths);
   const avoid = stations.map((s) => ({ x: s.px, z: s.pz, r: 45 }));
   const props = [];
@@ -264,7 +266,9 @@ function placeStations(level, net) {
     const o = main.at(best);
     out.push({
       idx: i, s: best, x: o.x, y: o.y, z: o.z, tx: o.tx, tz: o.tz,
-      px: o.x + o.tz * 9, pz: o.z - o.tx * 9,
+      /* the station sits beside the LEFT track */
+      lx: o.x + o.tz * LANE_W, lz: o.z - o.tx * LANE_W,
+      px: o.x + o.tz * (9 + LANE_W), pz: o.z - o.tx * (9 + LANE_W),
     });
   }
   return out;
