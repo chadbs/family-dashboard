@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Sky } from '../vendor/Sky.js';
 import { Area, loadMosaic, loadHeights, colorGrid } from './geo.js';
 import { Terrain, groundMaterial, makeWater } from './terrain.js';
+import { NearTiles } from './neartiles.js';
 import { buildNetwork, buildTrackMesh, offsetPath, LANES, LANE_W } from './track.js';
 import { plantTrees, plantCover, makePyramid, makeClouds, makeStars, makeAurora, makeHouse } from './scenery.js';
 import { PYRAMIDS } from './levels.js';
@@ -61,7 +62,9 @@ export async function buildWorld(level, renderer, onProgress) {
   const tIn = canvasTexture(innerC, { aniso: Math.min(16, maxAniso) });
   const tOut = canvasTexture(outerC, { aniso: Math.min(16, maxAniso) });
   const sat = level.time === 'night' ? 1.0 : 1.15;
-  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat }), { skirt: 5 });
+  /* sharper photos streamed in around the train (see neartiles.js) */
+  const near = inner.online !== false && !/[?&]nonear/.test(location.search) ? new NearTiles(renderer, inner) : null;
+  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near }), { skirt: 5 });
   scene.add(gIn);
 
   const far = new Terrain(outer, outerGround, 160);
@@ -195,7 +198,7 @@ export async function buildWorld(level, renderer, onProgress) {
 
   return {
     scene, inner, outer, terrain, net, stations, waterY, water, sky, stars, aurora, sun, hemi, T,
-    groundAt, nearTrack, sunDir, innerCanvas: innerC, trees, clouds, props, online: inner.online,
+    groundAt, nearTrack, sunDir, innerCanvas: innerC, near, trees, clouds, props, online: inner.online,
     update(dt, t, focus) {
       if (water) water.material.uniforms.uTime.value = t;
       if (aurora) aurora.userData.mat.uniforms.uTime.value = t;
@@ -207,6 +210,7 @@ export async function buildWorld(level, renderer, onProgress) {
       if (clouds) clouds.children.forEach((c, i) => { c.position.x += dt * (4 + (i % 3)); });
     },
     dispose() {
+      if (near) near.dispose();
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) {

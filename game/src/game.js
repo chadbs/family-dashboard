@@ -120,7 +120,7 @@ export class Game {
     /* have this place's voice lines ready before they are needed */
     {
       const what = [...Object.values(HAZARD_INFO).map((x) => x.say), ...level.animals.map((x) => `A ${x}`)];
-      const pre = ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
+      const pre = this.little ? ['Here we go! Press the button to jump!', 'Jump! Press the button!', 'Yay! Baby is home with Mommy and Daddy!', 'Mommy and Daddy give baby a big hug!', 'Hello baby bunnies!', 'Hello baby turtles!'] : ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
       for (const w of what) pre.push(`${w} ahead! Go left!`, `${w} ahead! Go right!`);
       for (const st of this.stations) pre.push(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`, `${COLOR_WORDS[st.colorName]} station! All aboard!`, `${COLOR_WORDS[st.colorName]} station! Everybody off!`);
       if (this.rocket) pre.push('Rocket launch! Five! Four! Three! Two! One! Blast off!');
@@ -168,6 +168,7 @@ export class Game {
     this.riders = [];
     this.seatFree = this.train.seats.map(() => true);
     this.passengers = [];
+    this.fading = [];
     this.pseed = 1;
     const n = Math.min(this.goal, this.stations.length + 1);
     for (let k = 0; k < n; k++) this.spawnPassenger(k % this.stations.length);
@@ -183,17 +184,46 @@ export class Game {
     const obj = isTurtle
       ? makeTurtle({ shell: SHELLS[seed % SHELLS.length], seed, hat: ['bow', 'sun', null][seed % 3] })
       : makeBunny({ fur: furs[seed % furs.length], seed, hat: ['flower', 'bow', null][seed % 3], scarf: seed % 4 === 1 ? 0x3f8cff : null });
+    if (this.little) obj.scale.setScalar(0.6); /* a baby! */
     const balloon = makeBalloon(dest.color);
     balloon.position.set(0.75, 1.3, 0.25);
     obj.add(balloon);
     obj.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const p = { obj, balloon, kind: isTurtle ? 'turtle' : 'bunny', dest, from: st, state: 'waiting', seat: -1 };
+    if (this.little) {
+      p.baby = true;
+      p.size = 0.6;
+      /* Mommy and Daddy wait at the station the baby is going to */
+      const slot = (dest.parentSlot = ((dest.parentSlot || 0) + 1) % 3);
+      const mom = isTurtle ? makeTurtle({ shell: SHELLS[(seed + 1) % SHELLS.length], seed: seed + 100, hat: 'bow', size: 1.15 }) : makeBunny({ fur: furs[seed % furs.length], seed: seed + 100, hat: 'bow', size: 1.15 });
+      const dad = isTurtle ? makeTurtle({ shell: SHELLS[(seed + 2) % SHELLS.length], seed: seed + 200, hat: 'sun', size: 1.25 }) : makeBunny({ fur: furs[(seed + 2) % furs.length], seed: seed + 200, scarf: 0x3f8cff, size: 1.25 });
+      p.parents = [mom, dad];
+      [mom, dad].forEach((o, k) => {
+        o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+        o.position.set(8.2, 1.3, 9 + slot * 7 + k * 2.6);
+        o.rotation.y = -Math.PI / 2;
+        dest.group.add(o);
+      });
+    }
     st.waiting.push(p);
     this.passengers.push(p);
     st.group.add(obj);
     this.layoutWaiting(st);
     obj.scale.setScalar(0.01);
     p.grow = 0;
+  }
+
+  /* Waving parents; a little hop when the baby's train comes near. */
+  updateParents(dt) {
+    for (const p of this.passengers) {
+      if (!p.parents) continue;
+      const near = this.locoPos.distanceTo(p.dest.group.position) < 170 && p.state === 'riding';
+      for (const o of p.parents) {
+        const rig = o.userData.rig;
+        if (rig && rig.mood !== 'cheer') rig.mood = near ? 'wave' : 'look';
+        animateRig(o, dt);
+      }
+    }
   }
 
   layoutWaiting(st) {
@@ -213,6 +243,22 @@ export class Game {
     const o = {};
     const r = this.r;
     const rows = this.rows;
+    if (this.little) {
+      /* carrots along the middle track: some low, some floating up high in
+         a rainbow arc (press the button to jump for them) */
+      const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 160); return k < 230; });
+      let gi = 0;
+      for (let s0 = this.cur.s + 120; s0 < this.cur.s + L - 60; s0 += 85 + r() * 30, gi++) {
+        if (busy(s0) || busy(s0 + 30)) continue;
+        const high = gi % 3 !== 2;
+        for (let k = 0; k < 6; k++) {
+          const s = s0 + k * 4.5;
+          this.main.at(s, o);
+          const lift = high ? 5.2 + Math.sin((k / 5) * Math.PI) * 1.6 : 0;
+          this.carrotField.add(o.x, o.y + 3.4 + lift, o.z, { respawn: true, high, group: gi, s: this.main.wrap(s) });
+        }
+      }
+    }
     const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 120); return k < 200; });
     const put = (s, lat, lift = 0) => {
       this.main.at(s, o);
@@ -267,12 +313,13 @@ export class Game {
      places), never all three. When the train has gone by, a row is
      reshuffled, so the next lap is different. */
   setupHazards() {
+    this.rows = [];
+    this.pool = {};
+    if (this.little) return; /* little engineers jump for carrots instead */
     const L = this.main.L, r = this.r;
     const d = Math.min(1, this.diff);
     const gap = this.little ? 240 : lerp(170, 92, d);
     const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 300); return k < 400; });
-    this.rows = [];
-    this.pool = {};
     for (let s = 80; s < L - 60; s += gap * (0.8 + r() * 0.45)) {
       const ss = this.main.wrap(s + this.cur.s);
       if (busy(ss)) continue;
@@ -393,6 +440,36 @@ export class Game {
       this.scene.add(g);
       this.rocket = { g, s, state: 'wait', t: 0 };
     }
+    /* little engineers: bunny and turtle families beside the line (toot or
+       jump to say hi) */
+    this.families = [];
+    if (this.little) {
+      const L = this.main.L;
+      const o = {};
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        let s = this.main.wrap(this.cur.s + ((i + 0.6) / n) * L);
+        if (this.stations.some((st) => Math.abs(this.main.wrap(s - st.s + L / 2) - L / 2) < 140)) s = this.main.wrap(s + 170);
+        this.main.at(s, o);
+        const turtle = i % 2 === 1;
+        const grp = new THREE.Group();
+        const off = 15; /* on the right: stations are on the left */
+        const x = o.x - o.tz * off, z = o.z + o.tx * off;
+        grp.position.set(x, this.world.groundAt(x, z), z);
+        grp.rotation.y = Math.atan2(o.tz, -o.tx); /* facing the track */
+        const mk = (k, size) => (turtle
+          ? makeTurtle({ shell: SHELLS[(i + k) % SHELLS.length], seed: 300 + i * 5 + k, hat: k === 0 ? 'bow' : k === 1 ? 'sun' : null, size })
+          : makeBunny({ fur: [FUR.white, FUR.brown, FUR.cream][k], seed: 300 + i * 5 + k, hat: k === 0 ? 'bow' : null, scarf: k === 1 ? 0x3f8cff : null, size }));
+        const members = [mk(0, 1.1), mk(1, 1.2), mk(2, 0.55), mk(2, 0.5)];
+        members.forEach((m, k) => {
+          m.position.set((k - 1.5) * 2.4, 0, k >= 2 ? 1.4 : 0);
+          m.traverse((q) => { if (q.isMesh) q.castShadow = true; });
+          grp.add(m);
+        });
+        this.scene.add(grp);
+        this.families.push({ g: grp, members, turtle, s, said: false, jumpT: -1 });
+      }
+    }
     /* wild bunnies hopping in the fields, and grazing animals */
     this.critters = [];
     const r = this.r;
@@ -430,8 +507,10 @@ export class Game {
       this.depart();
       return;
     }
-    if (a === 'ok') this.toot();
-    else if (a === 'turbo') this.tryTurbo();
+    if (a === 'ok') {
+      if (this.little) this.jump();
+      this.toot();
+    } else if (a === 'turbo') this.tryTurbo();
     else if (a === 'camera') {
       this.camMode = (this.camMode + 1) % 4;
       audio.click();
@@ -450,8 +529,23 @@ export class Game {
       this.throttle = Math.max(1, this.throttle - 1);
       this.hud.setThrottle(this.throttle);
       audio.move();
-    } else if (a === 'left') this.steer(-1);
-    else if (a === 'right') this.steer(1);
+    } else if (a === 'left' || a === 'right') {
+      if (this.little) this.waveHi(a);
+      else this.steer(a === 'left' ? -1 : 1);
+    }
+  }
+
+  /* Little engineers' big button: the whole train hops (the cars follow
+     the engine, one after another) and grabs carrots floating up high. */
+  jump() {
+    if (this.state !== 'play' || this.dwell) return;
+    if (this.jumpT !== null && this.jumpT !== undefined && this.jumpT < 0.55) return;
+    this.jumpT = 0;
+    audio.boing();
+    audio.tone(520, { type: 'triangle', peak: 0.1, rel: 0.25, slide: 500 });
+    const p = this.locoPos;
+    this.fx.sparkle(p.x, p.y + 1, p.z, 10, { r: 1, g: 0.9, b: 0.5 }, 6);
+    for (const r of this.riders) if (r.obj.userData.rig) r.obj.userData.rig.mood = 'cheer';
   }
 
   /* Left/right with no fork ahead: everyone waves at the world. */
@@ -505,6 +599,17 @@ export class Game {
     }
     for (const c of this.critters) {
       if (c.obj.position.distanceTo(this.locoPos) < 120) c.jump = 0.01;
+    }
+    for (const f of this.families) {
+      if (f.g.position.distanceTo(this.locoPos) < 75 && f.jumpT < 0) {
+        f.jumpT = 0;
+        this.fx.hearts(f.g.position.x, f.g.position.y + 4, f.g.position.z, 18);
+        this.addCarrots(2);
+        if (this.t - (this.famSaidT || -99) > 6) {
+          this.famSaidT = this.t;
+          speak(f.turtle ? 'Hello baby turtles!' : 'Hello baby bunnies!');
+        }
+      }
     }
   }
 
@@ -570,8 +675,8 @@ export class Game {
       this.state = 'play';
       this.throttle = this.little ? 1 : 2;
       this.hud.setThrottle(this.throttle);
-      speak('Here we go! Press left and right to change tracks!');
-      this.hud.hint('steer');
+      speak(this.little ? 'Here we go! Press the button to jump!' : 'Here we go! Press left and right to change tracks!');
+      this.hud.hint(this.little ? 'jump' : 'steer');
       setTimeout(() => this.hud.hint(null), 6000);
     }
     if (this.state === 'play') this.time += dt;
@@ -586,10 +691,15 @@ export class Game {
     this.updateCamera(dt);
     this.fx.update(dt, this.app.viewH);
     this.world.update(dt, this.t, this.locoPos);
+    if (this.world.near) {
+      /* sharp photos where the camera looks: a little ahead of the engine */
+      const k = this.camMode === 3 ? 10 : 70;
+      this.world.near.update(dt, this.locoPos.x + this.locoFwd.x * k, this.locoPos.z + this.locoFwd.z * k);
+    }
     for (const p of this.passengers) {
       if (p.grow !== undefined && p.grow < 1) {
         p.grow = Math.min(1, p.grow + dt * 2.5);
-        p.obj.scale.setScalar(Math.max(0.01, easeOutBackLocal(p.grow)));
+        p.obj.scale.setScalar(Math.max(0.01, easeOutBackLocal(p.grow)) * (p.size || 1));
       }
       animateRig(p.obj, dt);
       if (p.balloon) {
@@ -599,6 +709,7 @@ export class Game {
       }
     }
     animateRig(this.train.driver, dt);
+    if (this.little) this.updateParents(dt);
     this.hud.update(this, dt);
     if (this.state === 'finish') this.updateFinish(dt);
     if (this.tootT > 0) this.tootT -= dt;
@@ -634,6 +745,10 @@ export class Game {
       if (this.turboT <= 0) this.hud.turbo(false);
     }
     if (this.slowT > 0) this.slowT -= dt;
+    if (this.jumpT !== null && this.jumpT !== undefined) {
+      this.jumpT += dt;
+      if (this.jumpT > 2) this.jumpT = null;
+    }
     /* glide sideways onto the chosen track; the cars follow the engine */
     const latT = LANES[this.lane];
     const prevLat = this.latCur;
@@ -730,7 +845,13 @@ export class Game {
       this.trailAt(c + l * 0.32, pf);
       this.trailAt(c - l * 0.32, pr);
       v.position.set((pf.x + pr.x) / 2, (pf.y + pr.y) / 2 + 0.75, (pf.z + pr.z) / 2);
-      _v4.set(pf.x, pf.y + 0.75, pf.z);
+      let hop = 0;
+      if (this.jumpT !== null && this.jumpT !== undefined) {
+        const tt = (this.jumpT - i * 0.09) / 0.95;
+        if (tt > 0 && tt < 1) hop = Math.sin(tt * Math.PI) * 6.5;
+      }
+      v.position.y += hop;
+      _v4.set(pf.x, pf.y + 0.75 + hop, pf.z);
       if (pf.distanceToSquared(pr) > 0.01) v.lookAt(_v4);
       if (this.roll) v.rotateZ(this.roll * (i === 0 ? 1 : 0.7));
       if (i === 0) {
@@ -794,6 +915,10 @@ export class Game {
     }
     if (this.dwell) this.updateDwell(dt);
     this.stopPrompt = stopPrompt;
+    if (this.little && this.state === 'play' && !this.dwell) {
+      const near = this.stations.some((st) => this.hasBusiness(st) && this.aheadMain(st.stopS) < 260);
+      if (!near && this.lane !== 1 && this.t - (this.steerT || 0) > 2) this.steer(this.lane < 1 ? 1 : -1);
+    }
   }
 
   beginDwell(st) {
@@ -888,6 +1013,11 @@ export class Game {
       p.state = 'riding';
       p.obj.userData.rig.mood = 'ride';
       p.obj.rotation.set(0, 0, 0);
+      p.obj.scale.setScalar(p.size || 1);
+      if (p.baby && this.t - (this.babySaidT || -99) > 20) {
+        this.babySaidT = this.t;
+        setTimeout(() => speak('Let’s take baby home to Mommy and Daddy!'), 2200);
+      }
       p.balloon.position.set(2.3 * (p.seat % 2 ? 1 : -1), 1.4, -0.6);
       this.riders.push(p);
       audio.hop();
@@ -901,12 +1031,29 @@ export class Game {
     this.riders = this.riders.filter((x) => x !== p);
     p.state = 'leaving';
     const spot = new THREE.Object3D();
-    spot.position.set(7.4 + (this.r() - 0.5) * 2, 1.3, -14 + this.r() * 10);
+    if (p.parents) {
+      /* straight to Mommy and Daddy */
+      const a = p.parents[0].position, b = p.parents[1].position;
+      spot.position.set((a.x + b.x) / 2 - 1.2, 1.3, (a.z + b.z) / 2);
+    } else spot.position.set(7.4 + (this.r() - 0.5) * 2, 1.3, -14 + this.r() * 10);
     st.group.add(spot);
     p.balloon.position.set(0.75, 1.3, 0.25);
     this.tween(p.obj, spot, 0.75, 5, () => {
       p.obj.userData.rig.mood = 'cheer';
       p.obj.rotation.y = -Math.PI / 2;
+      p.obj.scale.setScalar(p.size || 1);
+      if (p.parents) {
+        for (const o of p.parents) {
+          o.userData.rig.mood = 'cheer';
+          o.rotation.y = Math.PI; /* turn to hug the baby */
+        }
+        const hp = p.parents[0].getWorldPosition(new THREE.Vector3());
+        this.fx.hearts(hp.x, hp.y + 3, hp.z, 24);
+        setTimeout(() => this.fx.hearts(hp.x, hp.y + 3, hp.z, 16), 600);
+        setTimeout(() => {
+          for (const o of p.parents) this.fading.push({ o, t: 0 });
+        }, 2600);
+      }
       this.delivered++;
       this.deliveredKinds.push(p.kind);
       this.addCarrots(5);
@@ -921,7 +1068,8 @@ export class Game {
       this.hud.delivered(this.delivered, this.goal, p.kind);
       const left = this.goal - this.delivered;
       const NUM = ['zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
-      if (left > 0) setTimeout(() => speak(`${NUM[this.delivered] || this.delivered} home! ${left === 1 ? 'Just one more!' : `${NUM[left] ? NUM[left].toLowerCase() : left} to go!`}`), 900);
+      if (p.parents) setTimeout(() => speak(this.r() < 0.5 ? 'Yay! Baby is home with Mommy and Daddy!' : 'Mommy and Daddy give baby a big hug!'), 500);
+      else if (left > 0) setTimeout(() => speak(`${NUM[this.delivered] || this.delivered} home! ${left === 1 ? 'Just one more!' : `${NUM[left] ? NUM[left].toLowerCase() : left} to go!`}`), 900);
       /* float the balloon away */
       const b = p.balloon;
       this.scene.attach(b);
@@ -1209,7 +1357,7 @@ export class Game {
     for (const c of F.items) {
       if (!c.on) continue;
       const dx = c.x - fx.x, dz = c.z - fx.z, dy = c.y - (fx.y + 2);
-      if (dx * dx + dz * dz < 12 && Math.abs(dy) < 8) {
+      if (dx * dx + dz * dz < 12 && Math.abs(dy) < (this.little ? 3.4 : 8)) {
         c.on = false;
         c.back = 45;
         this.addCarrots(1);
@@ -1235,6 +1383,24 @@ export class Game {
       }
     }
     if (this.power < 1) this.powerSaid = false;
+    /* "jump!" when high carrots are just ahead */
+    let jp = false;
+    if (this.little && this.state === 'play' && !this.dwell) {
+      for (const c of F.items) {
+        if (!c.on || !c.high) continue;
+        const d = this.aheadMain(c.s);
+        if (d > 14 && d < 60) {
+          jp = true;
+          if (this.jumpSaidG !== c.group && this.t - (this.jumpSaidT || -99) > 14) {
+            this.jumpSaidG = c.group;
+            this.jumpSaidT = this.t;
+            speak('Jump! Press the button!');
+          }
+          break;
+        }
+      }
+    }
+    this.jumpPrompt = jp;
     F.update(dt);
     for (const b of this.bunches) {
       if (!b.on) {
@@ -1252,6 +1418,30 @@ export class Game {
 
   updateDecor(dt) {
     this.updateTweens(dt);
+    for (const f of this.families) {
+      const d = f.g.position.distanceTo(this.locoPos);
+      f.g.visible = d < 320;
+      if (!f.g.visible) continue;
+      const ahead = this.aheadMain(f.s);
+      if (!f.said && ahead < 150 && ahead > 40 && this.state === 'play') {
+        f.said = true;
+        speak(f.turtle ? 'Look! A turtle family! Press the button to say hi!' : 'Look! A bunny family! Press the button to say hi!');
+      }
+      if (ahead > 600 && this.main.L - ahead > 200) f.said = false;
+      f.members.forEach((m, k) => {
+        const rig = m.userData.rig;
+        if (rig) rig.mood = d < 90 ? (f.jumpT >= 0 ? 'cheer' : 'wave') : 'look';
+        animateRig(m, dt);
+        if (f.jumpT >= 0) {
+          const tt = (f.jumpT - k * 0.12) / 0.6;
+          m.position.y = tt > 0 && tt < 1 ? Math.sin(tt * Math.PI) * (k >= 2 ? 2.2 : 1.4) : 0;
+        }
+      });
+      if (f.jumpT >= 0) {
+        f.jumpT += dt;
+        if (f.jumpT > 1.6) f.jumpT = -1;
+      }
+    }
     for (const c of this.critters) {
       if (!c.obj.visible) continue;
       if (c.bunny) {
@@ -1287,6 +1477,17 @@ export class Game {
       }
     }
     this.passengers = this.passengers.filter((p) => p.state !== 'gone');
+    this.fading = (this.fading || []).filter((f) => {
+      f.t += dt;
+      const k = f.t / 0.7;
+      f.o.position.y += dt * 2;
+      f.o.scale.setScalar(Math.max(0.001, (f.s0 || (f.s0 = f.o.scale.x)) * (1 - k)));
+      if (k >= 1) {
+        f.o.parent && f.o.parent.remove(f.o);
+        return false;
+      }
+      return true;
+    });
     if (this.floaters) {
       this.floaters = this.floaters.filter((f) => {
         f.t += dt;

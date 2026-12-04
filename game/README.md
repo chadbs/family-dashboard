@@ -77,9 +77,13 @@ Carrots buy paint, chimneys, extra cars and more in the Train Shed.
   levels have satellites gliding across the stars.
 
 There are three players:
-- **Sophie (Little Engineer):** slower, fewer things on the line, no
-  hearts to lose (a bump is just "oopsie!"), and the train steers itself
-  onto the station track.
+- **Sophie (Little Engineer):** no dodging at all. The big button
+  (A on the controller, JUMP! on a phone) makes the whole train hop to
+  grab carrots floating up high, and a voice says when to jump. Every
+  passenger is a baby going home: Mommy and Daddy wait at the station and
+  hug the baby when it arrives (with hearts). Bunny and turtle families
+  wave beside the line; press the button to say hi. The train steers
+  itself onto the station track and back.
 - **Addison (Big Engineer):** the normal game.
 - **Grown-up:** faster and busier, with three hearts.
 
@@ -113,6 +117,12 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
   game says, run `node game/voice.js` (the key comes from
   `ELEVENLABS_API_KEY` or the git-ignored `.env`); it only records new
   lines. `node game/voice.js --list` shows them and the character count.
+- **Sharp ground up close:** around the train, zoom-19 photos (about
+  25 cm a pixel, 16x the detail of the base photo) stream into a ring of
+  8 x 8 tile slots on the GPU (`src/neartiles.js`); the ground shader uses
+  them wherever they are loaded and fades back to the base photo beyond.
+  Where a place has no zoom-19 photo, zoom 18 fills in. `?nonear` turns it
+  off.
 - **Graphics:** HDR rendering with bloom, a colour grade and
   contrast-adaptive sharpening; 16× anisotropic filtering keeps the
   satellite photo sharp to the horizon. Resolution only drops if a

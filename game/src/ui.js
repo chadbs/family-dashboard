@@ -117,6 +117,8 @@ export class HUD {
     this.setHearts(g.hearts, g.maxHearts);
     $('hearts').style.display = g.little ? 'none' : '';
     this.setLane(g.lane);
+    /* the big button: TOOT! for big engineers, JUMP! for little ones */
+    $('btnToot').innerHTML = g.little ? '🐰<span>JUMP!</span>' : '📯<span>TOOT!</span>';
     this.buildScout(g);
     $('nextStop').classList.remove('on');
   }
@@ -205,6 +207,7 @@ export class HUD {
       left: ['⬅️', 'Go LEFT!'],
       right: ['➡️', 'Go RIGHT!'],
       toot: ['📯', 'TOOT TOOT!'],
+      jump: ['⬆️', tvp ? 'Press A to JUMP!' : 'Tap JUMP!'],
       steer: ['↔️', tvp ? 'Press ◀ ▶ to change tracks!' : 'Swipe or tap ⬅ ➡ to change tracks!'],
       go: ['🟢', 'Press ▲ to GO!'],
       cheese: ['📸', 'Say cheese! TOOT!'],
@@ -215,7 +218,7 @@ export class HUD {
     }
     const tv = document.body.classList.contains('tv');
     let [ic, txt] = P[kind];
-    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', station: 'Station!', left: 'Go left!', right: 'Go right!', steer: 'Left and right!', cheese: 'Say cheese!' }[kind];
+    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', station: 'Station!', jump: tvp ? 'Press A to JUMP!' : 'Tap JUMP!', left: 'Go left!', right: 'Go right!', steer: 'Left and right!', cheese: 'Say cheese!' }[kind];
     if (!tv && kind === 'toot') txt = 'Tap TOOT!';
     if (!tv && kind === 'cheese' && !(this.g && this.g.little)) txt = 'Say cheese! Tap TOOT!';
     el.innerHTML = `<span class="ic">${ic}</span>${txt}`;
@@ -410,17 +413,18 @@ export class HUD {
     let p = null;
     if (g.state === 'play') {
       if (g.cheesePrompt) p = 'cheese';
+      else if (g.jumpPrompt) p = 'jump';
       else if (g.dodgePrompt) p = g.dodgePrompt;
       else if (g.stopPrompt) p = g.stopPrompt;
       else if (g.tootPrompt) p = 'toot';
-      else if (this.hintKind === 'steer') p = 'steer';
+      else if (this.hintKind === 'steer' || this.hintKind === 'jump') p = this.hintKind;
       else if (g.dwell && g.dwell.phase === 'ready' && !g.little) p = 'go';
     }
     this.prompt(p);
-    $('btnToot').classList.toggle('call', p === 'toot' || p === 'cheese');
+    $('btnToot').classList.toggle('call', p === 'toot' || p === 'cheese' || p === 'jump');
     $('jl').classList.toggle('call', p === 'left' || p === 'station');
     $('jr').classList.toggle('call', p === 'right');
-    $('junction').classList.toggle('on', g.state === 'play' || g.state === 'intro');
+    $('junction').classList.toggle('on', !g.little && (g.state === 'play' || g.state === 'intro'));
     if (this.snapT > 0) this.snapT -= dt;
     this.mmT = (this.mmT || 0) - dt;
     if (this.mmT <= 0) {

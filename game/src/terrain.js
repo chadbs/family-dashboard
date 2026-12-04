@@ -1,3 +1,4 @@
+import { NEAR_GLSL } from './neartiles.js';
 import * as THREE from 'three';
 import { canvas, canvasTexture, noise2, fbm, smooth } from './util.js';
 
@@ -125,10 +126,12 @@ function detail() {
 
 /* Satellite ground material: the photo, a fine detail grain so it is crisp
    close up, a little extra colour, and optional snow. */
-export function groundMaterial(tex, { snow = false, sat = 1.12, night = false } = {}) {
+export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, near = null } = {}) {
   const m = new THREE.MeshLambertMaterial({ map: tex });
   const dt = detail();
+  m.customProgramCacheKey = () => (near ? 'ground-near' : 'ground');
   m.onBeforeCompile = (sh) => {
+    if (near) Object.assign(sh.uniforms, near.uniforms);
     sh.uniforms.detailMap = { value: dt };
     sh.uniforms.uSat = { value: sat };
     sh.uniforms.uSnow = { value: snow ? 1 : 0 };
@@ -141,11 +144,12 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false } 
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform float uSat;\nuniform float uSnow;'
+        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform float uSat;\nuniform float uSnow;' + (near ? NEAR_GLSL : '')
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        ${near ? `{ vec4 nr = nearSample(vWp); diffuseColor.rgb = mix(diffuseColor.rgb, nr.rgb, nr.a); }` : ''}
         {
           float camD = length(vWp - cameraPosition);
           float dA = texture2D(detailMap, vWp.xz / 7.0).r;

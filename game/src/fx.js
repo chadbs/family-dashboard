@@ -33,6 +33,20 @@ function squareTex() {
   return canvasTexture(c, { srgb: false });
 }
 
+function heartTex() {
+  const c = canvas(64);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.moveTo(32, 56);
+  g.bezierCurveTo(6, 38, 2, 22, 12, 13);
+  g.bezierCurveTo(21, 5, 30, 10, 32, 18);
+  g.bezierCurveTo(34, 10, 43, 5, 52, 13);
+  g.bezierCurveTo(62, 22, 58, 38, 32, 56);
+  g.fill();
+  return canvasTexture(c, { srgb: false });
+}
+
 export class Particles {
   constructor(max, { texture = softDot(), additive = false, depthWrite = false } = {}) {
     this.max = max;
@@ -121,7 +135,8 @@ export class FX {
     this.spark = new Particles(500, { texture: starTex(), additive: true });
     this.confetti = new Particles(600, { texture: squareTex() });
     this.glow = new Particles(200, { additive: true });
-    for (const p of [this.steam, this.spark, this.confetti, this.glow]) scene.add(p.points);
+    this.heart = new Particles(160, { texture: heartTex() });
+    for (const p of [this.steam, this.spark, this.confetti, this.glow, this.heart]) scene.add(p.points);
   }
 
   puff(x, y, z, { vx = 0, vy = 6, vz = 0, big = 1, color = null, hue } = {}) {
@@ -163,6 +178,19 @@ export class FX {
     }
   }
 
+  /* little love hearts floating up */
+  hearts(x, y, z, n = 12) {
+    for (let i = 0; i < n; i++) {
+      const pink = Math.random() < 0.5;
+      this.heart.emit({
+        x: x + (Math.random() - 0.5) * 3, y: y + Math.random() * 2, z: z + (Math.random() - 0.5) * 3,
+        vx: (Math.random() - 0.5) * 3, vy: 4 + Math.random() * 4, vz: (Math.random() - 0.5) * 3,
+        life: 1.6 + Math.random() * 0.8, s0: 1.4, s1: 2.6,
+        r: 1, g: pink ? 0.45 : 0.25, b: pink ? 0.7 : 0.35, a: 1, drag: 0.8, grav: -0.5, fadeIn: 0.05,
+      });
+    }
+  }
+
   firework(x, y, z) {
     const hue = Math.random();
     const c = new THREE.Color().setHSL(hue, 0.9, 0.6);
@@ -183,5 +211,6 @@ export class FX {
     this.spark.update(dt, h);
     this.confetti.update(dt, h);
     this.glow.update(dt, h);
+    this.heart.update(dt, h);
   }
 }
