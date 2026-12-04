@@ -202,11 +202,39 @@ class App {
     $('mapSat').onclick = () => this.nextSat();
     $('mapAlbum').onclick = () => this.album.open(this.who, () => this.map());
     this.satOff();
+    /* A fixed layout for remotes and controllers: the bottom row is "pick a
+       place" (left/right spins the globe, A goes); up reaches the top bar,
+       where left/right walks the buttons and down comes back. */
+    const TOP = [6, 3, 4, 5]; /* Back, Satellites, Photos, Train Shed, as on screen */
+    this.mapTop = this.mapTop ?? 1;
     this.nav.set([$('mapGo'), $('mapPrev'), $('mapNext'), $('mapSat'), $('mapAlbum'), $('mapGarage'), $('mapBack')], 0, {
       custom: (a) => {
-        if (a === 'left' && (this.nav.i <= 2)) { this.select(this.sel - 1); return true; }
-        if (a === 'right' && (this.nav.i <= 2)) { this.select(this.sel + 1); return true; }
-        return false;
+        const nav = this.nav;
+        const top = nav.i >= 3;
+        if (!['up', 'down', 'left', 'right'].includes(a)) return false;
+        if (!top) {
+          if (a === 'left' || a === 'right') {
+            this.select(this.sel + (a === 'left' ? -1 : 1));
+            nav.focus(0);
+          } else if (a === 'up') {
+            audio.move();
+            nav.focus(TOP[this.mapTop]);
+          }
+          return true;
+        }
+        if (a === 'down') {
+          audio.move();
+          nav.focus(0);
+        } else if (a === 'left' || a === 'right') {
+          const k = TOP.indexOf(nav.i);
+          const n = Math.max(0, Math.min(TOP.length - 1, k + (a === 'left' ? -1 : 1)));
+          if (n !== k) {
+            audio.move();
+            this.mapTop = n;
+            nav.focus(TOP[n]);
+          }
+        }
+        return true;
       },
       onBack: () => this.title(),
     });

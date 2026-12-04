@@ -7,7 +7,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -117,8 +119,53 @@ public class BunnyActivity extends Activity {
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() > 0) return true;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP) {
-            web.evaluateJavascript("window.nativeKey && nativeKey(" + k + "," + down + ")", null);
+            send(k, down);
         }
+        return true;
+    }
+
+    /* Thumbsticks, the hat and the analog triggers arrive as motion events,
+       not keys. Turn them into the same d-pad / button codes, with a dead
+       zone and hysteresis so a resting stick never drifts, and consume them
+       so the page never sees the same input twice. */
+    private final boolean[] held = new boolean[4]; /* up, down, left, right */
+    private boolean rtHeld, ltHeld;
+    private static final int[] DIRS = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
+
+    private void send(int code, boolean down) {
+        web.evaluateJavascript("window.nativeKey && nativeKey(" + code + "," + down + ")", null);
+    }
+
+    private float axis(MotionEvent e, int a) {
+        InputDevice d = e.getDevice();
+        if (d == null) return 0;
+        InputDevice.MotionRange r = d.getMotionRange(a, e.getSource());
+        if (r == null) return 0;
+        float v = e.getAxisValue(a);
+        return Math.abs(v) > Math.max(r.getFlat(), 0.12f) ? v : 0;
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        int src = e.getSource();
+        boolean pad = (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK || (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
+        if (!pad || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        float x = axis(e, MotionEvent.AXIS_X), y = axis(e, MotionEvent.AXIS_Y);
+        float hx = axis(e, MotionEvent.AXIS_HAT_X), hy = axis(e, MotionEvent.AXIS_HAT_Y);
+        if (Math.abs(hx) > Math.abs(x)) x = hx;
+        if (Math.abs(hy) > Math.abs(y)) y = hy;
+        float[] v = {-y, y, -x, x};
+        for (int i = 0; i < 4; i++) {
+            /* press past 0.6, release under 0.35: no chatter at the edge */
+            if (!held[i] && v[i] > 0.6f) { held[i] = true; send(DIRS[i], true); }
+            else if (held[i] && v[i] < 0.35f) { held[i] = false; send(DIRS[i], false); }
+        }
+        float rt = Math.max(axis(e, MotionEvent.AXIS_RTRIGGER), axis(e, MotionEvent.AXIS_GAS));
+        float lt = Math.max(axis(e, MotionEvent.AXIS_LTRIGGER), axis(e, MotionEvent.AXIS_BRAKE));
+        if (!rtHeld && rt > 0.5f) { rtHeld = true; send(KeyEvent.KEYCODE_BUTTON_R2, true); }
+        else if (rtHeld && rt < 0.25f) { rtHeld = false; send(KeyEvent.KEYCODE_BUTTON_R2, false); }
+        if (!ltHeld && lt > 0.5f) { ltHeld = true; send(KeyEvent.KEYCODE_BUTTON_L2, true); }
+        else if (ltHeld && lt < 0.25f) { ltHeld = false; send(KeyEvent.KEYCODE_BUTTON_L2, false); }
         return true;
     }
 
