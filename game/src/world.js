@@ -71,7 +71,7 @@ export async function buildWorld(level, renderer, onProgress) {
   /* deserts keep their sand */
   const dry = { giza: 1, monument: 1, galapagos: 0.35 }[level.id] || 0;
   const sand = level.id === 'monument' ? 0xd99a6c : 0xe2bd84;
-  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near, paint, mask, dry, sand }), { skirt: 5 });
+  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near, paint, mask, dry, sand, waterY }), { skirt: 5 });
   scene.add(gIn);
 
   const far = new Terrain(outer, outerGround, 160);
@@ -203,6 +203,7 @@ export async function buildWorld(level, renderer, onProgress) {
     groundAt, nearTrack, sunDir, innerCanvas: innerC, near, trees, clouds, props, online: inner.online,
     update(dt, t, focus) {
       if (water) water.material.uniforms.uTime.value = t;
+      gIn.material.userData.uTime.value = t;
       if (aurora) aurora.userData.mat.uniforms.uTime.value = t;
       if (focus) {
         sun.position.copy(focus).addScaledVector(sunDir, 300);

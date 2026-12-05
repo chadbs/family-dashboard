@@ -123,6 +123,7 @@ export class Game {
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
     this.fov = 58;
+    this.setupStreaks();
 
     /* have this place's voice lines ready before they are needed */
     {
@@ -911,6 +912,7 @@ export class Game {
     this.skyWatch.update(dt);
     this.cullFar(dt);
     this.updateCamera(dt);
+    this.updateStreaks(dt);
     this.fx.update(dt, this.app.viewH);
     this.world.update(dt, this.t, this.locoPos);
     if (this.world.near) {
@@ -1559,6 +1561,66 @@ export class Game {
     if (!this.almostSaid && left < 420 && this.legLen > 600) {
       this.almostSaid = true;
       speak(m.boarded < m.members.length ? 'Almost there! Hold on, we are coming!' : 'Almost there! Keep going!');
+    }
+  }
+
+  /* Speed you can feel: thin wind streaks rushing past the edges of the
+     view (stronger at full speed, wild in super speed), and dust kicked
+     up by the wheels. */
+  setupStreaks() {
+    const N = 70;
+    this.streaks = [];
+    const pos = new Float32Array(N * 6), col = new Float32Array(N * 6);
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = 0.42 + Math.random() * 0.5;
+      this.streaks.push({ ax: Math.cos(a) * rr * 1.6, ay: Math.sin(a) * rr * 0.9, z: -8 - Math.random() * 70, len: 0.6 + Math.random() * 0.8 });
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.streakMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    this.streakObj = new THREE.LineSegments(g, this.streakMat);
+    this.streakObj.frustumCulled = false;
+    this.streakObj.renderOrder = 5;
+    this.scene.add(this.streakObj);
+    this.dustT = 0;
+  }
+
+  updateStreaks(dt) {
+    const sp = Math.max(0, this.v);
+    const turbo = this.turboT > 0;
+    const k = this.camMode === 3 ? 0 : clamp((sp - 17) / 14, 0, 1) * 0.5 + (turbo ? 0.5 : 0);
+    this.streakMat.opacity = damp(this.streakMat.opacity, k, 4, dt);
+    const O = this.streakObj;
+    O.visible = this.streakMat.opacity > 0.01;
+    if (O.visible) {
+      O.position.copy(this.cam.position);
+      O.quaternion.copy(this.cam.quaternion);
+      const P = O.geometry.attributes.position.array, C = O.geometry.attributes.color.array;
+      const run = sp * 2.2 + 25;
+      for (let i = 0; i < this.streaks.length; i++) {
+        const st = this.streaks[i];
+        st.z += run * dt;
+        if (st.z > -4) st.z = -60 - Math.random() * 25;
+        const z0 = st.z, z1 = st.z - st.len * (4 + sp * 0.35);
+        P.set([st.ax * -z0, st.ay * -z0, z0, st.ax * -z1, st.ay * -z1, z1], i * 6);
+        const c = turbo ? [1, 0.85 + 0.15 * Math.sin(i), 0.6] : [1, 1, 1];
+        C.set([...c, 0, 0, 0], i * 6);
+      }
+      O.geometry.attributes.position.needsUpdate = true;
+      O.geometry.attributes.color.needsUpdate = true;
+    }
+    /* wheel dust */
+    if (sp > 14 && this.state === 'play' && !this.cur.branch) {
+      this.dustT -= dt;
+      if (this.dustT <= 0) {
+        this.dustT = turbo ? 0.05 : 0.11;
+        const p = this.locoPos, f = this.locoFwd;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const x = p.x - f.x * 3 + f.z * side * 2.2, z = p.z - f.z * 3 - f.x * side * 2.2;
+        this.fx.puff(x, p.y - 0.4, z, { vx: -f.x * sp * 0.25 + f.z * side * 3, vy: 2.5, vz: -f.z * sp * 0.25 - f.x * side * 3, big: 0.45 + sp / 120, color: { r: 0.82, g: 0.7, b: 0.52 } });
+      }
     }
   }
 

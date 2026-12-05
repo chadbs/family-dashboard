@@ -142,6 +142,14 @@ photo and elevation:
 - **Light:** warm sun, bright sky-blue fill so shadows stay light and cool,
   and a split-tone grade (cool shadows, warm highlights).
 - **Palms** are chunky ringed trunks with big folded fronds and coconuts.
+- **Cottages** have stone footings, thick overhanging roofs with ridge
+  caps, chimneys, framed windows with shutters and flower boxes, and porches.
+- **Seasides** get a pale sand beach, a darker wet edge and rolling surf
+  foam; the sea has painterly wave crests.
+- **Speed:** wind streaks rush past the edges of the view at full speed
+  (golden in super speed) and the wheels kick up dust.
+- The Shield TV gets the full-quality path (shiny materials, every tree,
+  4x anti-aliasing); only weak phone GPUs, or `?lite`, get the cheap one.
 
 ## How it's made
 

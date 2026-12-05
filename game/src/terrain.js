@@ -150,10 +150,11 @@ function grain() {
 
 /* Satellite ground material: the photo, a fine detail grain so it is crisp
    close up, a little extra colour, and optional snow. */
-export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, near = null, paint = false, mask = null, dry = 0, sand = 0xd9b77e } = {}) {
+export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, near = null, paint = false, mask = null, dry = 0, sand = 0xd9b77e, waterY = null } = {}) {
   const m = new THREE.MeshLambertMaterial({ map: tex });
   const dt = detail();
-  m.customProgramCacheKey = () => (near ? 'ground-near' : 'ground') + (paint ? '-paint' : '') + (mask ? '-mask' : '') + (paint ? '-d' + dry : '');
+  m.userData.uTime = { value: 0 };
+  m.customProgramCacheKey = () => (near ? 'ground-near' : 'ground') + (paint ? '-paint' : '') + (mask ? '-mask' : '') + (paint ? '-d' + dry : '') + (waterY !== null && paint ? '-sea' : '');
   m.onBeforeCompile = (sh) => {
     if (near) Object.assign(sh.uniforms, near.uniforms);
     sh.uniforms.detailMap = { value: dt };
@@ -162,6 +163,8 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
     sh.uniforms.uSat = { value: sat };
     sh.uniforms.uSnow = { value: snow ? 1 : 0 };
     sh.uniforms.uDry = { value: dry };
+    sh.uniforms.uTime = m.userData.uTime;
+    sh.uniforms.uWaterY = { value: waterY !== null && paint ? waterY : -1e5 };
     sh.uniforms.uSand = { value: new THREE.Color(sand) };
     if (mask) {
       sh.uniforms.trackMask = { value: mask.tex };
@@ -176,7 +179,7 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform sampler2D grainMap;\nuniform float uPaint;\nuniform float uSat;\nuniform float uSnow;\nuniform float uDry;\nuniform vec3 uSand;' + (mask ? '\nuniform sampler2D trackMask;\nuniform vec3 uMaskRect;' : '') + (near ? NEAR_GLSL : '')
+        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform sampler2D grainMap;\nuniform float uPaint;\nuniform float uSat;\nuniform float uSnow;\nuniform float uDry;\nuniform vec3 uSand;\nuniform float uTime;\nuniform float uWaterY;' + (mask ? '\nuniform sampler2D trackMask;\nuniform vec3 uMaskRect;' : '') + (near ? NEAR_GLSL : '')
       )
       .replace(
         '#include <map_fragment>',
@@ -254,6 +257,21 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
             diffuseColor.rgb = mix(diffuseColor.rgb, painted * painted, paintK);
           }
         }
+        if (uWaterY > -9e4) {
+          /* the seaside: a pale sand beach, darker wet sand at the edge and
+             rolling surf foam (it shows through the clear shallow water) */
+          float hy = vWp.y - uWaterY;
+          float bn = texture2D(detailMap, vWp.xz / 23.0 + 0.7).r;
+          float flat2 = smoothstep(0.62, 0.8, vWn.y);
+          float beach = (1.0 - smoothstep(1.8, 4.5, hy + (bn - 0.5) * 2.4)) * flat2;
+          vec3 bs = vec3(0.95, 0.86, 0.64) * (0.92 + 0.12 * bn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, bs * bs, beach);
+          diffuseColor.rgb *= 1.0 - 0.28 * (1.0 - smoothstep(-0.2, 0.7, hy)) * beach;
+          float wave = sin(hy * 2.6 - uTime * 1.4 + bn * 5.0);
+          float foam = smoothstep(0.55, 0.95, wave) * (1.0 - smoothstep(0.2, 0.9, abs(hy + 0.15))) * flat2;
+          foam *= 0.6 + 0.4 * texture2D(detailMap, vWp.xz / 2.5 + uTime * 0.02).r;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 1.0), clamp(foam, 0.0, 0.9));
+        }
         ${mask ? `{
           /* seat the track: a gravel bed and a worn dirt shoulder that
              feathers out into the grass, with a soft shadowed edge */
@@ -323,8 +341,8 @@ export function makeWater(y, size, cx, cz, sunDir) {
       {
         uTime: { value: 0 },
         uSun: { value: sunDir.clone() },
-        uDeep: { value: new THREE.Color(0x0b5d8f) },
-        uShallow: { value: new THREE.Color(0x3fd0d4) },
+        uDeep: { value: new THREE.Color(0x0a5f9e) },
+        uShallow: { value: new THREE.Color(0x2fd6d0) },
       },
     ]),
     vertexShader: `
@@ -353,8 +371,11 @@ export function makeWater(y, size, cx, cz, sunDir) {
         float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
         vec3 r = reflect(-uSun, n);
         float spec = pow(max(dot(r, v), 0.0), 120.0) * 2.5;
-        vec3 col = mix(uShallow, uDeep, 0.5 + 0.5 * fres) + vec3(1.0, 0.95, 0.8) * spec;
-        float a = 0.38 + 0.4 * fres + spec;
+        vec3 col = mix(uShallow, uDeep, 0.35 + 0.65 * fres) + vec3(1.0, 0.95, 0.8) * spec;
+        /* bright, painterly wave crests */
+        float crest = smoothstep(1.15, 1.6, h + 0.25 * sin(p.x * 0.9 + uTime) * sin(p.y * 0.7 - uTime * 0.8));
+        col = mix(col, vec3(0.85, 0.97, 1.0), crest * 0.55);
+        float a = 0.45 + 0.4 * fres + spec + crest * 0.3;
         gl_FragColor = vec4(col, clamp(a, 0.0, 0.92));
         #include <fog_fragment>
       }`,

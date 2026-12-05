@@ -566,33 +566,107 @@ export class CarrotField {
 
 /* ---------- toy houses and fences around stations ---------- */
 export function makeHouse(seed) {
+  /* a chunky cartoon cottage: stone footing, a thick overhanging roof with
+     a ridge cap, a chimney, framed windows with shutters and flower boxes,
+     and a little porch over the door */
   const r = rng(seed);
   const g = new THREE.Group();
-  const w = 7 + r() * 4, d = 8 + r() * 4, h = 5 + r() * 3;
-  const wallC = [0xfff3dc, 0xffe1e8, 0xe2f2ff, 0xfff6c4, 0xe6ffe8][Math.floor(r() * 5)];
-  const roofC = [0xe0533d, 0x3f6fd8, 0x2fa36b, 0x8b5cf6, 0xff8a2b][Math.floor(r() * 5)];
-  const walls = mesh(roundedBox(w, h, d, 0.3), toy(wallC, { rough: 0.8 }), { receive: true });
-  walls.position.y = h / 2;
-  g.add(walls);
-  const rs = new THREE.Shape();
-  rs.moveTo(-w / 2 - 0.6, 0);
-  rs.lineTo(w / 2 + 0.6, 0);
-  rs.lineTo(0, h * 0.6);
-  rs.closePath();
-  const rg = new THREE.ExtrudeGeometry(rs, { depth: d + 1, bevelEnabled: false });
-  rg.translate(0, 0, -(d + 1) / 2);
-  const roof = mesh(rg, toy(roofC, { rough: 0.5 }));
-  roof.position.y = h;
-  g.add(roof);
-  const win = toy(0x9fd8ff, { rough: 0.1 });
-  for (const z of [-d / 4, d / 4]) {
-    const wi = mesh(roundedBox(1.6, 1.6, 0.2, 0.08), win, { cast: false });
-    wi.position.set(z, h * 0.55, d / 2 + 0.05);
-    g.add(wi);
+  const w = 7 + r() * 3.5, d = 8 + r() * 3.5, h = 4.6 + r() * 2;
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const wallC = pick([0xfff1d6, 0xffdfe6, 0xdff0ff, 0xfff3b8, 0xdcf7df, 0xf3e3ff]);
+  const roofC = pick([0xe0533d, 0x3f6fd8, 0x2fa36b, 0x8b5cf6, 0xff8a2b, 0xd94f7a]);
+  const trimC = 0xffffff;
+  const shutC = pick([0x3f8cff, 0x2fa36b, 0xe0533d, 0xffb02e, 0x8b5cf6]);
+  const add = (geo, mat, x, y, z, ry = 0, opts) => {
+    const m = mesh(geo, mat, opts);
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    g.add(m);
+    return m;
+  };
+  const wallM = toy(wallC, { rough: 0.85 });
+  const trimM = toy(trimC, { rough: 0.6 });
+  const roofM = toy(roofC, { rough: 0.55 });
+  /* footing and walls */
+  add(roundedBox(w + 0.5, 0.9, d + 0.5, 0.2), toy(0x9a958e, { rough: 0.95 }), 0, 0.45, 0, 0, { receive: true });
+  add(roundedBox(w, h, d, 0.25), wallM, 0, 0.8 + h / 2, 0, 0, { receive: true });
+  /* corner trims */
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(roundedBox(0.45, h, 0.45, 0.1), trimM, sx * w / 2, 0.8 + h / 2, sz * d / 2, 0, { cast: false });
+  /* gables */
+  const pitch = 0.62;
+  const rh = (w / 2) * pitch;
+  const gs = new THREE.Shape();
+  gs.moveTo(-w / 2, 0);
+  gs.lineTo(w / 2, 0);
+  gs.lineTo(0, rh);
+  gs.closePath();
+  const gable = new THREE.ExtrudeGeometry(gs, { depth: d - 0.3, bevelEnabled: false });
+  gable.translate(0, 0, -(d - 0.3) / 2);
+  add(gable, wallM, 0, 0.8 + h, 0);
+  /* roof: two thick slabs with a generous overhang, and a ridge cap */
+  const slope = Math.atan(pitch);
+  const slabW = Math.hypot(w / 2, rh) + 1.1;
+  for (const sd of [-1, 1]) {
+    const sl = add(roundedBox(slabW, 0.55, d + 1.8, 0.2), roofM, sd * (w / 4 + 0.15), 0.8 + h + rh / 2 + 0.05, 0);
+    sl.rotation.z = -sd * slope;
+    /* a lighter underside lip so the overhang reads */
+    const lip = add(roundedBox(slabW, 0.12, d + 1.85, 0.05), trimM, sd * (w / 4 + 0.15) + sd * Math.sin(slope) * 0.32, 0.8 + h + rh / 2 - 0.27, 0, 0, { cast: false });
+    lip.rotation.z = -sd * slope;
   }
-  const door = mesh(roundedBox(1.6, 2.8, 0.2, 0.1), toy(0x8a5a3c), { cast: false });
-  door.position.set(0, 1.4, d / 2 + 0.05);
-  g.add(door);
+  add(roundedBox(0.7, 0.5, d + 2.0, 0.22), toy(new THREE.Color(roofC).multiplyScalar(0.75).getHex(), { rough: 0.5 }), 0, 0.8 + h + rh + 0.2, 0);
+  /* chimney */
+  const cx = (r() < 0.5 ? -1 : 1) * w * 0.22, cz = (r() - 0.5) * d * 0.5;
+  add(roundedBox(1.1, 2.8, 1.1, 0.12), toy(0xb8624a, { rough: 0.9 }), cx, 0.8 + h + rh * (1 - Math.abs(cx) / (w / 2)) + 0.7, cz);
+  add(roundedBox(1.4, 0.3, 1.4, 0.1), toy(0x6e6a66, { rough: 0.9 }), cx, 0.8 + h + rh * (1 - Math.abs(cx) / (w / 2)) + 2.2, cz);
+  /* windows: frame, glass with a cross, shutters, a flower box */
+  const glassM = toy(0x7fcaff, { rough: 0.08 });
+  const shutM = toy(shutC, { rough: 0.6 });
+  const boxM = toy(0x8a5a3c, { rough: 0.8 });
+  const flowerMs = [0xff4d6d, 0xffd23f, 0xff8ad8, 0xffffff].map((c) => toy(c, { rough: 0.6 }));
+  const leafM = toy(0x3fae4a, { rough: 0.8 });
+  const window_ = (x, y, z, ry) => {
+    const wg = new THREE.Group();
+    const fr = mesh(roundedBox(1.9, 1.9, 0.25, 0.08), trimM, { cast: false });
+    const gl = mesh(roundedBox(1.5, 1.5, 0.2, 0.05), glassM, { cast: false });
+    gl.position.z = 0.06;
+    const m1 = mesh(new THREE.BoxGeometry(0.12, 1.5, 0.1), trimM, { cast: false });
+    m1.position.z = 0.17;
+    const m2 = mesh(new THREE.BoxGeometry(1.5, 0.12, 0.1), trimM, { cast: false });
+    m2.position.z = 0.17;
+    wg.add(fr, gl, m1, m2);
+    for (const sx of [-1, 1]) {
+      const sh = mesh(roundedBox(0.7, 1.9, 0.12, 0.05), shutM, { cast: false });
+      sh.position.set(sx * 1.35, 0, 0.02);
+      wg.add(sh);
+    }
+    const bx = mesh(roundedBox(1.9, 0.45, 0.55, 0.08), boxM, { cast: false });
+    bx.position.set(0, -1.15, 0.25);
+    wg.add(bx);
+    for (let i = 0; i < 5; i++) {
+      const f = mesh(new THREE.SphereGeometry(0.22, 8, 6), flowerMs[(i + seed) % 4], { cast: false });
+      f.position.set(-0.75 + i * 0.37, -0.82, 0.3);
+      const l = mesh(new THREE.SphereGeometry(0.2, 6, 5), leafM, { cast: false });
+      l.position.set(-0.6 + i * 0.3, -0.92, 0.42);
+      wg.add(f, l);
+    }
+    wg.position.set(x, y, z);
+    wg.rotation.y = ry;
+    g.add(wg);
+  };
+  const wy = 0.8 + h * 0.58;
+  window_(-w * 0.27, wy, d / 2 + 0.1, 0);
+  window_(w * 0.27, wy, d / 2 + 0.1, 0);
+  window_(-w * 0.25, wy, -d / 2 - 0.1, Math.PI);
+  window_(w * 0.25, wy, -d / 2 - 0.1, Math.PI);
+  window_(w / 2 + 0.1, wy, 0, Math.PI / 2);
+  window_(-w / 2 - 0.1, wy, 0, -Math.PI / 2);
+  /* door, porch roof and step (front, between the windows) */
+  add(roundedBox(1.9, 3.1, 0.3, 0.1), trimM, 0, 0.8 + 1.55, d / 2 + 0.05, 0, { cast: false });
+  add(roundedBox(1.5, 2.8, 0.3, 0.12), toy(pick([0x8a5a3c, 0xd94f7a, 0x3f8cff, 0x2fa36b]), { rough: 0.55 }), 0, 0.8 + 1.4, d / 2 + 0.12, 0, { cast: false });
+  add(new THREE.SphereGeometry(0.12, 8, 6), toy(0xffd23f, { rough: 0.25, metal: 0.6 }), 0.5, 0.8 + 1.4, d / 2 + 0.32, 0, { cast: false });
+  const porch = add(roundedBox(2.9, 0.25, 1.5, 0.08), roofM, 0, 0.8 + 3.55, d / 2 + 0.7);
+  porch.rotation.x = 0.25;
+  add(roundedBox(2.6, 0.35, 1.2, 0.1), toy(0xb9b2a8, { rough: 0.95 }), 0, 0.6, d / 2 + 0.75, 0, { receive: true, cast: false });
   bake(g);
   return g;
 }

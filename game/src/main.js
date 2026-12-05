@@ -36,17 +36,19 @@ class App {
     R.toneMappingExposure = 1;
     R.shadowMap.enabled = true;
     R.shadowMap.type = THREE.PCFShadowMap;
-    const lowGPU = isTV || /Mali|Adreno \(TM\) [1-5]/i.test(this.gpuName());
+    /* The Shield (and any decent GPU) gets the full look: shiny materials,
+       every tree, the long view and 4x anti-aliasing. Only genuinely weak
+       phone GPUs (or ?lite) get the cheap path. If frames ever do slow
+       down, adapt() sheds the glow first, then a little resolution. */
+    const lowGPU = /Mali-[GT][0-7]\d\b|Adreno \(TM\) [1-5]\d\d\b/i.test(this.gpuName()) || /[?&]lite/.test(location.search);
     R.userData = { quality: lowGPU ? 'low' : 'high' };
-    /* the TV gets the cheap materials so it can keep full resolution and
-       the colour grade, which matter far more on a big screen */
-    GFX.lite = lowGPU || /[?&]lite/.test(location.search);
-    this.minScale = lowGPU ? 0.8 : 0.6;
+    GFX.lite = lowGPU;
+    this.minScale = isTV ? 0.8 : 0.6;
     this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.scale = 1;
     this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
     /* glow + grade; switched off automatically if the device can't keep up */
-    this.post = new Post(R, { samples: isTV || lowGPU ? 2 : 4 });
+    this.post = new Post(R, { samples: lowGPU ? 2 : 4 });
     this.post.on = !/[?&]nopost/.test(location.search);
     this.hud = new HUD();
     this.nav = new Nav();
