@@ -796,7 +796,6 @@ export class Game {
     this.skyWatch.toot();
     this.tootT = 1.2;
     const wp = this.train.whistleTip.getWorldPosition(new THREE.Vector3());
-    for (let i = 0; i < 6; i++) this.fx.puff(wp.x, wp.y, wp.z, { vy: 9, big: 0.5 });
     /* animals on the tracks hop off when they hear the whistle */
     for (const row of this.rows) {
       const d = this.aheadMain(row.s);
@@ -1038,24 +1037,12 @@ export class Game {
     this.lastPos.set(cx, cy, cz);
     this.placeTrain(dt);
 
-    /* chuffs and steam */
+    /* chuff sounds (no smoke: it hid the view) */
     const sp = Math.abs(this.v);
     this.chuffAcc += Math.abs(ds);
-    const tip = this.train.chimneyTip.getWorldPosition(_v1);
-    const steam = this.save.look.steam;
-    const col = steam === 'pink' ? { r: 1, g: 0.75, b: 0.88 } : steam === 'blue' ? { r: 0.7, g: 0.85, b: 1 } : null;
-    const hue = steam === 'rainbow' || this.turboT > 0 ? (this.t * 0.3) % 1 : undefined;
     if (this.chuffAcc > 2.1) {
       this.chuffAcc = 0;
       audio.chuff(clamp(0.5 + sp / 25, 0.5, 1.4));
-      const back = this.locoFwd;
-      /* small, quick-rising puffs: steam must never hide the tracks ahead */
-      this.fx.puff(tip.x, tip.y, tip.z, { vx: -back.x * sp * 0.75, vy: 9 + sp * 0.3, vz: -back.z * sp * 0.75, big: 0.65 + sp / 70, color: col, hue });
-    }
-    this.idlePuff -= dt;
-    if (sp < 1 && this.idlePuff < 0) {
-      this.idlePuff = 0.9;
-      this.fx.puff(tip.x, tip.y, tip.z, { vy: 4, big: 0.7, color: col, hue });
     }
     this.train.animate(dt, this.v, this.t);
   }
@@ -1610,17 +1597,6 @@ export class Game {
       }
       O.geometry.attributes.position.needsUpdate = true;
       O.geometry.attributes.color.needsUpdate = true;
-    }
-    /* wheel dust */
-    if (sp > 14 && this.state === 'play' && !this.cur.branch) {
-      this.dustT -= dt;
-      if (this.dustT <= 0) {
-        this.dustT = turbo ? 0.05 : 0.11;
-        const p = this.locoPos, f = this.locoFwd;
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const x = p.x - f.x * 3 + f.z * side * 2.2, z = p.z - f.z * 3 - f.x * side * 2.2;
-        this.fx.puff(x, p.y - 0.4, z, { vx: -f.x * sp * 0.25 + f.z * side * 3, vy: 2.5, vz: -f.z * sp * 0.25 - f.x * side * 3, big: 0.45 + sp / 120, color: { r: 0.82, g: 0.7, b: 0.52 } });
-      }
     }
   }
 

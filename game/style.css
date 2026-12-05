@@ -323,3 +323,18 @@ body.tv #hud .junction .jarrow { width: calc(var(--u) * 7); height: calc(var(--u
   padding: calc(var(--u) * .2) calc(var(--u) * .8); border-radius: 99px; animation: skyblink 1.2s infinite; }
 @keyframes skyblink { 50% { opacity: .45; } }
 @keyframes skybob { 50% { transform: translateY(calc(var(--u) * -.6)) rotate(-6deg); } }
+
+/* ---------- phones held upright ---------- */
+@media (orientation: portrait) {
+  .hud-top { flex-wrap: wrap; row-gap: calc(var(--u) * 1); }
+  .hud-top .nextstop { order: 10; flex-basis: 100%; justify-content: center; padding-left: calc(var(--u) * 1.2); padding-right: calc(var(--u) * 1.2); }
+  .trip { top: calc(var(--u) * 18); width: 78vw; }
+  .scout { top: calc(var(--u) * 25); width: calc(var(--u) * 11); }
+  .scout canvas { height: calc(var(--u) * 20); }
+  .toast { top: calc(var(--u) * 25); max-width: 70vw; white-space: normal; text-align: center; }
+  .skycard { top: calc(var(--u) * 25); }
+  /* the track arrows get the bottom row; speed and the big buttons sit above */
+  .junction { bottom: calc(var(--u) * 2); }
+  .lever { bottom: calc(var(--u) * 16); }
+  .actions { bottom: calc(var(--u) * 16); }
+}

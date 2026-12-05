@@ -147,7 +147,7 @@ photo and elevation:
 - **Seasides** get a pale sand beach, a darker wet edge and rolling surf
   foam; the sea has painterly wave crests.
 - **Speed:** wind streaks rush past the edges of the view at full speed
-  (golden in super speed) and the wheels kick up dust.
+  (golden in super speed). The train makes no smoke: it only hid the view.
 - The Shield TV gets the full-quality path (shiny materials, every tree,
   4x anti-aliasing); only weak phone GPUs, or `?lite`, get the cheap one.
 

@@ -9,7 +9,6 @@ export const SHOP = [
   { cat: 'cars', label: 'Cars', items: Object.keys(ENGINE_COLORS).map((k, i) => ({ v: k, cost: k === 'blue' || k === 'red' ? 0 : k === 'gold' ? 100 : 20 + i * 4, swatch: ENGINE_COLORS[k] })) },
   { cat: 'chimney', label: 'Chimney', items: [{ v: 'classic', cost: 0, icon: '🎩' }, { v: 'funnel', cost: 30, icon: '🍦' }, { v: 'tall', cost: 30, icon: '🕯️' }, { v: 'star', cost: 80, icon: '⭐' }, { v: 'gold', cost: 60, icon: '👑' }] },
   { cat: 'count', label: 'Cars', items: [{ v: 1, cost: 0, icon: '1️⃣' }, { v: 2, cost: 0, icon: '2️⃣' }, { v: 3, cost: 60, icon: '3️⃣' }, { v: 4, cost: 150, icon: '4️⃣' }] },
-  { cat: 'steam', label: 'Steam', items: [{ v: 'white', cost: 0, icon: '☁️' }, { v: 'pink', cost: 40, icon: '🩷' }, { v: 'blue', cost: 40, icon: '💙' }, { v: 'rainbow', cost: 120, icon: '🌈' }] },
   { cat: 'face', label: 'Face', items: [{ v: true, cost: 0, icon: '😊' }, { v: false, cost: 0, icon: '⚙️' }] },
   { cat: 'driver', label: 'Driver', items: [{ v: 'white', cost: 0, icon: '🐰' }, { v: 'brown', cost: 20, icon: '🤎' }, { v: 'grey', cost: 20, icon: '🩶' }, { v: 'pink', cost: 30, icon: '🌸' }, { v: 'choc', cost: 30, icon: '🍫' }] },
 ];
