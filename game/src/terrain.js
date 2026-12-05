@@ -150,10 +150,10 @@ function grain() {
 
 /* Satellite ground material: the photo, a fine detail grain so it is crisp
    close up, a little extra colour, and optional snow. */
-export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, near = null, paint = false } = {}) {
+export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, near = null, paint = false, mask = null, dry = 0, sand = 0xd9b77e } = {}) {
   const m = new THREE.MeshLambertMaterial({ map: tex });
   const dt = detail();
-  m.customProgramCacheKey = () => (near ? 'ground-near' : 'ground') + (paint ? '-paint' : '');
+  m.customProgramCacheKey = () => (near ? 'ground-near' : 'ground') + (paint ? '-paint' : '') + (mask ? '-mask' : '') + (paint ? '-d' + dry : '');
   m.onBeforeCompile = (sh) => {
     if (near) Object.assign(sh.uniforms, near.uniforms);
     sh.uniforms.detailMap = { value: dt };
@@ -161,6 +161,12 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
     sh.uniforms.uPaint = { value: paint ? 1 : 0 };
     sh.uniforms.uSat = { value: sat };
     sh.uniforms.uSnow = { value: snow ? 1 : 0 };
+    sh.uniforms.uDry = { value: dry };
+    sh.uniforms.uSand = { value: new THREE.Color(sand) };
+    if (mask) {
+      sh.uniforms.trackMask = { value: mask.tex };
+      sh.uniforms.uMaskRect = { value: mask.rect };
+    }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;')
       .replace(
@@ -170,7 +176,7 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform sampler2D grainMap;\nuniform float uPaint;\nuniform float uSat;\nuniform float uSnow;' + (near ? NEAR_GLSL : '')
+        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform sampler2D grainMap;\nuniform float uPaint;\nuniform float uSat;\nuniform float uSnow;\nuniform float uDry;\nuniform vec3 uSand;' + (mask ? '\nuniform sampler2D trackMask;\nuniform vec3 uMaskRect;' : '') + (near ? NEAR_GLSL : '')
       )
       .replace(
         '#include <map_fragment>',
@@ -179,43 +185,88 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
         ${near ? `{ vec4 nr = nearSample(vWp); diffuseColor.rgb = mix(diffuseColor.rgb, nr.rgb, nr.a); }` : ''}
         if (uPaint > 0.5) {
           /* The painted ground. The photo only says WHAT is where (grass,
-             trees, road, roofs, dirt, water); the colour and the detail are
-             drawn here, at world scale, so they stay sharp at any distance.
-             From high up (satellite view) the real photo comes back. */
+             trees, road, dirt, water), read from a blurred copy so the
+             zones are big and smooth rather than blotchy; the colour and
+             the detail are painted here at world scale, like a hand-made
+             game level. From high up (satellite view) the photo comes back. */
           float hUp = cameraPosition.y - vWp.y;
           float paintK = 1.0 - smoothstep(110.0, 175.0, hUp);
           if (paintK > 0.001) {
-            vec3 ph = sqrt(max(diffuseColor.rgb, 0.0)); /* perceptual */
+            vec3 sharp = sqrt(max(diffuseColor.rgb, 0.0));
+            vec3 ph = sqrt(max(texture2D(map, vMapUv, 3.5).rgb, 0.0)); /* zones: blurred */
+            ph = mix(ph, sharp, 0.25);
             float L = dot(ph, vec3(0.299, 0.587, 0.114));
+            float Ls = dot(sharp, vec3(0.299, 0.587, 0.114));
             float mx = max(ph.r, max(ph.g, ph.b)), mn = min(ph.r, min(ph.g, ph.b));
             float S = (mx - mn) / (mx + 0.02);
-            float veg = smoothstep(-0.035, 0.015, ph.g - ph.r) * smoothstep(-0.05, 0.0, ph.g - ph.b);
-            float wet = smoothstep(0.02, 0.07, ph.b - max(ph.r, ph.g)) * (1.0 - smoothstep(0.35, 0.55, L));
-            float grey = (1.0 - smoothstep(0.05, 0.12, S)) * (1.0 - veg);
+            float veg = smoothstep(-0.06, 0.03, ph.g - ph.r) * smoothstep(-0.08, 0.0, ph.g - ph.b);
+            float wet = smoothstep(0.03, 0.09, ph.b - max(ph.r, ph.g)) * (1.0 - smoothstep(0.35, 0.55, L));
+            float grey = (1.0 - smoothstep(0.04, 0.1, S)) * (1.0 - veg) * smoothstep(0.3, 0.5, L);
             float soil = max(0.0, 1.0 - veg - wet - grey);
+            /* lush levels lean green: stray bare patches become meadow */
+            veg = mix(max(veg, soil * 0.55), veg, uDry);
+            soil *= mix(0.45, 1.0, uDry);
             float n1 = texture2D(detailMap, vWp.xz / 13.0).r;
             float n2 = texture2D(detailMap, vWp.xz / 3.7 + 0.31).r;
+            float m1 = texture2D(detailMap, vWp.xz / 160.0 + 0.17).r;
+            float m2 = texture2D(detailMap, vWp.xz / 520.0 + 0.61).r;
             float gr = texture2D(grainMap, vWp.xz / 2.2).r;
             float gr2 = texture2D(grainMap, vWp.xz / 0.7 + 0.5).r;
-            float shade = clamp((L - 0.12) / 0.45, 0.0, 1.0); /* tree crowns and shadows stay darker */
-            /* lawns and meadows: two greens, mottled, with crisp blades */
-            vec3 grass = mix(vec3(0.20, 0.40, 0.10), vec3(0.38, 0.56, 0.16), n1 * 0.7 + n2 * 0.3);
-            grass = mix(vec3(0.07, 0.19, 0.05), grass, 0.4 + 0.7 * shade);
-            grass *= 0.86 + 0.28 * gr * (0.6 + 0.4 * gr2);
-            /* fields and dirt: keep the photo's hue, made warmer and cleaner */
-            vec3 dirtHue = normalize(ph + 0.05) * length(vec3(0.62, 0.50, 0.34));
-            vec3 dirt = mix(vec3(0.58, 0.48, 0.32), dirtHue, 0.6) * (0.6 + 0.5 * shade);
-            dirt *= 0.9 + 0.2 * gr + 0.08 * (n2 - 0.5);
-            /* roads, paths and roofs: clean, light pavement or darker slate */
-            vec3 pave = mix(vec3(0.36, 0.37, 0.40), vec3(0.66, 0.65, 0.62), smoothstep(0.25, 0.65, L));
-            pave *= 0.94 + 0.1 * gr2;
-            vec3 water = mix(vec3(0.06, 0.32, 0.55), vec3(0.18, 0.55, 0.72), n1);
+            float shade = clamp((Ls - 0.1) / 0.42, 0.0, 1.0); /* tree shadows stay darker */
+            /* meadow: big sweeps of warm and cool greens, then mottling, then blades */
+            vec3 gWarm = vec3(0.50, 0.70, 0.17), gMid = vec3(0.30, 0.60, 0.13), gCool = vec3(0.14, 0.46, 0.20);
+            gWarm = mix(gWarm, vec3(0.58, 0.62, 0.28), uDry); gMid = mix(gMid, vec3(0.42, 0.52, 0.22), uDry);
+            vec3 grass = mix(gCool, gMid, smoothstep(0.25, 0.6, m2));
+            grass = mix(grass, gWarm, smoothstep(0.55, 0.85, m1) * 0.7);
+            grass *= 0.88 + 0.22 * (n1 * 0.7 + n2 * 0.3);
+            grass = mix(grass * vec3(0.55, 0.7, 0.75), grass, 0.45 + 0.55 * shade);
+            grass *= 0.86 + 0.26 * gr * (0.6 + 0.4 * gr2);
+            /* warm, clean dirt */
+            vec3 dirt = mix(vec3(0.66, 0.50, 0.32), vec3(0.78, 0.62, 0.40), n1);
+            /* deserts: sand dunes in soft sweeps */
+            vec3 sandC = sqrt(uSand) * (0.86 + 0.2 * smoothstep(0.3, 0.7, m1) + 0.08 * (n1 - 0.5));
+            dirt = mix(dirt, sandC, uDry) * (0.7 + 0.35 * shade);
+            dirt *= 0.9 + 0.2 * gr;
+            vec3 pave = mix(vec3(0.42, 0.43, 0.47), vec3(0.70, 0.69, 0.66), smoothstep(0.3, 0.65, L)) * (0.94 + 0.1 * gr2);
+            vec3 water = mix(vec3(0.05, 0.40, 0.62), vec3(0.16, 0.62, 0.78), n1);
             vec3 painted = grass * veg + dirt * soil + pave * grey + water * wet;
             painted /= max(veg + soil + grey + wet, 0.001);
+            /* steep ground is rock: warm layered cliffs, grass on the ledges */
+            float slope = 1.0 - clamp(vWn.y, 0.0, 1.0);
+            float rockK = smoothstep(0.2, 0.34, slope + (n1 - 0.5) * 0.12);
+            if (rockK > 0.001) {
+              /* layered sandstone: chunky bands that wander a little, darker
+                 cracks running down, lighter ledges */
+              float u = abs(vWn.x) > abs(vWn.z) ? vWp.z : vWp.x;
+              float wob = texture2D(detailMap, vec2(u / 40.0, vWp.y / 40.0)).r;
+              float band = vWp.y / 3.2 + wob * 1.6;
+              float id = floor(band);
+              float f = fract(band);
+              float hsh = fract(sin(id * 12.9898) * 43758.5453);
+              vec3 rock = mix(vec3(0.62, 0.48, 0.36), vec3(0.80, 0.68, 0.52), hsh);
+              rock = mix(rock, vec3(0.66, 0.62, 0.58), step(0.72, hsh) * 0.6);
+              rock *= 0.82 + 0.22 * smoothstep(0.0, 0.25, f) - 0.12 * smoothstep(0.8, 1.0, f);
+              float crack = texture2D(detailMap, vec2(u / 5.0, vWp.y / 26.0)).r;
+              rock *= 1.0 - 0.28 * smoothstep(0.62, 0.8, crack);
+              rock *= 0.9 + 0.18 * gr;
+              painted = mix(painted, rock, rockK);
+            }
             diffuseColor.rgb = mix(diffuseColor.rgb, painted * painted, paintK);
           }
         }
-        {
+        ${mask ? `{
+          /* seat the track: a gravel bed and a worn dirt shoulder that
+             feathers out into the grass, with a soft shadowed edge */
+          vec3 tm = texture2D(trackMask, (vWp.xz - uMaskRect.xy) / uMaskRect.z).rgb;
+          float nn = texture2D(detailMap, vWp.xz / 4.0).r;
+          float sh = smoothstep(0.25, 0.65, tm.g + (nn - 0.5) * 0.35);
+          vec3 dcol = mix(vec3(0.52, 0.40, 0.27), vec3(0.66, 0.53, 0.36), nn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, dcol * dcol, sh * 0.9);
+          diffuseColor.rgb *= 1.0 - 0.18 * smoothstep(0.15, 0.4, tm.g) * (1.0 - sh);
+          float bed = smoothstep(0.3, 0.7, tm.r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.28, 0.27) * (0.8 + 0.4 * nn), bed * 0.8);
+        }` : ''}
+                {
           float camD = length(vWp - cameraPosition);
           float dA = texture2D(detailMap, vWp.xz / 7.0).r;
           float dB = texture2D(detailMap, vWp.xz / 31.0).r;

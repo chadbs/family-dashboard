@@ -86,32 +86,85 @@ function treeParts(kind) {
       add(mergeGeos(caps), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.7 }), 0, 0, 0);
     }
   } else if (kind === 'palm') {
+    /* a chunky cartoon palm: a gently curving ringed trunk, a big crown of
+       folded fronds that catch the light on both sides, and coconuts */
     const segs = [];
-    for (let i = 0; i < 6; i++) {
-      const c = new THREE.CylinderGeometry(0.42 - i * 0.03, 0.5 - i * 0.03, 1.8, 7);
-      c.rotateZ(0.06 * i);
-      c.translate(i * i * 0.05, 0.9 + i * 1.75, 0);
+    const lean = (y) => 0.018 * y * y;
+    for (let i = 0; i < 8; i++) {
+      const y0 = i * 1.35;
+      const c = new THREE.CylinderGeometry(0.62 - i * 0.035, 0.72 - i * 0.035, 1.25, 9);
+      c.translate(0, 0.62, 0);
+      /* bulge in the middle of each ring for the classic stacked look */
+      const pp = c.attributes.position;
+      for (let k = 0; k < pp.count; k++) {
+        const t = pp.getY(k) / 1.25;
+        const b = 1 + 0.12 * Math.sin(t * Math.PI);
+        pp.setX(k, pp.getX(k) * b);
+        pp.setZ(k, pp.getZ(k) * b);
+      }
+      c.computeVertexNormals();
+      c.rotateZ(-0.035 * i);
+      c.translate(lean(y0 + 0.6), y0, 0);
       segs.push(c);
     }
-    add(mergeGeos(segs), new THREE.MeshStandardMaterial({ color: 0x9c7a52, roughness: 0.9 }), 0, 0, 0);
-    const leaves = [];
-    for (let i = 0; i < 8; i++) {
-      const p = new THREE.PlaneGeometry(1.6, 6.5, 1, 6);
-      const pos = p.attributes.position;
-      for (let k = 0; k < pos.count; k++) {
-        const y = pos.getY(k) + 3.25;
-        pos.setZ(k, -0.05 * y * y);
-        pos.setY(k, y);
-        pos.setX(k, pos.getX(k) * (1 - y / 8));
+    const trunk = mergeGeos(segs);
+    {
+      /* ring bands: darker at each joint, lighter on the bulge */
+      const tp = trunk.attributes.position, col = [];
+      for (let k = 0; k < tp.count; k++) {
+        const f = (tp.getY(k) / 1.35) % 1;
+        const v = 0.74 + 0.34 * Math.sin(Math.min(1, Math.max(0, f)) * Math.PI);
+        col.push(v, v * 0.97, v * 0.93);
       }
-      p.rotateX(-1.2);
-      p.rotateY((i / 8) * Math.PI * 2);
-      p.translate(1.25, 10.7, 0);
-      leaves.push(p);
+      trunk.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     }
+    add(trunk, new THREE.MeshStandardMaterial({ color: 0xc49a66, roughness: 0.9, vertexColors: true }), 0, 0, 0);
+    const topX = lean(10.8), topY = 10.8;
+    const leaves = [];
+    const N = 9;
+    for (let i = 0; i < N; i++) {
+      /* a frond: a long leaf folded down its spine (a shallow V), arching
+         out and drooping, widest a third of the way along */
+      const L = 6.2 + (i % 3) * 0.6;
+      const segN = 8;
+      const verts = [], idx = [];
+      for (let k = 0; k <= segN; k++) {
+        const t = k / segN;
+        const w = 1.35 * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5) * (1 - t * 0.85);
+        const x = t * L;
+        const y = Math.sin(t * Math.PI * 0.6) * 1.6 - t * t * 3.4;
+        verts.push(x, y + 0.25, 0); /* spine, a little raised */
+        verts.push(x, y - 0.15, -w);
+        verts.push(x, y - 0.15, w);
+      }
+      for (let k = 0; k < segN; k++) {
+        const a = k * 3, b2 = (k + 1) * 3;
+        idx.push(a, b2, a + 1, a + 1, b2, b2 + 1, a, a + 2, b2, a + 2, b2 + 2, b2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      /* light the fronds from above whichever side faces us */
+      const nn = g.attributes.normal;
+      for (let k = 0; k < nn.count; k++) nn.setXYZ(k, nn.getX(k) * 0.35, 1, nn.getZ(k) * 0.35);
+      g.rotateZ(0.15 - (i % 2) * 0.25);
+      g.rotateY((i / N) * Math.PI * 2 + (i % 2) * 0.2);
+      g.translate(topX, topY, 0);
+      g.deleteAttribute('uv');
+      leaves.push(g);
+    }
+    const lg = mergeGeos(leaves.map((g) => { g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; }));
     const lm = leaf(0xffffff);
     lm.side = THREE.DoubleSide;
-    add(shadeY(mergeGeos(leaves), 8, 12, 0.55, 1.1), lm, 0, 0, 0, true);
+    add(shadeY(lg, topY - 4, topY + 1.5, 0.6, 1.12), lm, 0, 0, 0, true);
+    const nuts = [];
+    for (let i = 0; i < 3; i++) {
+      const n = new THREE.SphereGeometry(0.42, 10, 8);
+      n.translate(topX + Math.cos(i * 2.1) * 0.6, topY - 0.45, Math.sin(i * 2.1) * 0.6);
+      nuts.push(n);
+    }
+    add(mergeGeos(nuts), new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.7 }), 0, 0, 0);
   } else if (kind === 'cactus') {
     const m = leaf(0xffffff);
     const main = new THREE.CapsuleGeometry(0.8, 6, 4, 10);

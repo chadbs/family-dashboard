@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Sky } from '../vendor/Sky.js';
 import { Area, loadMosaic, loadHeights, colorGrid } from './geo.js';
 import { Terrain, groundMaterial, makeWater } from './terrain.js';
 import { NearTiles } from './neartiles.js';
@@ -7,6 +6,7 @@ import { buildNetwork, buildTrackMesh, offsetPath, LANES, LANE_W } from './track
 import { plantTrees, plantCover, makePyramid, makeClouds, makeStars, makeAurora, makeHouse } from './scenery.js';
 import { PYRAMIDS } from './levels.js';
 import { canvasTexture, rng, smooth } from './util.js';
+import { makeSkyDome, trackMask } from './skydome.js';
 
 /* Builds one place: ground from the real photo and elevation, sky and
    light for its time of day, the track network, trees and landmarks. */
@@ -61,12 +61,17 @@ export async function buildWorld(level, renderer, onProgress) {
   /* full anisotropic filtering: the photo stays sharp out to the horizon */
   const tIn = canvasTexture(innerC, { aniso: Math.min(16, maxAniso) });
   const tOut = canvasTexture(outerC, { aniso: Math.min(16, maxAniso) });
-  const sat = level.time === 'night' ? 1.0 : 1.15;
+  const sat = level.time === 'night' ? 1.0 : 1.06;
   /* sharper photos streamed in around the train (see neartiles.js) */
   const near = inner.online !== false && !/[?&]nonear/.test(location.search) ? new NearTiles(renderer, inner) : null;
   /* the painted ground up close (?photo shows the plain satellite photo) */
   const paint = !level.snow && inner.online !== false && !/[?&]photo/.test(location.search);
-  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near, paint }), { skirt: 5 });
+  /* where the track runs, so the ground can seat it in a worn shoulder */
+  const mask = trackMask(inner, [net.main], LANE_W + 4.2);
+  /* deserts keep their sand */
+  const dry = { giza: 1, monument: 1, galapagos: 0.35 }[level.id] || 0;
+  const sand = level.id === 'monument' ? 0xd99a6c : 0xe2bd84;
+  const gIn = terrain.mesh(groundMaterial(tIn, { snow: level.snow, sat, near, paint, mask, dry, sand }), { skirt: 5 });
   scene.add(gIn);
 
   const far = new Terrain(outer, outerGround, 160);
@@ -81,7 +86,7 @@ export async function buildWorld(level, renderer, onProgress) {
         far.h[j * n + i] += deep ? -80 : -3;
       }
   }
-  const gOut = far.mesh(groundMaterial(tOut, { snow: level.snow, sat }));
+  const gOut = far.mesh(groundMaterial(tOut, { snow: level.snow, sat, paint, dry, sand }));
   gOut.receiveShadow = false;
   scene.add(gOut);
 
@@ -100,25 +105,23 @@ export async function buildWorld(level, renderer, onProgress) {
   const phi = THREE.MathUtils.degToRad(90 - T.elev), theta = THREE.MathUtils.degToRad(T.az);
   sunDir.setFromSphericalCoords(1, phi, theta);
   let sky = null, stars = null, aurora = null;
+  let fogC = T.fog;
   if (!T.night) {
-    sky = new Sky();
-    sky.scale.setScalar(45000);
-    const u = sky.material.uniforms;
-    u.turbidity.value = T.turb;
-    u.rayleigh.value = T.ray;
-    u.mieCoefficient.value = 0.004;
-    u.mieDirectionalG.value = 0.82;
-    u.sunPosition.value.copy(sunDir);
+    /* the painted sky; the far distance fades into its horizon */
+    sky = makeSkyDome(level.time, sunDir);
     scene.add(sky);
+    const P = sky.userData.palette;
+    fogC = new THREE.Color(P.horizon).lerp(new THREE.Color(P.haze), 0.25).getHex();
   } else {
     scene.background = nightSky();
     stars = makeStars(scene);
     aurora = makeAurora(scene, { x: 0, z: 0 });
   }
-  scene.fog = new THREE.FogExp2(T.fog, T.density);
+  scene.fog = new THREE.FogExp2(fogC, T.night ? T.density : T.density * 2.1);
   if (water) water.material.uniforms.uSun.value.copy(sunDir);
 
-  const hemi = new THREE.HemisphereLight(T.hemiS, T.hemiG, T.hemiI);
+  /* bright, sky-blue fill: stylised shadows stay light and cool, never black */
+  const hemi = new THREE.HemisphereLight(T.hemiS, T.hemiG, T.night ? T.hemiI : T.hemiI * 1.55);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(T.sun, T.sunI);
   sun.position.copy(sunDir).multiplyScalar(300);
@@ -135,11 +138,8 @@ export async function buildWorld(level, renderer, onProgress) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   if (sky) {
-    const s2 = new Sky();
-    s2.scale.setScalar(1000);
-    s2.material.uniforms.turbidity.value = T.turb;
-    s2.material.uniforms.rayleigh.value = T.ray;
-    s2.material.uniforms.sunPosition.value.copy(sunDir);
+    const s2 = makeSkyDome(level.time, sunDir);
+    s2.scale.setScalar(100);
     envScene.add(s2);
   } else {
     envScene.background = new THREE.Color(0x1a2a55);

@@ -127,6 +127,22 @@ Center, where a rocket blasts off as you go by, and gators and flamingos
 wander the tracks), Hawaii, Giza, Monument Valley, Mt Fuji, the
 Swiss Alps, the Galápagos and the northern lights over Tromsø.
 
+### The art style (2.0)
+
+Every place is drawn like a hand-made racing game level, built on the real
+photo and elevation:
+- **Painted sky:** a clean gradient dome (deep blue overhead, bright
+  horizon, warm sun glow) instead of a hazy physical sky; the distance
+  fades into the same horizon colour.
+- **Painted ground:** the photo only decides what goes where, read from a
+  blurred copy so the zones are big and smooth. Meadows sweep between warm
+  and cool greens, deserts are soft sand, steep ground becomes layered
+  sandstone cliffs with cracks and ledges, and the track sits in a gravel
+  bed with a worn dirt shoulder feathering into the grass.
+- **Light:** warm sun, bright sky-blue fill so shadows stay light and cool,
+  and a split-tone grade (cool shadows, warm highlights).
+- **Palms** are chunky ringed trunks with big folded fronds and coconuts.
+
 ## How it's made
 
 - **No Blender.** Every model (bunnies, turtles, trains, animals, stations,

@@ -111,6 +111,10 @@ export class Post {
             g = mix(vec3(lg), g, 1.0 + 0.12 * uPop);
             g = clamp(g, 0.0, 1.0);
             g = mix(g, g * g * (3.0 - 2.0 * g), 0.5 * uPop);
+            /* split tone: cool, clean shadows and warm sunlit highlights */
+            float lt = dot(g, vec3(0.2126, 0.7152, 0.0722));
+            g += uPop * (vec3(-0.025, 0.005, 0.045) * (1.0 - smoothstep(0.05, 0.5, lt)) + vec3(0.035, 0.018, -0.03) * smoothstep(0.45, 0.95, lt));
+            g = clamp(g, 0.0, 1.0);
             gl_FragColor.rgb = g * g;
           }
           #include <colorspace_fragment>
