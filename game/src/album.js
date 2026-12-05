@@ -50,7 +50,7 @@ export class Album {
       b.className = 'snap';
       b.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
       const d = new Date(p.at);
-      b.innerHTML = `<img src="${p.data}" alt=""><span>${p.flag || ''} ${p.name || ''}<small>🛰️ ${p.sat || ''} · ${d.toLocaleDateString()}</small></span>`;
+      b.innerHTML = `<img src="${p.data}" alt=""><span>${p.flag || ''} ${p.name || ''}<small>${p.icon || '🛰️'} ${p.sat || ''} · ${d.toLocaleDateString()}</small></span>`;
       b.onclick = () => {
         const on = !b.classList.contains('big');
         grid.querySelectorAll('.snap.big').forEach((x) => x.classList.remove('big'));

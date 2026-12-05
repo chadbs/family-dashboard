@@ -338,3 +338,40 @@ body.tv #hud .junction .jarrow { width: calc(var(--u) * 7); height: calc(var(--u
   .lever { bottom: calc(var(--u) * 16); }
   .actions { bottom: calc(var(--u) * 16); }
 }
+
+/* ---- space missions: the rocket's round window ---- */
+#space { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; --wr: min(47vh, 44vw); --aim: 21vh; }
+#space.little { --aim: 31vh; }
+#space.on { opacity: 1; visibility: visible; }
+#space .sp-stars { position: absolute; inset: 0; background:
+  radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 82% 12%, #fff 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 30% 82%, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 91% 70%, #fff6c2 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 6% 60%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 70% 92%, #fff 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 22% 40%, #cfe6ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 95% 35%, #fff 50%, transparent 51%),
+  radial-gradient(ellipse at 15% 85%, rgba(140,90,255,.35), transparent 45%), radial-gradient(ellipse at 88% 15%, rgba(60,140,255,.3), transparent 40%), #070b22;
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--wr), #000 calc(var(--wr) + 1px)); mask: radial-gradient(circle at 50% 50%, transparent var(--wr), #000 calc(var(--wr) + 1px)); }
+#space .sp-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--wr) * 2 + 4vh); height: calc(var(--wr) * 2 + 4vh); transform: translate(-50%, -50%); border-radius: 50%; border: 2.2vh solid #c9d3e6; box-shadow: inset 0 0 0 .6vh #8995ad, 0 0 0 .6vh #5b6680, inset 0 0 6vh rgba(120,200,255,.35); background: radial-gradient(circle, transparent 60%, rgba(140,210,255,.12)); }
+#space .sp-aim { position: absolute; left: 50%; top: 50%; width: var(--aim); height: var(--aim); transform: translate(-50%, -50%); border-radius: 50%; border: .6vh dashed rgba(255,255,255,.9); box-shadow: 0 0 0 .4vh rgba(0,0,0,.25); transition: border-color .2s, transform .2s; }
+#space .sp-aim i { position: absolute; left: 50%; top: 50%; width: 2vh; height: 2vh; margin: -1vh; border-radius: 50%; background: rgba(255,255,255,.85); }
+#space.lock .sp-aim { border: .8vh solid #ffd23f; animation: aimLock .45s ease-in-out infinite alternate; }
+@keyframes aimLock { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.08); } }
+#space .sp-top { position: absolute; left: 50%; top: calc(var(--u) * 2); transform: translateX(-50%); display: flex; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * .8) calc(var(--u) * 2.2); border-radius: 99px; background: rgba(10,16,48,.75); color: #fff; font-weight: 700; font-size: calc(var(--u) * 2.4); white-space: nowrap; }
+#space .sp-list { display: flex; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 3.4); }
+#space .sp-list span { opacity: .4; filter: grayscale(1); position: relative; }
+#space .sp-list span.now { opacity: 1; filter: none; animation: callme .5s ease-in-out infinite alternate; }
+#space .sp-list span.got { opacity: 1; filter: none; }
+#space .sp-list span.got::after { content: '✅'; position: absolute; right: -.5em; bottom: -.2em; font-size: .5em; }
+#space .sp-faces { position: absolute; left: calc(var(--u) * 2); bottom: calc(var(--u) * 2); font-size: calc(var(--u) * 6); filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); animation: bob 1.4s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-1vh); } }
+#space .sp-hint { position: absolute; left: 50%; bottom: calc(var(--u) * 3); transform: translateX(-50%); padding: calc(var(--u) * .8) calc(var(--u) * 2.4); border-radius: 99px; background: rgba(10,16,48,.75); color: #fff; font-weight: 700; font-size: calc(var(--u) * 2.6); white-space: nowrap; }
+#space .sp-hint .h1, #space.lock .sp-hint .h0 { display: none; }
+#space.lock .sp-hint .h1 { display: inline; color: #ffd23f; }
+#space button { pointer-events: auto; }
+#space .sp-snap { position: absolute; right: calc(var(--u) * 2); bottom: calc(var(--u) * 3); width: calc(var(--u) * 16); height: calc(var(--u) * 16); border-radius: 50%; border: 0; font-size: calc(var(--u) * 6); background: linear-gradient(180deg, #ffe37a, #ffb000); box-shadow: 0 8px 0 #c77d00, 0 12px 24px rgba(0,0,0,.4); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+#space .sp-snap span { font-size: calc(var(--u) * 2.4); font-weight: 700; color: #7a3d00; }
+#space.lock .sp-snap { animation: callme .4s ease-in-out infinite alternate; }
+#space .sp-arrow { position: absolute; bottom: calc(var(--u) * 14); left: calc(var(--u) * 2); width: calc(var(--u) * 10); height: calc(var(--u) * 10); border-radius: 50%; border: 0; font-size: calc(var(--u) * 4); color: #fff; background: rgba(63,140,255,.85); box-shadow: 0 6px 0 #1f5fc0; }
+#space .sp-arrow.r { left: calc(var(--u) * 14); }
+#space.little .sp-arrow, body.tv #space .sp-arrow { display: none; }
+body.tv #space .sp-snap::after { content: 'OK'; position: absolute; margin-top: calc(var(--u) * 21); font-size: calc(var(--u) * 1.6); color: #fff; }
+body.inspace #hud .hud-top, body.inspace #hud .trip, body.inspace #hud .scout, body.inspace #hud .lever, body.inspace #hud .junction, body.inspace #hud .actions, body.inspace #hud .tvkeys, body.inspace #hud .prompt, body.inspace #hud .skycard, body.inspace #hud .combo { visibility: hidden; }

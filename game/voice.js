@@ -99,6 +99,11 @@ function lines() {
   out.add('Mommy and Daddy give baby a big hug!');
   for (const k of ['bunny', 'turtle', 'giraffe']) out.add(`Look! A ${k} family! Press the button to say hi!`);
   for (const k of ['bunnies', 'turtles', 'giraffes']) out.add(`Hello baby ${k}!`);
+  /* space missions (src/spacetrip.js) */
+  const sp = src('spacetrip.js');
+  const spBlock = sp.slice(sp.indexOf('SPACE_LINES = ['), sp.indexOf('];', sp.indexOf('SPACE_LINES = [')));
+  for (const m of spBlock.matchAll(/^\s*(?:'([^']+)'|"([^"]+)"),/gm)) out.add(m[1] || m[2]);
+  for (const k of ['bunny', 'turtle', 'giraffe']) out.add(`Space mission! The ${k} family wants to go to space!`);
   const NUM = ['zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   for (const goal of new Set(goals)) {
     for (let d = 1; d < goal; d++) {

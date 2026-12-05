@@ -158,12 +158,12 @@ export class HUD {
     const face = { turtle: '🐢', giraffe: '🦒' }[m.kind] || '🐰';
     const who = m.type === 'baby' ? '🍼' + face : face.repeat(Math.min(4, m.members.length));
     const place = (st) => st.place.name.replace(/^the /, '');
-    const dot = (st) => `<span class="dot" style="background:${hex(st.color)}">${st.place.icon}</span>`;
+    const dot = (st) => `<span class="dot" style="background:${hex(st.color)}">${m.type === 'space' && st === m.dest ? '🚀' : st.place.icon}</span>`;
     let html;
     if (m.done) html = `<span class="mk">⭐</span><span class="mt">Mission complete!</span>`;
     else if (m.boarded < m.members.length)
       html = `<span class="mk">${m.type === 'rescue' ? '🆘' : ''}${who}</span><span class="mt">Pick up at</span>${dot(m.from)}<span class="ar">➜</span>${dot(m.dest)}`;
-    else html = `<span class="mk">${who}</span><span class="mt">Going to</span>${dot(m.dest)}<b>${place(m.dest)}</b>`;
+    else html = `<span class="mk">${who}</span><span class="mt">Going to</span>${dot(m.dest)}<b>${m.type === 'space' ? 'Space!' : place(m.dest)}</b>`;
     el.innerHTML = html;
     el.classList.add('on');
     el.classList.remove('bump');

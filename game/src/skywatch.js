@@ -43,7 +43,7 @@ export class SkyWatch {
     this.g = game;
     this.list = ORDER.map((n) => SATS.find((s) => s.name === n)).filter(Boolean);
     this.k = 0;
-    this.next = game.little ? 40 : 34;
+    this.next = game.little ? 150 : 120;
     this.cur = null;
     this.from = new THREE.Vector3();
     this.to = new THREE.Vector3();
@@ -143,10 +143,10 @@ export class SkyWatch {
     const c = this.cur;
     if (!c) {
       this.next -= dt;
-      const busy = g.dwell || (g.satEvent && g.satEvent.phase !== 'idle') || (g.rocket && (g.rocket.state === 'count' || g.rocket.state === 'fly'));
+      const busy = g.dwell || (g.space && g.space.active) || (g.satEvent && g.satEvent.phase !== 'idle') || (g.rocket && (g.rocket.state === 'count' || g.rocket.state === 'fly'));
       if (this.next <= 0 && !busy) {
         this.start();
-        this.next = 60 + Math.random() * 25;
+        this.next = 170 + Math.random() * 60;
       }
       return;
     }

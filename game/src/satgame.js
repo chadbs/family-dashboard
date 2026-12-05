@@ -31,7 +31,7 @@ export class SatEvent {
     scene.add(this.obj);
     this.phase = 'idle';
     this.t = 0;
-    this.next = game.little ? 16 : 26;
+    this.next = Infinity; /* the families take the pictures now (space missions) */
     this.center = new THREE.Vector3();
     this.from = new THREE.Vector3();
     this.to = new THREE.Vector3();

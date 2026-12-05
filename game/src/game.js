@@ -8,6 +8,7 @@ import { input } from './input.js';
 import { rng, clamp, damp, lerp, easeInOut, smooth, PALETTE, STATION_COLORS, STATION_ICONS } from './util.js';
 import { profile as getProfile, save } from './save.js';
 import { SatEvent } from './satgame.js';
+import { SpaceTrip, SPACE_LINES } from './spacetrip.js';
 import { SkyWatch, SKY_LINES, WAVE_LINES, WHERE_LINES } from './skywatch.js';
 import { LANES, LANE_W } from './track.js';
 import { LEVELS } from './levels.js';
@@ -116,6 +117,7 @@ export class Game {
     this.setupDecor();
     this.satEvent = new SatEvent(this);
     this.skyWatch = new SkyWatch(this);
+    this.space = new SpaceTrip(this);
 
     /* camera */
     this.cam = app.camera;
@@ -131,7 +133,7 @@ export class Game {
       const pre = this.little ? ['Here we go! Press the button to jump!', 'Jump! Press the button!', 'Yay! Baby is home with Mommy and Daddy!', 'Mommy and Daddy give baby a big hug!', 'Hello baby bunnies!', 'Hello baby turtles!', 'Hello baby giraffes!'] : ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
       for (const w of what) pre.push(`${w} ahead! Go left!`, `${w} ahead! Go right!`);
       for (const st of this.stations) pre.push(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`, `${COLOR_WORDS[st.colorName]} station! All aboard!`, `${COLOR_WORDS[st.colorName]} station! Everybody off!`);
-      if (this.rocket) pre.push('Rocket launch! Five! Four! Three! Two! One! Blast off!');
+      pre.push(...SPACE_LINES);
       for (const st of this.stations) {
         const P = st.place.name;
         pre.push(`Pick them up at the ${COLOR_WORDS[st.colorName]} station!`, `All aboard! Next stop, ${P}!`, `Mission complete! Have fun at ${P}!`);
@@ -234,7 +236,8 @@ export class Game {
       const roles = seats >= 2 ? ['mom', 'dad'] : ['mom'];
       for (let k = 0; k < kids; k++) roles.push('kid');
       roles.forEach((role, k) => m.members.push(this.spawnPassenger(from.i, { dest, kind, role, seed: seed + k })));
-      if (type === 'trip') {
+      if (type === 'space') this.space.prepare(m);
+      else if (type === 'trip') {
         const sc = makeSuitcase([0xff4d5e, 0x3f8cff, 0xffc928][m.n % 3]);
         sc.position.set(0.9, -1.3, -0.5);
         m.members[1 % m.members.length].obj.add(sc);
@@ -255,8 +258,8 @@ export class Game {
     const K = kind;
     const P = dest.place.name;
     const pick = from === cur ? null : `Pick them up at the ${COLOR_WORDS[from.colorName]} station!`;
-    const intro = type === 'trip' ? `New mission! The ${K} family wants to go to ${P}!` : type === 'rescue' ? `Rescue mission! The ${K} family is stuck in the rain! Go save them!` : `Mission! Baby ${K} is lost! Let's take baby home to Mommy and Daddy!`;
-    this.hud.toast(type === 'rescue' ? 'Rescue mission!' : 'New mission!', type === 'rescue' ? '🆘' : type === 'baby' ? '🍼' : dest.place.icon);
+    const intro = type === 'space' ? `Space mission! The ${K} family wants to go to space!` : type === 'trip' ? `New mission! The ${K} family wants to go to ${P}!` : type === 'rescue' ? `Rescue mission! The ${K} family is stuck in the rain! Go save them!` : `Mission! Baby ${K} is lost! Let's take baby home to Mommy and Daddy!`;
+    this.hud.toast(type === 'rescue' ? 'Rescue mission!' : type === 'space' ? 'Space mission!' : 'New mission!', type === 'rescue' ? '🆘' : type === 'baby' ? '🍼' : type === 'space' ? '🚀' : dest.place.icon);
     setTimeout(() => {
       if (this.state === 'finish' || this.state === 'results') return;
       speak(intro);
@@ -273,7 +276,7 @@ export class Game {
     }
     this.hud.mission(m);
     const P = m.dest.place.name;
-    setTimeout(() => speak(m.type === 'trip' ? `All aboard! Next stop, ${P}!` : m.type === 'rescue' ? 'You saved them! Now let\'s take them home!' : 'Let’s take baby home to Mommy and Daddy!'), 1200);
+    setTimeout(() => speak(m.type === 'space' ? 'All aboard! Next stop, the rocket!' : m.type === 'trip' ? `All aboard! Next stop, ${P}!` : m.type === 'rescue' ? 'You saved them! Now let\'s take them home!' : 'Let’s take baby home to Mommy and Daddy!'), 1200);
   }
 
   /* everyone in a mission is where they wanted to be */
@@ -294,7 +297,7 @@ export class Game {
     this.hud.delivered(this.delivered, this.goal, m.kind);
     this.hud.mission(m);
     const P = m.dest.place.name;
-    const line = m.type === 'trip' ? `Mission complete! Have fun at ${P}!` : m.type === 'rescue' ? 'Home sweet home! Mission complete!' : this.r() < 0.5 ? 'Yay! Baby is home with Mommy and Daddy!' : 'Mommy and Daddy give baby a big hug!';
+    const line = m.type === 'space' ? 'Welcome home, space explorers! Mission complete!' : m.type === 'trip' ? `Mission complete! Have fun at ${P}!` : m.type === 'rescue' ? 'Home sweet home! Mission complete!' : this.r() < 0.5 ? 'Yay! Baby is home with Mommy and Daddy!' : 'Mommy and Daddy give baby a big hug!';
     setTimeout(() => speak(line), 500);
   }
 
@@ -713,6 +716,10 @@ export class Game {
       return;
     }
     if (this.state === 'finish') return;
+    if (this.space.active) {
+      this.space.onAction(a);
+      return;
+    }
     if (this.dwell && this.dwell.phase === 'ready' && (a === 'up' || a === 'ok')) {
       this.depart();
       return;
@@ -900,12 +907,15 @@ export class Game {
     this.updateDecor(dt);
     this.satEvent.update(dt);
     this.skyWatch.update(dt);
+    this.space.update(dt);
     this.cullFar(dt);
     this.updateCamera(dt);
     this.updateStreaks(dt);
     this.fx.update(dt, this.app.viewH);
-    this.world.update(dt, this.t, this.locoPos);
-    if (this.world.near) {
+    const inSpace = this.space.active && this.space.phase === 'orbit';
+    this.world.update(dt, this.t, inSpace ? this.space.focus : this.locoPos);
+    if (inSpace && this.world.near) this.world.near.update(dt, this.space.focus.x, this.space.focus.z);
+    else if (this.world.near) {
       /* sharp photos where the camera looks: a little ahead of the engine */
       const k = this.camMode === 3 ? 10 : 70;
       this.world.near.update(dt, this.locoPos.x + this.locoFwd.x * k, this.locoPos.z + this.locoFwd.z * k);
@@ -1148,7 +1158,7 @@ export class Game {
   updateDwell(dt) {
     const D = this.dwell;
     D.t += dt;
-    if (D.busy) return;
+    if (D.busy || this.space.active) return;
     if (D.wait > 0) {
       D.wait -= dt;
       return;
@@ -1225,6 +1235,32 @@ export class Game {
   }
 
   hopOff(p, st, done) {
+    const pm = p.mission;
+    if (pm && pm.type === 'space' && pm.rocket && st === pm.dest) {
+      /* into the rocket's glass bubble */
+      this.seatFree[p.seat] = true;
+      this.riders = this.riders.filter((x) => x !== p);
+      p.state = 'rocket';
+      const seat = this.space.seatFor(p, pm);
+      if (p.balloon) {
+        const b = p.balloon;
+        this.scene.attach(b);
+        this.floaters = this.floaters || [];
+        this.floaters.push({ o: b, t: 0 });
+        p.balloon = null;
+      }
+      p.obj.userData.rig.mood = 'cheer';
+      this.tween(p.obj, seat, 0.7, 7, () => {
+        p.obj.scale.setScalar(p.spaceScale);
+        p.obj.userData.rig.mood = 'wave';
+        audio.hop();
+        this.addCarrots(1);
+        if (++pm.arrived === pm.members.length) this.space.launch(pm, st);
+        done();
+      });
+      audio.boing();
+      return;
+    }
     this.seatFree[p.seat] = true;
     this.riders = this.riders.filter((x) => x !== p);
     p.state = 'leaving';
@@ -1835,6 +1871,28 @@ export class Game {
 
   /* ---------- camera ---------- */
   updateCamera(dt) {
+    const SP = this.space.active && this.space.pose;
+    if (SP) {
+      /* the space trip flies the camera itself */
+      this.camPos.copy(SP.pos);
+      this.camLook.copy(SP.look);
+      this.cam.position.copy(SP.pos);
+      if (this.shake > 0) {
+        this.shake = Math.max(0, this.shake - dt * 2.2);
+        const k = this.shake * this.shake * 0.9;
+        this.cam.position.x += (Math.random() - 0.5) * k;
+        this.cam.position.y += (Math.random() - 0.5) * k;
+      }
+      this.cam.up.copy(SP.up);
+      this.cam.lookAt(SP.look);
+      this.fov = SP.fov;
+      if (this.cam.near !== 2) this.cam.near = 2;
+      if (Math.abs(this.cam.fov - SP.fov) > 0.01 || this.cam.near !== 2) {
+        this.cam.fov = SP.fov;
+        this.cam.updateProjectionMatrix();
+      }
+      return;
+    }
     const L = this.locoPos, F = this.locoFwd;
     const right = _v1.set(F.z, 0, -F.x); /* left-hand? x/z swap: this is the train's left */
     const sp = Math.abs(this.v);
@@ -2010,6 +2068,7 @@ export class Game {
     this.unsub && this.unsub();
     this.satEvent.dispose();
     this.skyWatch.dispose();
+    this.space.dispose();
     document.body.classList.remove('satcam');
     this.cam.up.set(0, 1, 0);
     this.train.dispose();

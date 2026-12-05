@@ -32,13 +32,25 @@ mission, where to pick the family up and where they're going.
   save them and take them Home.
 - **Lost baby:** a baby needs a ride to Mommy and Daddy, who wait at
   another station.
+- **Space mission 🚀:** a family wants to go to space! Take them to the
+  little bubble rocket behind the next station. They climb into its glass
+  dome, the countdown goes 5-4-3-2-1 and they blast off. Up in space the
+  screen turns into the rocket's round window looking down at the real
+  satellite photo of the place, and the family takes pictures of their
+  friends far below (a picnicking family or two, and your own train). Steer
+  the circle over them with left and right and press the button to snap
+  (Sophie's circle finds them by itself; she just presses the button, or
+  waits a moment). Miss one and the rocket goes round again. The pictures
+  go in the Space Photos album, then a striped parachute brings everyone
+  home.
 
 The level starts right at the first family's station, and each new
 mission starts at the station you're already at (rescues send you racing
 up the line first), so there's no empty driving. Finish every mission (3
 to 5 a place) to win.
 
-**Sky Watch.** Every minute or so a real satellite flies over the line:
+**Sky Watch.** Every few minutes (it used to be every minute; 2.4 made it
+rarer) a real satellite flies over the line:
 the Space Station first, then Vantor's WorldView-3 (the kind of camera
 satellite that took the photos the ground is made from), Tiangong, Hubble
 and more. A picture card (no reading needed) shows the satellite and the
@@ -99,11 +111,10 @@ Carrots buy paint, chimneys, extra cars and more in the Train Shed.
     how high up and how fast. The answer is also read aloud.
   - Checked against a live ISS position service, the positions were within
     about 12 km.
-- **"Say cheese!"** In every level a camera satellite comes over and shines a
-  light on the track ahead. Drive into the light and toot. The satellite
-  takes a real top-down picture of your train, and you earn 10 carrots.
-  Little engineers just roll into the light. The pictures go into
-  **📸 Photos**, the Space Photos album on the map screen.
+- **Space Photos.** The pictures the families take on space missions go
+  into **📸 Photos**, the album on the map screen. (Until 2.4 a camera
+  satellite came over every level to photograph the train; space missions
+  replaced that.)
 - **Satellite view camera.** Press the camera button until it says
   "Satellite view" to drive from straight above, with a viewfinder and live
   coordinates.

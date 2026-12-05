@@ -30,7 +30,7 @@ export function placesFor(n, rnd) {
 
 /* Which missions a level plays, in order. */
 export function missionPlan(count, little) {
-  const seq = little ? ['baby', 'trip', 'baby', 'trip'] : ['trip', 'rescue', 'baby', 'trip', 'rescue', 'baby'];
+  const seq = little ? ['baby', 'space', 'trip', 'baby', 'space'] : ['trip', 'space', 'rescue', 'baby', 'space', 'trip'];
   return seq.slice(0, count);
 }
 
