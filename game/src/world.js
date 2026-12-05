@@ -58,14 +58,31 @@ export async function buildWorld(level, renderer, onProgress) {
   terrain.carve(net.lanes, pads);
 
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  /* full anisotropic filtering: the photo stays sharp out to the horizon */
-  const tIn = canvasTexture(innerC, { aniso: Math.min(16, maxAniso) });
-  const tOut = canvasTexture(outerC, { aniso: Math.min(16, maxAniso) });
+  const tvBox = /BunnyExpressTV|SHIELD|Android TV|AFT|BRAVIA|GoogleTV/i.test(navigator.userAgent);
+  /* Full anisotropic filtering keeps the photo sharp out to the horizon.
+     The TV gets less map data: the photo at most 2048 px (it mostly only
+     says where grass and roads go under the painted ground) and 4x
+     filtering, since the ground fills most of the screen every frame. */
+  const shrink = (c, max) => {
+    if (!tvBox || c.width <= max) return c;
+    const d = document.createElement('canvas');
+    d.width = d.height = max;
+    d.getContext('2d').drawImage(c, 0, 0, max, max);
+    return d;
+  };
+  const an = Math.min(tvBox ? 4 : 16, maxAniso);
+  const tIn = canvasTexture(shrink(innerC, 2048), { aniso: an });
+  const tOut = canvasTexture(shrink(outerC, 1024), { aniso: an });
   const sat = level.time === 'night' ? 1.0 : 1.06;
-  /* sharper photos streamed in around the train (see neartiles.js) */
-  const near = inner.online !== false && !/[?&]nonear/.test(location.search) ? new NearTiles(renderer, inner) : null;
   /* the painted ground up close (?photo shows the plain satellite photo) */
   const paint = !level.snow && inner.online !== false && !/[?&]photo/.test(location.search);
+  /* Sharper photos streamed in around the train (see neartiles.js). Only
+     where the plain photo shows up close (snow, ?photo) and never on the
+     TV: under the painted ground they added almost nothing, and every
+     tile meant a picture decode plus rebuilding a 2048x2048 texture's
+     mipmaps mid-drive, which showed up as hitches. */
+  const wantNear = /[?&]near\b/.test(location.search) || (!paint && !tvBox && !/[?&]nonear/.test(location.search));
+  const near = inner.online !== false && wantNear ? new NearTiles(renderer, inner) : null;
   /* where the track runs, so the ground can seat it in a worn shoulder */
   const mask = trackMask(inner, [net.main], LANE_W + 4.2);
   /* deserts keep their sand */

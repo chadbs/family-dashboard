@@ -216,6 +216,13 @@ photo and elevation:
 - **Longer trips:** a rainbow tunnel only appears on trips over 1,450 m,
   and it comes out 1,050 m (Sophie: 880 m) before the station, so a trip
   is about a minute of driving.
+- **Less map data (2.8):** the extra-sharp satellite tiles that streamed in
+  around the train are off when the painted ground is on, and always off
+  on the TV. They barely showed under the paint, and each one cost a
+  picture decode plus rebuilding a 2048x2048 texture mid-drive. On the TV
+  the ground photo is also capped at 2048 px (far land 1024 px) with 4x
+  instead of 16x filtering. Add `?near` to the address to bring the tiles
+  back.
 - The Shield app now copies the game's `[perf]` lines and errors to adb
   logcat (tag `BunnyExpress`): `adb logcat -s BunnyExpress`. The line now
   also shows the anti-aliasing and the number of lines drawn.
