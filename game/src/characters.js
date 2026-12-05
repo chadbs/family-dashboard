@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bake } from './bake.js';
-import { toy as flatToy, mesh, roundedBox, canvas, canvasTexture, rng, addRim } from './util.js';
+import { toy as flatToy, mesh, roundedBox, canvas, canvasTexture, rng, addRim, shiny } from './util.js';
 
 /* Bunnies, turtles and the animals that wander onto the line. All built from
    soft primitives and animated in code (no rigs), so they squash, hop,
@@ -21,7 +21,7 @@ function toy(color, { rough = 0.42, metal = 0, emissive = 0 } = {}) {
     /* keep white fur off pure white so the bloom doesn't make it glow */
     const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
     if (soft && lum > 0.8) c.multiplyScalar(0.86);
-    m = new THREE.MeshPhysicalMaterial({
+    m = shiny({
       color: c,
       roughness: soft ? Math.min(0.85, rough) : rough,
       metalness: metal,

@@ -120,6 +120,17 @@ export function roundedBox(w, h, d, r = 0.2, seg = 3) {
   return geo;
 }
 
+/* Graphics tier. On the TV box (and weak phones) the shiny extras
+   (clearcoat, velvet sheen) cost more than they show, so "lite" swaps
+   them for the plain standard material: same colours, far cheaper. */
+export const GFX = { lite: false };
+export function shiny(params) {
+  if (!GFX.lite) return new THREE.MeshPhysicalMaterial(params);
+  const p = { ...params };
+  for (const k of ['sheen', 'sheenRoughness', 'sheenColor', 'clearcoat', 'clearcoatRoughness']) delete p[k];
+  return new THREE.MeshStandardMaterial(p);
+}
+
 const matCache = new Map();
 /* Toy-plastic material, shared by colour. */
 export function toy(color, { rough = 0.42, metal = 0, emissive = 0, flat = false } = {}) {

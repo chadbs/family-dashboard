@@ -9,7 +9,7 @@ import { input } from './input.js';
 import { audio, speak } from './audio.js';
 import { loadEarth, postcardUrl } from './geo.js';
 import { PROFILES, profile as getProfile, save, settings, totalStars, lastProfile, setLastProfile } from './save.js';
-import { hex, wait } from './util.js';
+import { hex, wait, GFX } from './util.js';
 import { refreshTLEs, SATS } from './orbits.js';
 import { Album } from './album.js';
 import { Post } from './post.js';
@@ -38,6 +38,10 @@ class App {
     R.shadowMap.type = THREE.PCFShadowMap;
     const lowGPU = isTV || /Mali|Adreno \(TM\) [1-5]/i.test(this.gpuName());
     R.userData = { quality: lowGPU ? 'low' : 'high' };
+    /* the TV gets the cheap materials so it can keep full resolution and
+       the colour grade, which matter far more on a big screen */
+    GFX.lite = lowGPU || /[?&]lite/.test(location.search);
+    this.minScale = lowGPU ? 0.8 : 0.6;
     this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.scale = 1;
     this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
@@ -570,22 +574,27 @@ class App {
     else this.renderer.render(scene, camera);
   }
 
-  /* Keep it smooth: render fewer pixels when frames are slow. */
+  /* Keep it smooth without going blurry or flat: first drop the glow
+     (keeping the colour grade), then a little resolution (the sharpening
+     keeps it crisp), and only as a last resort the colour pass itself. */
   adapt(dt) {
     this.frames.push(dt);
     if (this.frames.length < 45) return;
     const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
     this.frames.length = 0;
+    const P = this.post;
     let s = this.scale;
-    /* first a little resolution, then the glow, then more resolution;
-       never smoothness. The sharpening keeps a lowered resolution crisp. */
-    if (avg > 1 / 45 && s <= 0.8 && this.post.on && this.mode === 'level') {
-      this.post.on = false;
-      this.slowStrikes = 0;
-      return;
-    }
-    if (avg > 1 / 45 && s > 0.6) s = Math.max(0.6, s - 0.1);
-    else if (avg < 1 / 58 && s < 1) s = Math.min(1, s + 0.05);
+    if (avg > 1 / 45 && this.mode === 'level') {
+      if (P.on && P.bloom) {
+        P.bloom = false;
+        return;
+      }
+      if (s > this.minScale) s = Math.max(this.minScale, s - 0.1);
+      else if (P.on && avg > 1 / 32) {
+        P.on = false;
+        return;
+      }
+    } else if (avg < 1 / 58 && s < 1) s = Math.min(1, s + 0.05);
     if (s !== this.scale) {
       this.scale = s;
       this.resize();

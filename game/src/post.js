@@ -14,6 +14,7 @@ export class Post {
   constructor(renderer, { samples = 4 } = {}) {
     this.R = renderer;
     this.on = true;
+    this.bloom = true; /* the glow can be dropped alone, keeping the colour grade */
     this.strength = 0.55;
     this.threshold = 0.82;
     this.vignette = 0.28;
@@ -149,6 +150,16 @@ export class Post {
     const prevAuto = R.autoClear;
     R.setRenderTarget(this.rt);
     R.render(scene, camera);
+    const F = this.final.uniforms;
+    if (!this.bloom) {
+      F.tScene.value = this.rt.texture;
+      F.tBloom.value = this.mips[0].texture;
+      F.uStrength.value = 0;
+      F.uVig.value = this.vignette;
+      this.pass(this.final, null);
+      R.autoClear = prevAuto;
+      return;
+    }
     /* bloom */
     const B = this.bright.uniforms;
     B.tSrc.value = this.rt.texture;
@@ -172,7 +183,6 @@ export class Post {
     this.up.uniforms.uTexel.value.set(1 / this.ups[1].width, 1 / this.ups[1].height);
     this.pass(this.up, this.ups[0]);
     /* final */
-    const F = this.final.uniforms;
     F.tScene.value = this.rt.texture;
     F.tBloom.value = this.ups[0].texture;
     F.uStrength.value = this.strength;

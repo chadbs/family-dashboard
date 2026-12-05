@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bake } from './bake.js';
-import { toy, mesh, roundedBox, canvas, canvasTexture, rng, softDot, PALETTE, hex, addRim } from './util.js';
+import { toy, mesh, roundedBox, canvas, canvasTexture, rng, softDot, PALETTE, hex, addRim, shiny } from './util.js';
 
 /* ---------- trees ---------- */
 
@@ -397,55 +397,80 @@ export function makeSignal() {
 export class CarrotField {
   constructor(scene, max) {
     this.max = max;
-    /* a proper carrot: a round-shouldered, ridged root that tapers to a
-       point, with a crown of leafy fronds. Real geometry, no glow sprites,
-       so it stays crisp at any distance. */
+    /* A big, unmistakable cartoon carrot: a fat bright-orange root with
+       dark growth lines, a bushy crown of three-lobed green leaves, and a
+       bold dark outline round both (an "inverted hull") so its shape reads
+       from across the room on a TV. */
     const prof = [];
-    const N = 14;
+    const N = 40;
     for (let i = 0; i <= N; i++) {
       const t = i / N; /* 0 = tip, 1 = shoulder */
-      const r = 0.82 * Math.pow(Math.sin((t * Math.PI) / 2), 0.75) * (t > 0.92 ? 1 - (t - 0.92) * 4 : 1);
-      prof.push(new THREE.Vector2(Math.max(0.02, r), -1.6 + t * 3.1));
+      const r = 0.95 * Math.pow(Math.sin((t * Math.PI) / 2), 0.65) * (t > 0.9 ? 1 - Math.pow((t - 0.9) * 10, 2) * 0.35 : 1);
+      prof.push(new THREE.Vector2(Math.max(0.03, r), -1.7 + t * 3.2));
     }
-    prof.push(new THREE.Vector2(0.001, 1.55));
-    const body = new THREE.LatheGeometry(prof, 28);
+    prof.push(new THREE.Vector2(0.001, 1.52));
+    const body = new THREE.LatheGeometry(prof, 24);
     {
-      /* shallow growth rings, and a warm two-tone from tip to shoulder */
       const pos = body.attributes.position, col = [];
       const c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i), x = pos.getX(i), z = pos.getZ(i);
-        const ring = 1 - 0.07 * Math.pow(Math.abs(Math.sin(y * 5.3 + Math.atan2(z, x) * 0.5)), 6);
-        pos.setX(i, x * ring);
-        pos.setZ(i, z * ring);
-        const k = (y + 1.6) / 3.1;
-        c.setRGB(1.0, 0.36 + 0.16 * k, 0.04 + 0.03 * k).multiplyScalar(0.92 + 0.08 * ring);
+        const y = pos.getY(i);
+        const k = (y + 1.7) / 3.2;
+        /* three dark rings across the root */
+        const ring = Math.max(0, 1 - Math.abs(((y + 1.7) * 1.25) % 1 - 0.5) * 9);
+        c.setRGB(0.95, 0.22 + 0.1 * k, 0.01).multiplyScalar(1 - 0.45 * ring * (k < 0.92 ? 1 : 0));
         col.push(c.r, c.g, c.b);
       }
       body.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       body.computeVertexNormals();
     }
-    const fronds = [];
-    for (let i = 0; i < 5; i++) {
-      const leaf = new THREE.CapsuleGeometry(0.16, 1.1, 4, 8);
-      leaf.scale(1.4, 1, 0.45);
-      leaf.translate(0, 0.75, 0);
-      leaf.rotateZ(0.35 + (i % 2) * 0.15);
-      leaf.rotateY((i / 5) * Math.PI * 2);
-      leaf.translate(0, 1.45, 0);
-      fronds.push(leaf);
+    /* leaves: three fat stalks, each ending in a round leafy puff */
+    const parts = [];
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2;
+      const tilt = 0.42;
+      const stalk = new THREE.CylinderGeometry(0.11, 0.15, 1.3, 7);
+      stalk.translate(0, 0.65, 0);
+      stalk.rotateZ(tilt);
+      stalk.rotateY(ang);
+      stalk.translate(0, 1.4, 0);
+      parts.push(stalk);
+      for (const [h, r, o] of [[1.3, 0.33, 0], [0.95, 0.26, 0.24], [1.0, 0.26, -0.24]]) {
+        const puff = new THREE.IcosahedronGeometry(r, 1);
+        puff.scale(1, 1.25, 0.7);
+        puff.translate(o, h, 0);
+        puff.rotateZ(tilt);
+        puff.rotateY(ang);
+        puff.translate(0, 1.4, 0);
+        parts.push(puff);
+      }
     }
-    const stem = new THREE.CylinderGeometry(0.12, 0.18, 0.5, 8);
-    stem.translate(0, 1.6, 0);
-    fronds.push(stem);
-    const leaves = mergeGeos(fronds);
-    const bodyMat = addRim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25, emissive: 0xff5a00, emissiveIntensity: 0.12 }), 0.6, 0xffe2b0);
-    const leafMat = addRim(new THREE.MeshStandardMaterial({ color: 0x35c447, roughness: 0.45 }), 0.5, 0xd8ffb0);
-    this.bodyM = new THREE.InstancedMesh(body, bodyMat, max);
-    this.leafM = new THREE.InstancedMesh(leaves, leafMat, max);
-    this.bodyM.castShadow = true;
-    this.leafM.castShadow = true;
-    scene.add(this.bodyM, this.leafM);
+    const leaves = mergeGeos(parts);
+    const hull = (g, w) => {
+      /* a slightly fatter copy pushed out along the normals, drawn
+         back-face only: a cartoon outline that costs one cheap pass */
+      const h = g.clone();
+      const p = h.attributes.position, n = h.attributes.normal;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * w, p.getY(i) + n.getY(i) * w, p.getZ(i) + n.getZ(i) * w);
+      h.deleteAttribute('color');
+      return h;
+    };
+    const bodyMat = addRim(shiny({ vertexColors: true, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3, emissive: 0xff4a00, emissiveIntensity: 0.07 }), 0.35, 0xffd0a0);
+    const leafMat = addRim(new THREE.MeshStandardMaterial({ color: 0x2a9e2e, roughness: 0.6, emissive: 0x0f4a0a, emissiveIntensity: 0.2, flatShading: true }), 0.3, 0xd0ffa0);
+    const lineB = new THREE.MeshBasicMaterial({ color: 0x4a1c00, side: THREE.BackSide });
+    const lineL = new THREE.MeshBasicMaterial({ color: 0x0b3a0e, side: THREE.BackSide });
+    this.meshes = [
+      new THREE.InstancedMesh(body, bodyMat, max),
+      new THREE.InstancedMesh(leaves, leafMat, max),
+      new THREE.InstancedMesh(hull(body, 0.11), lineB, max),
+      new THREE.InstancedMesh(hull(leaves, 0.09), lineL, max),
+    ];
+    this.meshes.forEach((m, i) => {
+      m.castShadow = i < 2;
+      m.frustumCulled = false;
+      scene.add(m);
+    });
+    this.size = 1.5;
     this.items = [];
     this.m4 = new THREE.Matrix4();
     this.q = new THREE.Quaternion();
@@ -472,18 +497,17 @@ export class CarrotField {
         continue;
       }
       c.pop = Math.min(1, (c.pop ?? 1) + dt * 3);
-      const sc = c.pop * (1 + Math.sin(c.t * 5) * 0.06);
-      this.e.set(0.35, c.t * 2.2, 0);
+      const sc = this.size * c.pop * (1 + Math.sin(c.t * 5) * 0.05);
+      this.e.set(0.22, c.t * 1.8, Math.sin(c.t * 2.2) * 0.12);
       this.q.setFromEuler(this.e);
-      this.m4.compose(this.p.set(c.x, c.y + Math.sin(c.t * 2.5) * 0.5, c.z), this.q, this.s.set(sc, sc, sc));
-      this.bodyM.setMatrixAt(n, this.m4);
-      this.leafM.setMatrixAt(n, this.m4);
+      this.m4.compose(this.p.set(c.x, c.y + 0.6 + Math.sin(c.t * 2.5) * 0.45, c.z), this.q, this.s.set(sc, sc, sc));
+      for (const m of this.meshes) m.setMatrixAt(n, this.m4);
       n++;
     }
-    this.bodyM.count = n;
-    this.leafM.count = n;
-    this.bodyM.instanceMatrix.needsUpdate = true;
-    this.leafM.instanceMatrix.needsUpdate = true;
+    for (const m of this.meshes) {
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+    }
   }
 }
 
