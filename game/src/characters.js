@@ -348,6 +348,186 @@ export function makeTurtle({ skin = 0x8fd46b, shell = SHELLS[0], size = 1, seed 
   return root;
 }
 
+/* ---------- giraffe ---------- */
+/* A chubby, upright cartoon giraffe to match the bunnies and turtles: a
+   long spotted neck, little horns with round tips, big eyes, a soft muzzle,
+   a mane and a tufted tail. Mommy has a bow, Daddy a scarf. */
+export function makeGiraffe({ size = 1, seed = 1, hat = null, scarf = null } = {}) {
+  const r = rng(seed);
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const skinM = toy(0xffcf5a, { rough: 0.65 });
+  const spotM = toy(0xd9822b, { rough: 0.7 });
+  const creamM = toy(0xfff0cc, { rough: 0.7 });
+  const hoofM = toy(0x6b4426, { rough: 0.6 });
+  const maneM = toy(0xb8601f, { rough: 0.8 });
+  const torso = mesh(G('gtorso', () => S(0.62)), skinM);
+  torso.scale.set(1, 1.15, 0.88);
+  torso.position.y = 1.0;
+  body.add(torso);
+  const belly = mesh(G('gbelly', () => S(0.42)), creamM);
+  belly.scale.set(1, 1.2, 0.5);
+  belly.position.set(0, 0.95, 0.38);
+  body.add(belly);
+  /* the neck, leaning forward a touch */
+  const neck = new THREE.Group();
+  neck.position.set(0, 1.45, 0.05);
+  neck.rotation.x = 0.12;
+  body.add(neck);
+  const nk = mesh(G('gneck', () => new THREE.CapsuleGeometry(0.25, 1.35, 6, 14)), skinM);
+  nk.position.y = 0.75;
+  neck.add(nk);
+  for (let i = 0; i < 6; i++) {
+    const m = mesh(G('gmane', () => S(0.11, 10, 8)), maneM, { cast: false });
+    m.position.set(0, 0.25 + i * 0.27, -0.24);
+    m.scale.set(0.8, 1.2, 1);
+    neck.add(m);
+  }
+  /* spots: little flattened patches stuck on the body and neck */
+  const spot = (parent, x, y, z, nx, nz, sz) => {
+    const sp = mesh(G('gspot', () => S(0.12, 10, 8)), spotM, { cast: false });
+    sp.position.set(x, y, z);
+    sp.scale.set(sz, sz * (0.8 + r() * 0.4), 0.3);
+    sp.lookAt(x + nx, y, z + nz);
+    parent.add(sp);
+  };
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + r() * 0.4;
+    if (Math.abs(Math.sin(a)) > 0.92 && Math.cos(a) > 0) continue; /* keep the belly clear */
+    const y = 0.75 + r() * 0.55;
+    const k = Math.sqrt(Math.max(0, 1 - Math.pow((y - 1.0) / 0.72, 2)));
+    const x = Math.sin(a) * 0.62 * k * 1.0, z = Math.cos(a) * 0.62 * k * 0.88;
+    if (z > 0.25 && Math.abs(x) < 0.32) continue;
+    spot(body, x * 1.01, y, z * 1.01, x, z, 0.9 + r() * 0.5);
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + r();
+    const y = 0.3 + i * 0.2;
+    spot(neck, Math.sin(a) * 0.25, y, Math.cos(a) * 0.25, Math.sin(a), Math.cos(a), 0.6 + r() * 0.3);
+  }
+  /* head on top of the neck */
+  const head = new THREE.Group();
+  head.position.y = 1.65;
+  neck.add(head);
+  const skull = mesh(G('ghead', () => S(0.5, 22, 16)), skinM);
+  skull.scale.set(1, 0.92, 1.05);
+  head.add(skull);
+  const muzzle = mesh(G('gmuz', () => S(0.34, 18, 12)), creamM);
+  muzzle.scale.set(1.15, 0.8, 0.9);
+  muzzle.position.set(0, -0.16, 0.36);
+  head.add(muzzle);
+  for (const sx of [-1, 1]) {
+    const n = mesh(G('gnose', () => S(0.045, 8, 6)), hoofM, { cast: false });
+    n.position.set(0.1 * sx, -0.08, 0.66);
+    head.add(n);
+  }
+  const eyes = [eye(head, -0.2, 0.12, 0.38, 1.05), eye(head, 0.2, 0.12, 0.38, 1.05)];
+  const smile = mesh(G('smile', () => new THREE.TorusGeometry(0.16, 0.035, 6, 14, Math.PI)), toy(0x5a3418), { cast: false });
+  smile.rotation.z = Math.PI;
+  smile.scale.setScalar(0.8);
+  smile.position.set(0, -0.26, 0.6);
+  head.add(smile);
+  for (const sx of [-1, 1]) {
+    const blush = mesh(G('blush', () => S(0.12, 10, 8)), toy(0xff8fb1, { rough: 0.9 }), { cast: false });
+    blush.scale.set(1, 0.6, 0.3);
+    blush.position.set(0.33 * sx, -0.06, 0.37);
+    head.add(blush);
+    /* horns with round tips */
+    const h = mesh(G('ghorn', () => new THREE.CylinderGeometry(0.06, 0.08, 0.38, 8)), skinM, { cast: false });
+    h.position.set(0.16 * sx, 0.52, -0.05);
+    h.rotation.z = -0.15 * sx;
+    head.add(h);
+    const tip = mesh(G('ghtip', () => S(0.1, 10, 8)), maneM, { cast: false });
+    tip.position.set(0.19 * sx, 0.72, -0.05);
+    head.add(tip);
+  }
+  const ears = [];
+  for (const sx of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.42 * sx, 0.3, -0.05);
+    const e = mesh(G('gear', () => S(0.16, 12, 8)), skinM, { cast: false });
+    e.scale.set(1.5, 0.6, 0.8);
+    e.position.x = 0.12 * sx;
+    pivot.add(e);
+    const ein = mesh(G('gearin', () => S(0.1, 10, 8)), toy(0xffb3c6, { rough: 0.8 }), { cast: false });
+    ein.scale.set(1.5, 0.5, 0.5);
+    ein.position.set(0.14 * sx, 0, 0.06);
+    pivot.add(ein);
+    head.add(pivot);
+    ears.push(pivot);
+  }
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.58 * sx, 1.35, 0.12);
+    const arm = mesh(G('garm', () => new THREE.CapsuleGeometry(0.13, 0.45, 4, 8)), skinM);
+    arm.position.y = -0.3;
+    pivot.add(arm);
+    const hoof = mesh(G('ghoof', () => S(0.15, 10, 8)), hoofM, { cast: false });
+    hoof.position.y = -0.62;
+    hoof.scale.set(1, 0.7, 1);
+    pivot.add(hoof);
+    pivot.rotation.z = 0.4 * sx;
+    body.add(pivot);
+    arms.push(pivot);
+  }
+  const feet = [];
+  for (const sx of [-1, 1]) {
+    const leg = mesh(G('gleg', () => new THREE.CapsuleGeometry(0.15, 0.3, 4, 8)), skinM);
+    leg.position.set(0.28 * sx, 0.38, 0.05);
+    body.add(leg);
+    const f = mesh(G('gfoot', () => S(0.22)), hoofM);
+    f.scale.set(1, 0.6, 1.2);
+    f.position.set(0.28 * sx, 0.12, 0.12);
+    body.add(f);
+    feet.push(f);
+  }
+  /* tail with a tuft */
+  const tail = mesh(G('gtail', () => new THREE.CylinderGeometry(0.035, 0.05, 0.6, 6)), skinM, { cast: false });
+  tail.position.set(0, 0.9, -0.62);
+  tail.rotation.x = 0.6;
+  body.add(tail);
+  const tuft = mesh(G('gtuft', () => S(0.11, 10, 8)), maneM, { cast: false });
+  tuft.position.set(0, 0.66, -0.8);
+  body.add(tuft);
+  if (hat === 'bow') {
+    const bow = new THREE.Group();
+    for (const sx of [-1, 1]) {
+      const b = mesh(G('bow', () => new THREE.ConeGeometry(0.22, 0.4, 10)), toy(0xff4f8b));
+      b.rotation.z = (Math.PI / 2) * sx;
+      b.position.x = 0.2 * sx;
+      bow.add(b);
+    }
+    const knot = mesh(G('bowknot', () => S(0.09, 10, 8)), toy(0xff4f8b));
+    bow.add(knot);
+    bow.position.set(0, 0.55, 0.18);
+    bow.scale.setScalar(0.8);
+    head.add(bow);
+  }
+  if (scarf) {
+    const sc = mesh(G('gscarf', () => new THREE.TorusGeometry(0.3, 0.1, 8, 18)), toy(scarf, { rough: 0.8 }));
+    sc.rotation.x = Math.PI / 2;
+    sc.position.y = 0.2;
+    neck.add(sc);
+  }
+  root.scale.setScalar(size);
+  root.userData.rig = { kind: 'giraffe', body, head, ears, arms, eyes, feet, t: r() * 10, blink: 2 + r() * 3, mood: 'idle', moodT: 0 };
+  bake(root);
+  return root;
+}
+
+/* One member of a family of any kind: mom (bow), dad (hat or scarf),
+   kid or baby (small). */
+export function makeFamilyMember(kind, role, seed, size = 1) {
+  const furs = [FUR.white, FUR.cream, FUR.brown, FUR.grey, FUR.pink, FUR.choc];
+  const fam = Math.floor(seed / 5);
+  const hat = role === 'mom' ? 'bow' : role === 'dad' ? (kind === 'turtle' ? 'sun' : null) : ['flower', null][seed % 2];
+  if (kind === 'turtle') return makeTurtle({ shell: SHELLS[(fam + (role === 'dad' ? 1 : 0)) % SHELLS.length], seed, hat, size });
+  if (kind === 'giraffe') return makeGiraffe({ seed, size: size * (role === 'mom' || role === 'dad' ? 0.95 : 1), hat: role === 'mom' ? 'bow' : null, scarf: role === 'dad' ? 0x3f8cff : null });
+  return makeBunny({ fur: furs[(fam + (role === 'dad' ? 2 : 0)) % furs.length], seed, hat, scarf: role === 'dad' ? 0x3f8cff : null, size });
+}
+
 /* Animate a bunny/turtle rig. mood: idle | wave | cheer | ride | hop | sit */
 export function animateRig(obj, dt) {
   const R = obj.userData.rig;

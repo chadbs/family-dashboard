@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Train } from './train.js';
 import { FX } from './fx.js';
-import { makeBunny, makeTurtle, makeBalloon, makeAnimal, animateRig, animateAnimal, makeAlert, FUR, SHELLS } from './characters.js';
+import { makeBunny, makeTurtle, makeGiraffe, makeFamilyMember, makeBalloon, makeAnimal, animateRig, animateAnimal, makeAlert, FUR, SHELLS } from './characters.js';
 import { makeStation, makeSignal, CarrotField } from './scenery.js';
 import { audio, speak, preloadSpeech } from './audio.js';
 import { input } from './input.js';
@@ -128,16 +128,16 @@ export class Game {
     /* have this place's voice lines ready before they are needed */
     {
       const what = [...Object.values(HAZARD_INFO).map((x) => x.say), ...level.animals.map((x) => `A ${x}`)];
-      const pre = this.little ? ['Here we go! Press the button to jump!', 'Jump! Press the button!', 'Yay! Baby is home with Mommy and Daddy!', 'Mommy and Daddy give baby a big hug!', 'Hello baby bunnies!', 'Hello baby turtles!'] : ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
+      const pre = this.little ? ['Here we go! Press the button to jump!', 'Jump! Press the button!', 'Yay! Baby is home with Mommy and Daddy!', 'Mommy and Daddy give baby a big hug!', 'Hello baby bunnies!', 'Hello baby turtles!', 'Hello baby giraffes!'] : ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
       for (const w of what) pre.push(`${w} ahead! Go left!`, `${w} ahead! Go right!`);
       for (const st of this.stations) pre.push(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`, `${COLOR_WORDS[st.colorName]} station! All aboard!`, `${COLOR_WORDS[st.colorName]} station! Everybody off!`);
       if (this.rocket) pre.push('Rocket launch! Five! Four! Three! Two! One! Blast off!');
       for (const st of this.stations) {
         const P = st.place.name;
         pre.push(`Pick them up at the ${COLOR_WORDS[st.colorName]} station!`, `All aboard! Next stop, ${P}!`, `Mission complete! Have fun at ${P}!`);
-        for (const k of ['bunny', 'turtle']) pre.push(`New mission! The ${k} family wants to go to ${P}!`);
+        for (const k of ['bunny', 'turtle', 'giraffe']) pre.push(`New mission! The ${k} family wants to go to ${P}!`);
       }
-      for (const k of ['bunny', 'turtle']) pre.push(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`, `Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
+      for (const k of ['bunny', 'turtle', 'giraffe']) pre.push(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`, `Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
       pre.push('Animals on every track! Toot toot!', 'Almost there! Hold on, we are coming!', 'Almost there! Keep going!');
       pre.push('You saved them! Now let\'s take them home!', 'Home sweet home! Mission complete!', ...SKY_LINES, ...WAVE_LINES, ...WHERE_LINES);
       preloadSpeech(pre);
@@ -201,7 +201,7 @@ export class Game {
   /* ---------- missions ---------- */
   startMission(cur, first = false) {
     let type = this.plan[this.missionN % this.plan.length];
-    const kind = this.missionN % 2 === 0 ? 'bunny' : 'turtle';
+    const kind = ['bunny', 'turtle', 'giraffe'][this.missionN % 3];
     const S = this.stations;
     const home = S.find((s) => s.place.home) || S[0];
     /* the next station along the line from arc length s (excluding one) */
@@ -300,27 +300,20 @@ export class Game {
 
   spawnPassenger(stIdx, { dest, kind = 'bunny', role = 'kid', seed = 1 } = {}) {
     const st = this.stations[stIdx];
-    const isTurtle = kind === 'turtle';
-    const furs = [FUR.white, FUR.cream, FUR.brown, FUR.grey, FUR.pink, FUR.choc];
-    /* one fur colour per family, so they look like they belong together */
-    const fam = Math.floor(seed / 5);
-    const hat = role === 'mom' ? 'bow' : role === 'dad' ? (isTurtle ? 'sun' : null) : ['flower', null][seed % 2];
-    const obj = isTurtle
-      ? makeTurtle({ shell: SHELLS[(fam + (role === 'dad' ? 1 : 0)) % SHELLS.length], seed, hat })
-      : makeBunny({ fur: furs[(fam + (role === 'dad' ? 2 : 0)) % furs.length], seed, hat, scarf: role === 'dad' ? 0x3f8cff : null });
+    const obj = makeFamilyMember(kind, role, seed);
     const small = role === 'baby' || role === 'kid';
     const balloon = makeBalloon(dest.color);
     balloon.position.set(0.75, 1.3, 0.25);
     obj.add(balloon);
     obj.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    const p = { obj, balloon, kind: isTurtle ? 'turtle' : 'bunny', dest, from: st, state: 'waiting', seat: -1, role, size: small ? 0.6 : 1 };
+    const p = { obj, balloon, kind, dest, from: st, state: 'waiting', seat: -1, role, size: small ? 0.6 : 1 };
     if (role === 'baby') {
       p.baby = true;
       p.size = 0.6;
       /* Mommy and Daddy wait at the station the baby is going to */
       const slot = (dest.parentSlot = ((dest.parentSlot || 0) + 1) % 3);
-      const mom = isTurtle ? makeTurtle({ shell: SHELLS[(seed + 1) % SHELLS.length], seed: seed + 100, hat: 'bow', size: 1.15 }) : makeBunny({ fur: furs[seed % furs.length], seed: seed + 100, hat: 'bow', size: 1.15 });
-      const dad = isTurtle ? makeTurtle({ shell: SHELLS[(seed + 2) % SHELLS.length], seed: seed + 200, hat: 'sun', size: 1.25 }) : makeBunny({ fur: furs[(seed + 2) % furs.length], seed: seed + 200, scarf: 0x3f8cff, size: 1.25 });
+      const mom = makeFamilyMember(kind, 'mom', seed + 100, 1.15);
+      const dad = makeFamilyMember(kind, 'dad', seed + 200, 1.25);
       p.parents = [mom, dad];
       [mom, dad].forEach((o, k) => {
         o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
@@ -508,28 +501,28 @@ export class Game {
       /* one thing in the middle track: jump over it! */
       this.addRow(s, [1], { animal: false, kinds: ['log', 'hay', 'rocks', 'cones', 'crates'] });
       this.littleCarrots(s);
-      return Math.max(60, vRef * lerp(3.4, 2.6, Math.min(1, d)));
+      return Math.max(75, vRef * lerp(4.4, 3.4, Math.min(1, d)));
     }
-    const sec = lerp(1.8, 1.1, Math.min(1, d));
-    const step = Math.max(28, vRef * sec);
+    const sec = lerp(2.4, 1.5, Math.min(1, d)); /* a breather between rows */
+    const step = Math.max(36, vRef * sec);
     const x = r();
     /* a herd on every track: toot to shoo them */
-    if (x < 0.1 + d * 0.06 && this.missionN >= 1 && this.herdN < this.missionN * 2) {
+    if (x < 0.07 + d * 0.04 && this.missionN >= 1 && this.herdN < this.missionN) {
       this.herdN++;
       const kind = this.level.animals[Math.floor(r() * this.level.animals.length)];
       this.addRow(s, [0, 1, 2], { animal: true, kind, herd: true });
       return step * 1.5;
     }
     /* slalom: the free track moves from row to row */
-    if (x < 0.3 + d * 0.15) {
+    if (x < 0.25 + d * 0.12) {
       const seqs = [[0, 2, 0], [2, 0, 2], [1, 0, 2], [1, 2, 0], [0, 1, 2], [2, 1, 0], [1, 0, 1], [1, 2, 1]];
-      const seq = seqs[Math.floor(r() * seqs.length)].slice(0, d > 0.5 ? 3 : 2);
-      const gap = Math.max(step * 0.85, vRef * 1.15);
+      const seq = seqs[Math.floor(r() * seqs.length)].slice(0, d > 0.85 ? 3 : 2);
+      const gap = Math.max(step * 0.85, vRef * 1.3);
       seq.forEach((free, i) => this.addRow(s + i * gap, [0, 1, 2].filter((l) => l !== free), { animal: false, carrots: true }));
       return gap * seq.length + step * 0.4;
     }
     /* two tracks blocked */
-    if (x < 0.55 + d * 0.15) {
+    if (x < 0.5 + d * 0.12) {
       const free = Math.floor(r() * 3);
       this.addRow(s, [0, 1, 2].filter((l) => l !== free), { carrots: true });
       return step;
@@ -659,7 +652,7 @@ export class Game {
       this.scene.add(g);
       this.rocket = { g, s, state: 'wait', t: 0 };
     }
-    /* little engineers: bunny and turtle families beside the line (toot or
+    /* little engineers: bunny, turtle and giraffe families beside the line (toot or
        jump to say hi) */
     this.families = [];
     if (this.little) {
@@ -670,23 +663,21 @@ export class Game {
         let s = this.main.wrap(this.cur.s + ((i + 0.6) / n) * L);
         if (this.stations.some((st) => Math.abs(this.main.wrap(s - st.s + L / 2) - L / 2) < 140)) s = this.main.wrap(s + 170);
         this.main.at(s, o);
-        const turtle = i % 2 === 1;
+        const kind = ['bunny', 'turtle', 'giraffe'][i % 3];
         const grp = new THREE.Group();
-        const off = 15; /* on the right: stations are on the left */
+        const off = 13; /* on the right: stations are on the left */
         const x = o.x - o.tz * off, z = o.z + o.tx * off;
         grp.position.set(x, this.world.groundAt(x, z), z);
         grp.rotation.y = Math.atan2(o.tz, -o.tx); /* facing the track */
-        const mk = (k, size) => (turtle
-          ? makeTurtle({ shell: SHELLS[(i + k) % SHELLS.length], seed: 300 + i * 5 + k, hat: k === 0 ? 'bow' : k === 1 ? 'sun' : null, size })
-          : makeBunny({ fur: [FUR.white, FUR.brown, FUR.cream][k], seed: 300 + i * 5 + k, hat: k === 0 ? 'bow' : null, scarf: k === 1 ? 0x3f8cff : null, size }));
-        const members = [mk(0, 1.1), mk(1, 1.2), mk(2, 0.55), mk(2, 0.5)];
+        const mk = (role, k, size) => makeFamilyMember(kind, role, 300 + i * 5 + k, size);
+        const members = [mk('mom', 0, 1.45), mk('dad', 1, 1.6), mk('baby', 2, 0.75), mk('baby', 3, 0.7)];
         members.forEach((m, k) => {
-          m.position.set((k - 1.5) * 2.4, 0, k >= 2 ? 1.4 : 0);
+          m.position.set((k - 1.5) * 3.1, 0, k >= 2 ? 1.8 : 0);
           m.traverse((q) => { if (q.isMesh) q.castShadow = true; });
           grp.add(m);
         });
         this.scene.add(grp);
-        this.families.push({ g: grp, members, turtle, s, said: false, jumpT: -1 });
+        this.families.push({ g: grp, members, kind, s, said: false, jumpT: -1 });
       }
     }
     /* wild bunnies hopping in the fields, and grazing animals */
@@ -826,7 +817,7 @@ export class Game {
         this.addCarrots(2);
         if (this.t - (this.famSaidT || -99) > 6) {
           this.famSaidT = this.t;
-          speak(f.turtle ? 'Hello baby turtles!' : 'Hello baby bunnies!');
+          speak(`Hello baby ${f.kind === 'bunny' ? 'bunnies' : f.kind + 's'}!`);
         }
       }
     }
@@ -1744,7 +1735,7 @@ export class Game {
       const ahead = this.aheadMain(f.s);
       if (!f.said && ahead < 150 && ahead > 40 && this.state === 'play') {
         f.said = true;
-        speak(f.turtle ? 'Look! A turtle family! Press the button to say hi!' : 'Look! A bunny family! Press the button to say hi!');
+        speak(`Look! A ${f.kind} family! Press the button to say hi!`);
       }
       if (ahead > 600 && this.main.L - ahead > 200) f.said = false;
       f.members.forEach((m, k) => {

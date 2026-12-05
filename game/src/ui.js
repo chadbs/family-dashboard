@@ -155,7 +155,7 @@ export class HUD {
       el.classList.remove('on');
       return;
     }
-    const face = m.kind === 'turtle' ? '🐢' : '🐰';
+    const face = { turtle: '🐢', giraffe: '🦒' }[m.kind] || '🐰';
     const who = m.type === 'baby' ? '🍼' + face : face.repeat(Math.min(4, m.members.length));
     const place = (st) => st.place.name.replace(/^the /, '');
     const dot = (st) => `<span class="dot" style="background:${hex(st.color)}">${st.place.icon}</span>`;
@@ -175,7 +175,7 @@ export class HUD {
     const el = $('goal').children[n - 1];
     if (el) {
       el.className = 'got';
-      el.textContent = kind === 'turtle' ? '🐢' : '🐰';
+      el.textContent = { turtle: '🐢', giraffe: '🦒' }[kind] || '🐰';
     }
   }
 

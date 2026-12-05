@@ -72,11 +72,11 @@ function lines() {
   for (const P of places) {
     out.add(`All aboard! Next stop, ${P}!`);
     out.add(`Mission complete! Have fun at ${P}!`);
-    for (const k of ['bunny', 'turtle']) out.add(`New mission! The ${k} family wants to go to ${P}!`);
+    for (const k of ['bunny', 'turtle', 'giraffe']) out.add(`New mission! The ${k} family wants to go to ${P}!`);
   }
   out.add('All aboard! Next stop, Home!');
   out.add('Mission complete! Have fun at Home!');
-  for (const k of ['bunny', 'turtle']) {
+  for (const k of ['bunny', 'turtle', 'giraffe']) {
     out.add(`New mission! The ${k} family wants to go to Home!`);
     out.add(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`);
     out.add(`Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
@@ -97,6 +97,8 @@ function lines() {
   out.add("Let's take baby home to Mommy and Daddy!");
   out.add('Yay! Baby is home with Mommy and Daddy!');
   out.add('Mommy and Daddy give baby a big hug!');
+  for (const k of ['bunny', 'turtle', 'giraffe']) out.add(`Look! A ${k} family! Press the button to say hi!`);
+  for (const k of ['bunnies', 'turtles', 'giraffes']) out.add(`Hello baby ${k}!`);
   const NUM = ['zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   for (const goal of new Set(goals)) {
     for (let d = 1; d < goal; d++) {

@@ -14,7 +14,8 @@ live satellite photos and real elevation data.
 
 The train drives itself, fast. Every place is a run of **family
 missions**: a family hops aboard, and you race them to where they're going
-while the line ahead keeps throwing things at you. Steer between **three
+while the line ahead throws things at you (with a breather between
+each one: 2.3 spaced them out a bit more). Steer between **three
 tracks** to dodge, toot the whistle when animals block every track, grab
 the carrot trails that lead to the safe track, and watch the journey bar
 at the top fill up as the place gets close. Each leg gets busier near the
@@ -25,7 +26,7 @@ again.
 see: Home 🏠, the Beach 🏖️, Grandma's House 👵, the Playground 🛝, the
 Farm 🚜, the Ice Cream Shop 🍦 or the Zoo 🦩. The card at the top shows the
 mission, where to pick the family up and where they're going.
-- **Trip:** a bunny or turtle family (with their suitcase) wants to go to
+- **Trip:** a bunny, turtle or giraffe family (with their suitcase) wants to go to
   the Beach, Grandma's House... Pick them all up and take them there.
 - **Rescue:** a family is stuck in the rain holding up a HELP! sign. Go
   save them and take them Home.
@@ -113,11 +114,14 @@ There are three players:
 - **Sophie (Little Engineer):** no steering. Things roll up on her track
   every few seconds; the big button (A on the controller, JUMP! on a
   phone) makes the whole train hop over them and grab the carrots
-  floating above, and a voice says when to jump. A missed jump is just a
+  floating above, and a voice says when to jump. Things come along about
+  every 4 seconds, so there's time to look around. A missed jump is just a
   gentle bonk. Her
   missions alternate lost babies (Mommy and Daddy wait at the station and
-  hug the baby when it arrives, with hearts) and family trips. Bunny and turtle families
-  wave beside the line; press the button to say hi. The train steers
+  hug the baby when it arrives, with hearts) and family trips. Every family
+  is a Mommy (with a pink bow), a Daddy (with a blue scarf or sun hat) and
+  babies, and they come as bunnies, turtles and giraffes. Families stand
+  beside the line and wave as the train goes by; press the button to say hi. The train steers
   itself onto the station track and back.
 - **Addison (Big Engineer):** the normal game.
 - **Grown-up:** faster and busier, with three hearts.
