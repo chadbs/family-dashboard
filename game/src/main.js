@@ -6,7 +6,7 @@ import { Globe } from './globe.js';
 import { Garage, SHOP } from './garage.js';
 import { HUD, Nav, $, show, hide } from './ui.js';
 import { input } from './input.js';
-import { audio, speak } from './audio.js';
+import { audio, speak, stopVoice } from './audio.js';
 import { loadEarth, postcardUrl } from './geo.js';
 import { PROFILES, profile as getProfile, save, settings, totalStars, lastProfile, setLastProfile } from './save.js';
 import { hex, wait, GFX } from './util.js';
@@ -15,16 +15,17 @@ import { Album } from './album.js';
 import { Post } from './post.js';
 
 const TIPS = [
-  'Tip: press ▼ near a glowing ring to stop at the station.',
-  'Tip: toot the horn to say hi to animals on the track!',
-  'Tip: collect carrots to fill up SUPER SPEED ⚡',
-  'Tip: at a fork, pick ◀ or ▶ — rainbow paths have extra carrots!',
-  'Tip: balloons near the track pop when you toot!',
-  'Tip: red light? Stop and wait for green!',
-  'Every place is a real place on Earth, from a satellite!',
+  'Tip: steer onto the left track for glowing stations — the train brakes in by itself!',
+  'Tip: toot the horn to wave at animals on the tracks!',
+  'Tip: collect golden carrots to charge up SUPER SPEED ⚡',
+  'Tip: watch for the bubble rocket behind the station on Space Missions 🚀',
+  'Tip: balloons beside the line pop with confetti when you toot!',
+  'Tip: press the camera button to ride in the driver’s seat or look from space!',
+  'Every place is built from real satellite photos and real hills on Earth!',
 ];
 
-const isTV = /BunnyExpressTV|SHIELD|Android TV|AFT|BRAVIA|GoogleTV/i.test(navigator.userAgent);
+const isTV = /BunnyExpressTV|SHIELD|Android TV|AFT|BRAVIA|GoogleTV/i.test(navigator.userAgent) || /[?&]tv\b/.test(location.search);
+const isTouch = !isTV && (!!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || /[?&]touch\b/.test(location.search));
 
 class App {
   constructor() {
@@ -32,25 +33,23 @@ class App {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     const R = this.renderer;
     R.outputColorSpace = THREE.SRGBColorSpace;
-    R.toneMapping = THREE.NeutralToneMapping;
-    R.toneMappingExposure = 1;
+    R.toneMapping = THREE.ACESFilmicToneMapping;
+    R.toneMappingExposure = 1.02;
     R.shadowMap.enabled = true;
-    R.shadowMap.type = THREE.PCFShadowMap;
-    /* The Shield (and any decent GPU) gets the full look: shiny materials,
-       every tree, the long view and 4x anti-aliasing. Only genuinely weak
-       phone GPUs (or ?lite) get the cheap path. If frames ever do slow
-       down, adapt() sheds the glow first, then a little resolution. */
+    R.shadowMap.type = THREE.PCFSoftShadowMap;
+    /* Direct hardware-MSAA rendering on Shield TV & phones eliminates the heavy
+       multi-pass half-float FBO tax so the game holds crisp native 1080p at 60 FPS!
+       Pass ?post in a desktop browser to opt into the extra bloom pass. */
     const lowGPU = /Mali-[GT][0-7]\d\b|Adreno \(TM\) [1-5]\d\d\b/i.test(this.gpuName()) || /[?&]lite/.test(location.search);
-    R.userData = { quality: lowGPU ? 'low' : 'high' };
+    R.userData = { quality: lowGPU ? 'low' : 'high', tv: isTV, mobile: isTouch };
     GFX.lite = lowGPU;
-    this.minScale = isTV ? 0.7 : 0.6;
+    this.minScale = isTV ? 0.85 : 0.75;
     this.goodRuns = 0;
     this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.scale = 1;
-    this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
-    /* glow + grade; switched off automatically if the device can't keep up */
-    this.post = new Post(R, { samples: lowGPU ? 2 : 4 });
-    this.post.on = !/[?&]nopost/.test(location.search);
+    this.camera = new THREE.PerspectiveCamera(56, 1, 2, 60000);
+    this.post = /[?&]post/.test(location.search) ? new Post(R, { samples: lowGPU ? 2 : 4 }) : null;
+    if (this.post) this.post.on = !/[?&]nopost/.test(location.search);
     this.hud = new HUD();
     this.nav = new Nav();
     this.globe = new Globe(R);
@@ -62,18 +61,24 @@ class App {
     this.sel = 0;
     this.who = null;
     this.frames = [];
+    this.sDt = 0;
     if (/[?&]fps/.test(location.search)) {
       const pb = document.createElement('div');
       pb.id = 'perfbox';
-      pb.style.cssText = 'position:fixed;left:4px;top:4px;z-index:99;font:11px monospace;color:#fff;background:#0009;padding:3px 6px;max-width:96vw;pointer-events:none';
+      pb.style.cssText = 'position:fixed;left:4px;top:4px;z-index:99;font:11px monospace;color:#fff;background:#0009;padding:3px 6px;max-width:96vw;pointer-events:none;border-radius:6px';
       document.body.appendChild(pb);
     }
-    if (isTV) document.body.classList.add('tv');
-    /* phones and tablets: controls tucked into the corners so the track stays clear */
-    else if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    if (isTV) {
+      document.body.classList.add('tv');
+      /* Show TV remote focus ring immediately on the Title screen */
+      input.lastDevice = 'remote';
+    } else if (isTouch) {
+      document.body.classList.add('touch');
+    }
     const st = settings();
     audio.musicOn = st.music;
     audio.sfxOn = st.sfx;
+    audio.voiceOn = st.voice !== false;
     window.addEventListener('resize', () => this.resize());
     this.resize();
     input.on(() => audio.unlock());
@@ -82,7 +87,14 @@ class App {
       if (document.hidden && this.game && !this.game.paused && this.game.state === 'play') this.pause(this.game);
       if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume();
     });
-    window.onHidden = () => this.game && this.game.state === 'play' && !this.game.paused && this.pause(this.game);
+    window.onHidden = () => {
+      if (this.game && this.game.state === 'play' && !this.game.paused) this.pause(this.game);
+      if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend();
+    };
+    window.onShown = () => {
+      this.last = performance.now();
+      if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+    };
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -118,7 +130,7 @@ class App {
     let n = 0;
     await Promise.race([loadEarth(() => this.progress(++n / 64)), wait(9000)]);
     this.progress(1);
-    await wait(250);
+    await wait(200);
     this.title();
   }
 
@@ -154,8 +166,10 @@ class App {
     });
     const tm = (on) => $('btnMusic').classList.toggle('off', !on);
     const ts = (on) => $('btnSfx').classList.toggle('off', !on);
+    const tv = (on) => $('btnVoice') && $('btnVoice').classList.toggle('off', !on);
     tm(audio.musicOn);
     ts(audio.sfxOn);
+    tv(audio.voiceOn);
     $('btnMusic').onclick = () => {
       audio.unlock();
       audio.setMusic(!audio.musicOn);
@@ -170,9 +184,17 @@ class App {
       save();
       ts(audio.sfxOn);
     };
+    if ($('btnVoice')) {
+      $('btnVoice').onclick = () => {
+        audio.setVoice(!audio.voiceOn);
+        settings().voice = audio.voiceOn;
+        save();
+        tv(audio.voiceOn);
+      };
+    }
     const lp = lastProfile();
     const start = Math.max(0, PROFILES.findIndex((p) => p.id === lp));
-    this.nav.set([...cards, $('btnMusic'), $('btnSfx')], start, { onBack: () => window.BunnyNative && window.BunnyNative.exit && window.BunnyNative.exit() });
+    this.nav.set([...cards, $('btnMusic'), $('btnSfx'), $('btnVoice')], start, { onBack: () => window.BunnyNative && window.BunnyNative.exit && window.BunnyNative.exit() });
     this.menuMusic();
   }
 
@@ -180,15 +202,15 @@ class App {
     if (!audio.ctx) return;
     if (this.musicFor === 'menu' && !force) return;
     this.musicFor = 'menu';
-    audio.play({ key: 0, tempo: 118, voice: 'marimba' });
+    audio.play({ key: 0, tempo: 108, voice: 'marimba' });
   }
 
   /* ---------- the globe ---------- */
   levelState() {
     const S = getProfile(this.who.id);
-    return LEVELS.map((L, i) => ({
+    return LEVELS.map((L) => ({
       stars: S.stars[L.id] || 0,
-      locked: false, /* every place is open to everyone */
+      locked: false,
     }));
   }
 
@@ -217,10 +239,7 @@ class App {
     $('mapSat').onclick = () => this.nextSat();
     $('mapAlbum').onclick = () => this.album.open(this.who, () => this.map());
     this.satOff();
-    /* A fixed layout for remotes and controllers: the bottom row is "pick a
-       place" (left/right spins the globe, A goes); up reaches the top bar,
-       where left/right walks the buttons and down comes back. */
-    const TOP = [6, 3, 4, 5]; /* Back, Satellites, Photos, Train Shed, as on screen */
+    const TOP = [6, 3, 4, 5];
     this.mapTop = this.mapTop ?? 1;
     this.nav.set([$('mapGo'), $('mapPrev'), $('mapNext'), $('mapSat'), $('mapAlbum'), $('mapGarage'), $('mapBack')], 0, {
       custom: (a) => {
@@ -276,8 +295,8 @@ class App {
     $('scFact').textContent = info.fact;
     const mph = Math.round((2 * Math.PI * (6371 + info.alt)) / (info.period / 60) * 0.621);
     $('scMeta').textContent = `${Math.round(info.alt * 0.621)} miles up · ${mph.toLocaleString()} mph · once around the Earth every ${Math.round(info.period)} minutes`;
-    audio.whoosh();
-    speak(`This is ${info.name === 'WorldView-3' ? 'World View 3' : info.name}! Right now it's over ${info.place}! ${info.fact}`);
+    audio.satBeeps();
+    speak(`This is ${info.name === 'WorldView-3' ? 'World View 3' : info.name}! Right now it's over ${info.place}!`);
   }
 
   satOff() {
@@ -308,10 +327,8 @@ class App {
     const best = getProfile(this.who.id).best[L.id];
     $('pcMeta').textContent = `${Math.min(5, Math.max(3, Math.round(L.goal / 2)))} family missions · ${L.stations} stations${best ? ` · best ${fmt(best)}` : ''}`;
     $('mapGo').disabled = st.locked;
-    if (!quiet) {
-      audio.move();
-      speak(L.name);
-    }
+    /* Calm browsing: gentle marimba click instead of speaking every scrolled place */
+    if (!quiet) audio.move();
   }
 
   async go() {
@@ -323,12 +340,11 @@ class App {
     this.nav.off();
     this.satOff();
     audio.whistle(true);
-    const L = LEVELS[this.sel];
     this.globe.camWant = 150;
     this.globe.offsetXWant = 0;
-    await wait(700);
+    await wait(650);
     $('fade').classList.add('on');
-    await wait(600);
+    await wait(550);
     await this.startLevel(this.sel);
   }
 
@@ -352,18 +368,15 @@ class App {
     this.renderer.toneMappingExposure = world.T.exposure;
     this.game = new Game(this, L, this.who, world);
     this.progress(0.95);
-    /* Compile every shader the level will ever use (including things that
-       are hidden for now: the satellite's light, balloons, signs) before
-       the reveal, so nothing stutters the first time it appears. */
     await this.precompile(world.scene);
     this.progress(1);
-    const minShow = 1400 - (performance.now() - t0);
+    const minShow = 1100 - (performance.now() - t0);
     if (minShow > 0) await wait(minShow);
     this.mode = 'level';
     show('hud');
     audio.play(L.music);
     this.musicFor = L.id;
-    setTimeout(() => speak(L.intro), 900);
+    this.game.after(800, () => speak(L.intro));
     if (!world.online) this.hud.toast('No internet: using a pretend map', '📡');
   }
 
@@ -378,13 +391,13 @@ class App {
     try {
       if (this.renderer.compileAsync) await this.renderer.compileAsync(scene, this.camera);
       else this.renderer.compile(scene, this.camera);
-      /* one real frame off-screen so shadow and post-processing variants exist too */
       this.renderFrame(scene, this.camera);
     } catch (e) { /* */ }
     for (const o of hidden) o.visible = false;
   }
 
   disposeLevel() {
+    stopVoice();
     if (this.game) {
       this.game.dispose();
       this.game = null;
@@ -393,7 +406,7 @@ class App {
       this.world.dispose();
       this.world = null;
     }
-    this.renderer.toneMappingExposure = 1;
+    this.renderer.toneMappingExposure = 1.02;
   }
 
   /* ---------- pause and results ---------- */
@@ -404,6 +417,7 @@ class App {
     const upd = () => {
       $('pMusic').classList.toggle('off', !audio.musicOn);
       $('pSfx').classList.toggle('off', !audio.sfxOn);
+      $('pVoice') && $('pVoice').classList.toggle('off', !audio.voiceOn);
     };
     upd();
     const resume = () => {
@@ -437,7 +451,15 @@ class App {
       save();
       upd();
     };
-    this.nav.set([$('pResume'), $('pRestart'), $('pMap'), $('pMusic'), $('pSfx')], 0, { onBack: resume });
+    if ($('pVoice')) {
+      $('pVoice').onclick = () => {
+        audio.setVoice(!audio.voiceOn);
+        settings().voice = audio.voiceOn;
+        save();
+        upd();
+      };
+    }
+    this.nav.set([$('pResume'), $('pRestart'), $('pMap'), $('pMusic'), $('pSfx'), $('pVoice')], 0, { onBack: resume });
   }
 
   results(game, r) {
@@ -454,9 +476,9 @@ class App {
     }
     const bumpsOk = game.little || r.bonks <= 3;
     $('rGoals').innerHTML = r.fail
-      ? `<div>⭐ ${r.delivered}/${game.goal} missions</div><div>💥 ${r.bonks} bumps</div><div class="ok">💡 Watch the Satellite Scout!</div>`
+      ? `<div>⭐ ${r.delivered}/${game.goal} missions</div><div>💥 ${r.bonks} bumps</div><div class="ok">🥕 Follow the carrots to the safe track!</div>`
       : `<div class="ok">✅ Every mission complete</div><div class="${r.carrotsGot >= L.carrotGoal ? 'ok' : ''}">🥕 ${r.carrotsGot}/${L.carrotGoal} carrots</div><div class="${bumpsOk ? 'ok' : ''}">💥 ${game.little ? 'Bumps are OK!' : `${r.bonks} bump${r.bonks === 1 ? '' : 's'} (3 or less)`}</div>`;
-    $('rStats').textContent = r.fail ? 'Try again: dodge with ◀ ▶' : `+${r.carrots} carrots for the Train Shed!${r.dodged ? `  ·  ${r.dodged} dodges` : ''}`;
+    $('rStats').textContent = r.fail ? 'Try again: steer with ◀ ▶' : `+${r.carrots} carrots for the Train Shed!${r.dodged ? `  ·  ${r.dodged} dodges` : ''}`;
     $('rPostcard').style.backgroundImage = `url(${postcardUrl(L.lat, L.lon, 14)})`;
     $('rPostcard').textContent = `${L.flag} Postcard from ${L.name}`;
     const next = this.level + 1 < LEVELS.length && !r.fail;
@@ -513,7 +535,6 @@ class App {
             if (!owned) {
               if (S.carrots < it.cost) {
                 audio.oops();
-                speak('You need more carrots!');
                 return;
               }
               S.carrots -= it.cost;
@@ -545,24 +566,19 @@ class App {
     this.nav.set(this.shopItems, 0, navOpts);
   }
 
-  /* ---------- frame loop ---------- */
+  /* ---------- silky frame loop ---------- */
   loop(now) {
     requestAnimationFrame(this.loop);
-    let dt = (now - this.last) / 1000;
+    let raw = (now - this.last) / 1000;
     this.last = now;
-    if (dt > 0.1) dt = 0.1;
-    if (dt <= 0) return;
-    const raw = dt;
-    /* frame pacing: rAF timestamps wobble by a millisecond or two; snapping
-       to whole display frames keeps motion even instead of shimmering */
-    const fr = this.frameDur || 1 / 60;
-    const nf = Math.round(dt / fr);
-    if (nf >= 1 && Math.abs(dt - nf * fr) < fr * 0.2) dt = nf * fr;
-    if (raw > 0.012 && raw < 0.02) this.frameDur = this.frameDur ? this.frameDur * 0.99 + raw * 0.01 : raw;
-    dt *= this.timeScale || 1;
+    if (raw <= 0) return;
+    if (raw > 0.05) raw = 0.05;
+    /* Smooth exponential delta filtering eliminates rAF timestamp jitter so
+       camera & train motion glide cleanly at 60 FPS on Shield TV. */
+    this.sDt = this.sDt ? this.sDt * 0.72 + raw * 0.28 : raw;
+    const dt = this.sDt * (this.timeScale || 1);
     const t0 = performance.now();
     input.poll();
-    const R = this.renderer;
     if (this.mode === 'level' && this.game) {
       this.game.update(dt);
       const t1 = performance.now();
@@ -578,11 +594,9 @@ class App {
       this.looks('globe');
       this.renderFrame(this.globe.scene, this.globe.camera);
     }
-    this.adapt(dt);
+    this.adapt(raw);
   }
 
-  /* Every 10 s in a level, one line in the console (on the Shield it lands in
-     adb logcat): frame rate, slow frames, where the time goes, settings. */
   perf(raw, upd, ren) {
     const P = this.perfS || (this.perfS = { f: [], u: 0, r: 0, t: 0 });
     P.f.push(raw * 1000);
@@ -592,16 +606,15 @@ class App {
     if (P.t < 10) return;
     const f = P.f.slice().sort((a, b) => a - b), n = f.length;
     const R = this.renderer, I = R.info.render;
-    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu-submit ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} bloom ${this.post.bloom ? 1 : 0} post ${this.post.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
+    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} post ${this.post?.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
     console.log(line);
     const el = document.getElementById('perfbox');
     if (el) el.textContent = line;
     this.perfS = null;
   }
 
-  /* how much glow each kind of scene gets */
   looks(kind) {
-    if (this.lookKind === kind) return;
+    if (!this.post || this.lookKind === kind) return;
     this.lookKind = kind;
     const P = this.post;
     const L = { globe: [0.5, 0.9, 0.3], menu: [0.35, 1.2, 0.2], day: [0.35, 1.7, 0.2], night: [0.7, 1.25, 0.3] }[kind];
@@ -613,33 +626,31 @@ class App {
     else this.renderer.render(scene, camera);
   }
 
-  /* Keep it smooth without going blurry or flat: first drop the glow
-     (keeping the colour grade), then a little resolution (the sharpening
-     keeps it crisp), and only as a last resort the colour pass itself. */
+  /* Gentle resolution safety net: keeps Shield TV at native 1080p unless
+     sustained frames drop below 48 fps, and never drops below crisp 0.85! */
   adapt(dt) {
     this.frames.push(dt);
-    if (this.frames.length < 45) return;
+    if (this.frames.length < 60) return;
     const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
     this.frames.length = 0;
     const P = this.post;
     let s = this.scale;
-    if (avg > 1 / 54 && this.mode === 'level') {
-      if (P.on && P.bloom) {
+    if (avg > 1 / 48 && this.mode === 'level') {
+      if (P && P.on && P.bloom) {
         P.bloom = false;
         return;
       }
-      if (s > this.minScale) s = Math.max(this.minScale, s - 0.08);
-      else if (P.on && avg > 1 / 32) {
+      if (s > this.minScale) s = Math.max(this.minScale, s - 0.05);
+      else if (P && P.on && avg > 1 / 36) {
         P.on = false;
         return;
       }
-    } else if (avg < 1 / 59 && s < 1 && ++this.goodRuns > 4) {
-      /* only creep back up after a good while, so it doesn't see-saw */
-      s = Math.min(1, s + 0.04);
+    } else if (avg < 1 / 57 && s < 1 && ++this.goodRuns > 5) {
+      s = Math.min(1, s + 0.05);
       this.goodRuns = 0;
     }
-    if (avg > 1 / 59) this.goodRuns = 0;
-    if (s !== this.scale) {
+    if (avg > 1 / 57) this.goodRuns = 0;
+    if (Math.abs(s - this.scale) > 0.001) {
       this.scale = s;
       this.resize();
     }

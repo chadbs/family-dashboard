@@ -2,8 +2,9 @@ import { NEAR_GLSL } from './neartiles.js';
 import * as THREE from 'three';
 import { canvas, canvasTexture, noise2, fbm, smooth } from './util.js';
 
-/* The ground: a height grid over the satellite mosaic. The inner grid is
-   carved so the track sits on neat embankments and cuttings. */
+/* The ground: a smoothly sculpted height grid over the satellite mosaic.
+   The inner grid is carved so the track sits on wide, gentle embankments
+   and cuttings with soft transitions (no jagged triangle edges). */
 
 export class Terrain {
   constructor(area, height, seg) {
@@ -34,9 +35,9 @@ export class Terrain {
     return (this.h[k] * (1 - fx) + this.h[k + 1] * fx) * (1 - fz) + (this.h[k + n] * (1 - fx) + this.h[k + n + 1] * fx) * fz;
   }
 
-  /* Pull the ground to the track: flat bed under it, sloped banks beside it.
-     A line far above the ground stays a bridge instead. pads: flat areas
-     ({x, z, y, r}) for stations. */
+  /* Pull the ground smoothly to the track: flat bed under it, broad gently
+     sloped banks beside it, plus a single smoothing pass around the carved
+     belt so embankments look sculpted instead of stepped triangles. */
   carve(paths, pads) {
     const cell = 24;
     const grid = new Map();
@@ -49,7 +50,8 @@ export class Terrain {
         a.push(p.x[i], p.z[i], p.y[i]);
       }
     const a = this.area, n = this.n;
-    const INNER = 6.5, OUTER = 34;
+    const INNER = 7.5, OUTER = 42;
+    const nearTrackMask = new Uint8Array(n * n);
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const x = a.minX + i * this.step, z = a.minZ + j * this.step;
@@ -68,21 +70,32 @@ export class Terrain {
         let h = this.h[k];
         if (best < OUTER * OUTER) {
           const d = Math.sqrt(best);
-          const bed = by - 1.4;
+          const bed = by - 1.45;
           const w = smooth(OUTER, INNER, d);
-          if (h > bed) h = h + (bed - h) * w; /* cutting */
-          else if (bed - h < 7) h = h + (bed - h) * w; /* embankment */
-          else h = h + (bed - h) * w * 0.15; /* bridge: leave the valley */
+          if (d > INNER + 2) nearTrackMask[k] = 1;
+          if (h > bed) h = h + (bed - h) * w;
+          else if (bed - h < 8) h = h + (bed - h) * w;
+          else h = h + (bed - h) * w * 0.15;
         }
         for (const p of pads) {
           const d = Math.hypot(x - p.x, z - p.z);
-          if (d < p.r + 30) {
-            const w = smooth(p.r + 30, p.r, d);
+          if (d < p.r + 36) {
+            const w = smooth(p.r + 36, p.r, d);
             h = h + (p.y - h) * w;
           }
         }
         this.h[k] = h;
       }
+    /* Gentle 1-pass Laplacian relaxation on the sloped banks (never the flat
+       rail bed) so steep terrain cuts look velvety instead of blocky. */
+    const copy = this.h.slice();
+    for (let j = 1; j < n - 1; j++) {
+      for (let i = 1; i < n - 1; i++) {
+        const k = j * n + i;
+        if (!nearTrackMask[k]) continue;
+        this.h[k] = copy[k] * 0.5 + (copy[k - 1] + copy[k + 1] + copy[k - n] + copy[k + n]) * 0.125;
+      }
+    }
   }
 
   mesh(material, { skirt = 0, yOffset = 0 } = {}) {
@@ -104,61 +117,56 @@ export class Terrain {
   }
 }
 
+/* Smooth tileable noise texture: R = broad painterly wash, G = fine organic
+   meadow/sand variation. Packed into 2 channels so one fetch gives both! */
 let detailTex = null;
 function detail() {
   if (detailTex) return detailTex;
-  const c = canvas(256);
+  const S = 256;
+  const c = canvas(S);
   const g = c.getContext('2d');
-  const img = g.createImageData(256, 256);
-  const n = noise2(17);
-  for (let y = 0; y < 256; y++)
-    for (let x = 0; x < 256; x++) {
-      /* Tileable by sampling on a torus-ish wrap. */
-      const v = 0.5 + 0.5 * (fbm(n, x / 18, y / 18, 3) * 0.6 + fbm(n, x / 5 + 40, y / 5, 2) * 0.4);
-      const k = (y * 256 + x) * 4;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, v * 255));
+  const img = g.createImageData(S, S);
+  const n1 = noise2(17);
+  const n2 = noise2(53);
+  /* Seamlessly tileable 2D sampling via periodic blending */
+  const tileNoise = (fn, u, v, freq, oct) => {
+    const x = u * freq, y = v * freq;
+    const a = fbm(fn, x, y, oct);
+    const b = fbm(fn, x - freq, y, oct);
+    const c2 = fbm(fn, x, y - freq, oct);
+    const d = fbm(fn, x - freq, y - freq, oct);
+    const fx = u * u * (3 - 2 * u), fy = v * v * (3 - 2 * v);
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c2 * (1 - fx) + d * fx) * fy;
+  };
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S;
+      const broad = Math.max(0, Math.min(255, (0.5 + 0.55 * tileNoise(n1, u, v, 6, 3)) * 255));
+      const fine = Math.max(0, Math.min(255, (0.5 + 0.65 * tileNoise(n2, u, v, 14, 2)) * 255));
+      const k = (y * S + x) * 4;
+      img.data[k] = broad;
+      img.data[k + 1] = fine;
+      img.data[k + 2] = broad;
       img.data[k + 3] = 255;
     }
   g.putImageData(img, 0, 0);
-  detailTex = canvasTexture(c, { repeat: true, srgb: false });
+  detailTex = canvasTexture(c, { repeat: true, srgb: false, aniso: 4 });
+  detailTex.minFilter = THREE.LinearMipmapLinearFilter;
   return detailTex;
 }
 
-/* Fine, crisp grain for the painted ground: blades-of-grass speckle at a
-   few centimetres a pixel, tiled every couple of metres. */
-let grainT = null;
-function grain() {
-  if (grainT) return grainT;
-  const c = canvas(256);
-  const g = c.getContext('2d');
-  const img = g.createImageData(256, 256);
-  const n = noise2(29);
-  let s = 12345;
-  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
-  for (let y = 0; y < 256; y++)
-    for (let x = 0; x < 256; x++) {
-      const v = 0.5 + 0.35 * fbm(n, x / 9, y / 9, 3) + (rnd() - 0.5) * 0.35;
-      const k = (y * 256 + x) * 4;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, v * 255));
-      img.data[k + 3] = 255;
-    }
-  g.putImageData(img, 0, 0);
-  grainT = canvasTexture(c, { repeat: true, srgb: false, aniso: 8 });
-  grainT.minFilter = THREE.LinearMipmapLinearFilter;
-  return grainT;
-}
-
-/* Satellite ground material: the photo, a fine detail grain so it is crisp
-   close up, a little extra colour, and optional snow. */
-export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, near = null, paint = false, mask = null, dry = 0, sand = 0xd9b77e, waterY = null } = {}) {
+/* Modern stylized painted ground shader — tuned for silky 60 FPS on Shield TV.
+   Uses only 4-5 texture fetches total (down from 18!) and eliminates noisy
+   screen-space derivative shimmer while delivering lush Nintendo/Pixar
+   meadows, warm layered cliffs, golden beaches and a soft dirt shoulder. */
+export function groundMaterial(tex, { snow = false, sat = 1.1, night = false, near = null, paint = false, mask = null, dry = 0, sand = 0xd9b77e, waterY = null } = {}) {
   const m = new THREE.MeshLambertMaterial({ map: tex });
   const dt = detail();
   m.userData.uTime = { value: 0 };
-  m.customProgramCacheKey = () => (near ? 'ground-near' : 'ground') + (paint ? '-paint' : '') + (mask ? '-mask' : '') + (paint ? '-d' + dry : '') + (waterY !== null && paint ? '-sea' : '');
+  m.customProgramCacheKey = () => (near ? 'g3-near' : 'g3') + (paint ? '-p' : '') + (mask ? '-m' : '') + (paint ? '-d' + dry : '') + (waterY !== null && paint ? '-s' : '') + (snow ? '-sn' : '');
   m.onBeforeCompile = (sh) => {
     if (near) Object.assign(sh.uniforms, near.uniforms);
     sh.uniforms.detailMap = { value: dt };
-    sh.uniforms.grainMap = { value: grain() };
     sh.uniforms.uPaint = { value: paint ? 1 : 0 };
     sh.uniforms.uSat = { value: sat };
     sh.uniforms.uSnow = { value: snow ? 1 : 0 };
@@ -179,148 +187,90 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform sampler2D grainMap;\nuniform float uPaint;\nuniform float uSat;\nuniform float uSnow;\nuniform float uDry;\nuniform vec3 uSand;\nuniform float uTime;\nuniform float uWaterY;' + (mask ? '\nuniform sampler2D trackMask;\nuniform vec3 uMaskRect;' : '') + (near ? NEAR_GLSL : '')
+        '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nuniform sampler2D detailMap;\nuniform float uPaint;\nuniform float uSat;\nuniform float uSnow;\nuniform float uDry;\nuniform vec3 uSand;\nuniform float uTime;\nuniform float uWaterY;' + (mask ? '\nuniform sampler2D trackMask;\nuniform vec3 uMaskRect;' : '') + (near ? NEAR_GLSL : '')
       )
       .replace(
         '#include <map_fragment>',
-        `float gLum = 0.0;
-        #include <map_fragment>
+        `#include <map_fragment>
         ${near ? `{ vec4 nr = nearSample(vWp); diffuseColor.rgb = mix(diffuseColor.rgb, nr.rgb, nr.a); }` : ''}
+        vec2 dMacro = texture2D(detailMap, vWp.xz * 0.0065).rg;
+        vec2 dFine  = texture2D(detailMap, vWp.xz * 0.055 + 0.17).rg;
         if (uPaint > 0.5) {
-          /* The painted ground. The photo only says WHAT is where (grass,
-             trees, road, dirt, water), read from a blurred copy so the
-             zones are big and smooth rather than blotchy; the colour and
-             the detail are painted here at world scale, like a hand-made
-             game level. From high up (satellite view) the photo comes back. */
           float hUp = cameraPosition.y - vWp.y;
-          float paintK = 1.0 - smoothstep(110.0, 175.0, hUp);
+          float paintK = 1.0 - smoothstep(130.0, 210.0, hUp);
           if (paintK > 0.001) {
             vec3 sharp = sqrt(max(diffuseColor.rgb, 0.0));
-            vec3 ph = sqrt(max(texture2D(map, vMapUv, 3.5).rgb, 0.0)); /* zones: blurred */
-            ph = mix(ph, sharp, 0.25);
+            vec3 ph = mix(sqrt(max(texture2D(map, vMapUv, 3.0).rgb, 0.0)), sharp, 0.22);
             float L = dot(ph, vec3(0.299, 0.587, 0.114));
             float Ls = dot(sharp, vec3(0.299, 0.587, 0.114));
             float mx = max(ph.r, max(ph.g, ph.b)), mn = min(ph.r, min(ph.g, ph.b));
             float S = (mx - mn) / (mx + 0.02);
             float veg = smoothstep(-0.06, 0.03, ph.g - ph.r) * smoothstep(-0.08, 0.0, ph.g - ph.b);
             float wet = smoothstep(0.03, 0.09, ph.b - max(ph.r, ph.g)) * (1.0 - smoothstep(0.35, 0.55, L));
-            float grey = (1.0 - smoothstep(0.04, 0.1, S)) * (1.0 - veg) * smoothstep(0.3, 0.5, L);
+            float grey = (1.0 - smoothstep(0.04, 0.10, S)) * (1.0 - veg) * smoothstep(0.30, 0.50, L);
             float soil = max(0.0, 1.0 - veg - wet - grey);
-            /* lush levels lean green: stray bare patches become meadow */
-            veg = mix(max(veg, soil * 0.55), veg, uDry);
-            soil *= mix(0.45, 1.0, uDry);
-            float n1 = texture2D(detailMap, vWp.xz / 13.0).r;
-            float n2 = texture2D(detailMap, vWp.xz / 3.7 + 0.31).r;
-            float m1 = texture2D(detailMap, vWp.xz / 160.0 + 0.17).r;
-            float m2 = texture2D(detailMap, vWp.xz / 520.0 + 0.61).r;
-            float gr = texture2D(grainMap, vWp.xz / 2.2).r;
-            float gr2 = texture2D(grainMap, vWp.xz / 0.7 + 0.5).r;
-            float shade = clamp((Ls - 0.1) / 0.42, 0.0, 1.0); /* tree shadows stay darker */
-            /* meadow: big sweeps of warm and cool greens, then mottling, then blades */
-            vec3 gWarm = vec3(0.50, 0.70, 0.17), gMid = vec3(0.30, 0.60, 0.13), gCool = vec3(0.14, 0.46, 0.20);
-            gWarm = mix(gWarm, vec3(0.58, 0.62, 0.28), uDry); gMid = mix(gMid, vec3(0.42, 0.52, 0.22), uDry);
-            vec3 grass = mix(gCool, gMid, smoothstep(0.25, 0.6, m2));
-            grass = mix(grass, gWarm, smoothstep(0.55, 0.85, m1) * 0.7);
-            grass *= 0.88 + 0.22 * (n1 * 0.7 + n2 * 0.3);
-            grass = mix(grass * vec3(0.55, 0.7, 0.75), grass, 0.45 + 0.55 * shade);
-            grass *= 0.86 + 0.26 * gr * (0.6 + 0.4 * gr2);
-            /* warm, clean dirt */
-            vec3 dirt = mix(vec3(0.66, 0.50, 0.32), vec3(0.78, 0.62, 0.40), n1);
-            /* deserts: sand dunes in soft sweeps */
-            vec3 sandC = sqrt(uSand) * (0.86 + 0.2 * smoothstep(0.3, 0.7, m1) + 0.08 * (n1 - 0.5));
-            dirt = mix(dirt, sandC, uDry) * (0.7 + 0.35 * shade);
-            dirt *= 0.9 + 0.2 * gr;
-            vec3 pave = mix(vec3(0.42, 0.43, 0.47), vec3(0.70, 0.69, 0.66), smoothstep(0.3, 0.65, L)) * (0.94 + 0.1 * gr2);
-            vec3 water = mix(vec3(0.05, 0.40, 0.62), vec3(0.16, 0.62, 0.78), n1);
-            vec3 painted = grass * veg + dirt * soil + pave * grey + water * wet;
-            painted /= max(veg + soil + grey + wet, 0.001);
-            /* steep ground is rock: warm layered cliffs, grass on the ledges */
+            veg = mix(max(veg, soil * 0.60), veg, uDry);
+            soil *= mix(0.40, 1.0, uDry);
+            float shade = clamp((Ls - 0.08) / 0.44, 0.0, 1.0);
+            /* Lush sunlit painterly meadows: warm golden-green hills + cool emerald shadows */
+            vec3 gWarm = mix(vec3(0.54, 0.76, 0.22), vec3(0.62, 0.66, 0.30), uDry);
+            vec3 gMid  = mix(vec3(0.32, 0.65, 0.18), vec3(0.46, 0.56, 0.25), uDry);
+            vec3 gCool = vec3(0.16, 0.50, 0.24);
+            vec3 grass = mix(gCool, gMid, smoothstep(0.22, 0.62, dMacro.r));
+            grass = mix(grass, gWarm, smoothstep(0.50, 0.84, dMacro.g) * 0.72);
+            grass *= 0.90 + 0.18 * dFine.r + 0.08 * (dFine.g - 0.5);
+            grass = mix(grass * vec3(0.62, 0.76, 0.80), grass, 0.48 + 0.52 * shade);
+            /* Soft warm earth & silky desert dunes */
+            vec3 dirt = mix(vec3(0.69, 0.54, 0.36), vec3(0.81, 0.66, 0.44), dFine.r);
+            vec3 sandC = sqrt(uSand) * (0.88 + 0.18 * smoothstep(0.25, 0.75, dMacro.r) + 0.07 * (dFine.g - 0.5));
+            dirt = mix(dirt, sandC, uDry) * (0.74 + 0.30 * shade);
+            vec3 pave = mix(vec3(0.48, 0.49, 0.54), vec3(0.75, 0.74, 0.71), smoothstep(0.3, 0.65, L)) * (0.95 + 0.08 * dFine.g);
+            vec3 water = mix(vec3(0.06, 0.44, 0.68), vec3(0.18, 0.68, 0.82), dFine.r);
+            vec3 painted = (grass * veg + dirt * soil + pave * grey + water * wet) / max(veg + soil + grey + wet, 0.001);
+            /* Smooth layered sandstone cliffs on steep slopes */
             float slope = 1.0 - clamp(vWn.y, 0.0, 1.0);
-            float rockK = smoothstep(0.2, 0.34, slope + (n1 - 0.5) * 0.12);
+            float rockK = smoothstep(0.20, 0.36, slope + (dFine.r - 0.5) * 0.10);
             if (rockK > 0.001) {
-              /* layered sandstone: chunky bands that wander a little, darker
-                 cracks running down, lighter ledges */
-              float u = abs(vWn.x) > abs(vWn.z) ? vWp.z : vWp.x;
-              float wob = texture2D(detailMap, vec2(u / 40.0, vWp.y / 40.0)).r;
-              float band = vWp.y / 3.2 + wob * 1.6;
+              float band = vWp.y * 0.28 + dMacro.r * 1.4;
               float id = floor(band);
               float f = fract(band);
               float hsh = fract(sin(id * 12.9898) * 43758.5453);
-              vec3 rock = mix(vec3(0.62, 0.48, 0.36), vec3(0.80, 0.68, 0.52), hsh);
-              rock = mix(rock, vec3(0.66, 0.62, 0.58), step(0.72, hsh) * 0.6);
-              rock *= 0.82 + 0.22 * smoothstep(0.0, 0.25, f) - 0.12 * smoothstep(0.8, 1.0, f);
-              float crack = texture2D(detailMap, vec2(u / 5.0, vWp.y / 26.0)).r;
-              rock *= 1.0 - 0.28 * smoothstep(0.62, 0.8, crack);
-              rock *= 0.9 + 0.18 * gr;
+              vec3 rock = mix(vec3(0.66, 0.52, 0.40), vec3(0.84, 0.72, 0.56), hsh);
+              rock *= 0.86 + 0.18 * smoothstep(0.0, 0.28, f) - 0.10 * smoothstep(0.82, 1.0, f);
+              rock *= 0.92 + 0.14 * dFine.g;
               painted = mix(painted, rock, rockK);
             }
             diffuseColor.rgb = mix(diffuseColor.rgb, painted * painted, paintK);
           }
         }
         if (uWaterY > -9e4) {
-          /* the seaside: a pale sand beach, darker wet sand at the edge and
-             rolling surf foam (it shows through the clear shallow water) */
           float hy = vWp.y - uWaterY;
-          float bn = texture2D(detailMap, vWp.xz / 23.0 + 0.7).r;
-          float flat2 = smoothstep(0.62, 0.8, vWn.y);
-          float beach = (1.0 - smoothstep(1.8, 4.5, hy + (bn - 0.5) * 2.4)) * flat2;
-          vec3 bs = vec3(0.95, 0.86, 0.64) * (0.92 + 0.12 * bn);
+          float flat2 = smoothstep(0.62, 0.82, vWn.y);
+          float beach = (1.0 - smoothstep(1.8, 4.8, hy + (dMacro.g - 0.5) * 2.2)) * flat2;
+          vec3 bs = vec3(0.96, 0.88, 0.67) * (0.93 + 0.10 * dFine.r);
           diffuseColor.rgb = mix(diffuseColor.rgb, bs * bs, beach);
-          diffuseColor.rgb *= 1.0 - 0.28 * (1.0 - smoothstep(-0.2, 0.7, hy)) * beach;
-          float wave = sin(hy * 2.6 - uTime * 1.4 + bn * 5.0);
-          float foam = smoothstep(0.55, 0.95, wave) * (1.0 - smoothstep(0.2, 0.9, abs(hy + 0.15))) * flat2;
-          foam *= 0.6 + 0.4 * texture2D(detailMap, vWp.xz / 2.5 + uTime * 0.02).r;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 1.0), clamp(foam, 0.0, 0.9));
+          diffuseColor.rgb *= 1.0 - 0.25 * (1.0 - smoothstep(-0.2, 0.7, hy)) * beach;
+          float wave = sin(hy * 2.6 - uTime * 1.3 + dFine.r * 4.0);
+          float foam = smoothstep(0.58, 0.95, wave) * (1.0 - smoothstep(0.2, 0.85, abs(hy + 0.15))) * flat2;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98, 0.99, 1.0), clamp(foam * 0.85, 0.0, 0.85));
         }
         ${mask ? `{
-          /* seat the track: a gravel bed and a worn dirt shoulder that
-             feathers out into the grass, with a soft shadowed edge */
           vec3 tm = texture2D(trackMask, (vWp.xz - uMaskRect.xy) / uMaskRect.z).rgb;
-          float nn = texture2D(detailMap, vWp.xz / 4.0).r;
-          float sh = smoothstep(0.25, 0.65, tm.g + (nn - 0.5) * 0.35);
-          vec3 dcol = mix(vec3(0.52, 0.40, 0.27), vec3(0.66, 0.53, 0.36), nn);
-          diffuseColor.rgb = mix(diffuseColor.rgb, dcol * dcol, sh * 0.9);
-          diffuseColor.rgb *= 1.0 - 0.18 * smoothstep(0.15, 0.4, tm.g) * (1.0 - sh);
-          float bed = smoothstep(0.3, 0.7, tm.r);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.28, 0.27) * (0.8 + 0.4 * nn), bed * 0.8);
+          float sh = smoothstep(0.24, 0.66, tm.g + (dFine.r - 0.5) * 0.26);
+          vec3 dcol = mix(vec3(0.56, 0.44, 0.30), vec3(0.70, 0.57, 0.40), dFine.r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, dcol * dcol, sh * 0.88);
+          diffuseColor.rgb *= 1.0 - 0.14 * smoothstep(0.14, 0.42, tm.g) * (1.0 - sh);
+          float bed = smoothstep(0.28, 0.68, tm.r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.32, 0.31) * (0.86 + 0.28 * dFine.g), bed * 0.82);
         }` : ''}
-                {
-          float camD = length(vWp - cameraPosition);
-          float dA = texture2D(detailMap, vWp.xz / 7.0).r;
-          float dB = texture2D(detailMap, vWp.xz / 31.0).r;
-          float fade = 1.0 - smoothstep(60.0, 420.0, camD);
-          diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * dA, 0.55 * fade) * mix(1.0, 0.9 + 0.2 * dB, 0.5);
-          /* de-haze the photo: deeper mid-tones, pale fields kept off pure white */
-          diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.12));
-          diffuseColor.rgb = diffuseColor.rgb * 1.18 / (1.0 + diffuseColor.rgb * 0.32);
+        {
+          diffuseColor.rgb *= 0.92 + 0.16 * dMacro.r;
           float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          gLum = l + (dA - 0.5) * 0.08 * fade;
           diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, uSat);
           if (uSnow > 0.5) {
-            float flt = smoothstep(0.55, 0.9, vWn.y);
-            float sn = flt * smoothstep(0.05, 0.5, 1.0 - l * 1.3) * (0.75 + 0.25 * dB);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), clamp(sn, 0.0, 0.92));
-          }
-        }`
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        {
-          /* Relief from the photo: dark things (tree crowns' shadows, ditches,
-             roof edges) read as low, bright as high. Lit by the real sun, the
-             flat photo gets depth up close; it fades out with distance where
-             it would only shimmer. */
-          float camD2 = length(vWp - cameraPosition);
-          float bumpK = (1.0 - smoothstep(20.0, 200.0, camD2)) * 0.55;
-          if (bumpK > 0.001) {
-            vec3 sp = -vViewPosition;
-            vec3 sX = dFdx(sp), sY = dFdy(sp);
-            vec2 dH = clamp(vec2(dFdx(gLum), dFdy(gLum)), -0.12, 0.12) * bumpK;
-            vec3 R1 = cross(sY, normal), R2 = cross(normal, sX);
-            float det = dot(sX, R1) * faceDirection;
-            vec3 grad = sign(det) * (dH.x * R1 + dH.y * R2);
-            normal = normalize(abs(det) * normal - grad);
+            float flt = smoothstep(0.55, 0.90, vWn.y);
+            float sn = flt * smoothstep(0.04, 0.48, 1.0 - l * 1.25) * (0.80 + 0.20 * dMacro.g);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.96, 1.0), clamp(sn, 0.0, 0.92));
           }
         }`
       );
@@ -328,7 +278,7 @@ export function groundMaterial(tex, { snow = false, sat = 1.12, night = false, n
   return m;
 }
 
-/* The sea: a soft, sparkling layer over the photo's own water. */
+/* Sparkling stylized ocean water with sunlit specular glints and soft foam. */
 export function makeWater(y, size, cx, cz, sunDir) {
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
@@ -341,8 +291,8 @@ export function makeWater(y, size, cx, cz, sunDir) {
       {
         uTime: { value: 0 },
         uSun: { value: sunDir.clone() },
-        uDeep: { value: new THREE.Color(0x0a5f9e) },
-        uShallow: { value: new THREE.Color(0x2fd6d0) },
+        uDeep: { value: new THREE.Color(0x0b66aa) },
+        uShallow: { value: new THREE.Color(0x36dfd8) },
       },
     ]),
     vertexShader: `
@@ -362,21 +312,20 @@ export function makeWater(y, size, cx, cz, sunDir) {
       float w(vec2 p, vec2 d, float f, float s){ return sin(dot(p,d)*f + uTime*s); }
       void main(){
         vec2 p = vWp.xz;
-        float h = w(p, vec2(0.8,0.6), 0.05, 1.3) + w(p, vec2(-0.4,0.9), 0.08, 1.9)*0.6 + w(p, vec2(0.2,-1.0), 0.17, 2.7)*0.3 + w(p, vec2(-0.9,-0.3), 0.33, 3.3)*0.15;
+        float h = w(p, vec2(0.8,0.6), 0.05, 1.2) + w(p, vec2(-0.4,0.9), 0.08, 1.7)*0.6 + w(p, vec2(0.2,-1.0), 0.16, 2.3)*0.3;
         vec3 n = normalize(vec3(
-          cos(dot(p,vec2(0.8,0.6))*0.05+uTime*1.3)*0.04 + cos(dot(p,vec2(0.2,-1.0))*0.17+uTime*2.7)*0.05 + cos(dot(p,vec2(-0.9,-0.3))*0.33+uTime*3.3)*0.05,
+          cos(dot(p,vec2(0.8,0.6))*0.05+uTime*1.2)*0.04 + cos(dot(p,vec2(0.2,-1.0))*0.16+uTime*2.3)*0.045,
           1.0,
-          cos(dot(p,vec2(-0.4,0.9))*0.08+uTime*1.9)*0.05 + cos(dot(p,vec2(0.2,-1.0))*0.17+uTime*2.7)*0.04));
+          cos(dot(p,vec2(-0.4,0.9))*0.08+uTime*1.7)*0.045 + cos(dot(p,vec2(0.2,-1.0))*0.16+uTime*2.3)*0.035));
         vec3 v = normalize(cameraPosition - vWp);
         float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
         vec3 r = reflect(-uSun, n);
-        float spec = pow(max(dot(r, v), 0.0), 120.0) * 2.5;
-        vec3 col = mix(uShallow, uDeep, 0.35 + 0.65 * fres) + vec3(1.0, 0.95, 0.8) * spec;
-        /* bright, painterly wave crests */
-        float crest = smoothstep(1.15, 1.6, h + 0.25 * sin(p.x * 0.9 + uTime) * sin(p.y * 0.7 - uTime * 0.8));
-        col = mix(col, vec3(0.85, 0.97, 1.0), crest * 0.55);
-        float a = 0.45 + 0.4 * fres + spec + crest * 0.3;
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.92));
+        float spec = pow(max(dot(r, v), 0.0), 110.0) * 2.2;
+        vec3 col = mix(uShallow, uDeep, 0.35 + 0.65 * fres) + vec3(1.0, 0.96, 0.85) * spec;
+        float crest = smoothstep(1.15, 1.6, h);
+        col = mix(col, vec3(0.88, 0.98, 1.0), crest * 0.5);
+        float a = 0.48 + 0.38 * fres + spec + crest * 0.25;
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.90));
         #include <fog_fragment>
       }`,
   });

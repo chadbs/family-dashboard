@@ -219,7 +219,6 @@ export class HUD {
 
   scoutSnap() {
     this.snapT = 0.35;
-    if (!this.g || !this.g.little) audio.tone(1760, { type: 'sine', peak: 0.025, rel: 0.05 });
   }
 
   turbo(on) {
@@ -230,7 +229,7 @@ export class HUD {
     const t = $('toast');
     t.textContent = `${emoji} ${text}`;
     t.classList.add('on');
-    this.toastT = 2.6;
+    this.toastT = 2.4;
   }
 
   combo(n) {
@@ -250,35 +249,41 @@ export class HUD {
     this.lastPrompt = kind;
     const el = $('prompt');
     const tvp = document.body.classList.contains('tv');
+    const touch = document.body.classList.contains('touch');
     const P = {
       station: ['⬅️', 'Left track for the station!'],
       left: ['⬅️', 'Go LEFT!'],
       right: ['➡️', 'Go RIGHT!'],
-      toot: ['📯', 'TOOT TOOT!'],
-      jump: ['⬆️', tvp ? 'Press A to JUMP!' : 'Tap JUMP!'],
-      steer: ['↔️', tvp ? 'Press ◀ ▶ to change tracks!' : 'Swipe or tap ⬅ ➡ to change tracks!'],
-      go: ['🟢', 'Press ▲ to GO!'],
+      toot: ['📯', 'TOOT!'],
+      jump: ['⬆️', tvp ? 'Press OK to JUMP!' : 'Tap JUMP!'],
+      steer: ['↔️', tvp ? 'Press ◀ ▶ to change tracks!' : touch ? 'Swipe or tap ⬅ ➡ to change tracks!' : 'Use ◀ ▶ keys to change tracks!'],
+      go: ['🟢', tvp ? 'Press OK to GO!' : 'Here we go!'],
       cheese: ['📸', 'Say cheese! TOOT!'],
     };
     if (!kind) {
       el.classList.remove('on');
       return;
     }
-    const tv = document.body.classList.contains('tv');
     let [ic, txt] = P[kind];
-    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', station: 'Station!', jump: tvp ? 'Press A to JUMP!' : 'Tap JUMP!', left: 'Go left!', right: 'Go right!', steer: 'Left and right!', cheese: 'Say cheese!' }[kind];
-    if (!tv && kind === 'toot') txt = 'Tap TOOT!';
-    if (!tv && kind === 'cheese' && !(this.g && this.g.little)) txt = 'Say cheese! Tap TOOT!';
-    /* in-play nudges are just a big arrow at the side of the screen (the
-       voice says the words); only the first-time hints keep their text */
+    if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', station: 'Station!', jump: tvp ? 'Press OK to JUMP!' : 'Tap JUMP!', left: 'Go left!', right: 'Go right!', steer: 'Left and right!', cheese: 'Say cheese!' }[kind];
+    if (touch && kind === 'toot') txt = 'Tap TOOT!';
+    if (touch && kind === 'cheese' && !(this.g && this.g.little)) txt = 'Say cheese! Tap TOOT!';
     el.innerHTML = `<span class="ic">${ic}</span><span class="tx">${txt}</span>`;
     el.className = `prompt on k-${kind}`;
   }
 
-  /* The Satellite Scout: the satellite photo of the tracks just ahead,
-     unrolled into a straight strip (forward is up), with whatever is on
-     the tracks marked. It is re-"photographed" every few seconds. */
+  scoutVisible() {
+    return !document.body.classList.contains('tv') && !document.body.classList.contains('touch');
+  }
+
+  /* The Satellite Scout: only built and drawn on desktop browsers where the
+     panel is shown — skipping it on Shield TV and phones saves level-load
+     scanning and 20 fps canvas redraws! */
   buildScout(g) {
+    if (!this.scoutVisible()) {
+      this.scout = null;
+      return;
+    }
     const W = g.world, A = W.inner, main = g.main;
     const PXM = 2; /* pixels per metre across */
     const HALF = 16; /* metres either side */
@@ -326,6 +331,7 @@ export class HUD {
   }
 
   drawScout(g) {
+    if (!this.scoutVisible()) return;
     const c = this.sc, Wc = c.canvas.width, Hc = c.canvas.height;
     const S = this.scout;
     if (!S) return;
@@ -337,7 +343,6 @@ export class HUD {
     c.save();
     c.fillStyle = '#123';
     c.fillRect(0, 0, Wc, Hc);
-    /* the strip rows for [s0, s0+span] (wrapping round the loop) */
     const L = g.main.L;
     const drawPart = (from, len, y) => {
       const r0 = S.rows - (from + len) / S.STEP;
@@ -363,7 +368,7 @@ export class HUD {
       const dx = it.x - g.locoPos.x, dz = it.z - g.locoPos.z;
       const along = dx * fwdX + dz * fwdZ;
       if (along < -20 || along > AHEAD) continue;
-      const lat = dx * fwdZ - dz * fwdX; /* left + */
+      const lat = dx * fwdZ - dz * fwdX;
       if (Math.abs(lat) > 12) continue;
       c.beginPath();
       c.arc(toX(lat + g.latCur), Hc - (along + BEHIND + 7 - g.offsets[0]) * k, 2.6, 0, 7);
@@ -384,7 +389,7 @@ export class HUD {
       c.font = '20px sans-serif';
       c.fillText('🚉', 14, y2);
     }
-    /* things on the tracks (once the satellite has seen them) */
+    /* things on the tracks */
     const tt = g.t;
     for (const row of g.rows) {
       const d = g.aheadMain(row.s);
@@ -402,14 +407,6 @@ export class HUD {
         c.font = '22px sans-serif';
         c.fillText(h.animal ? ANIMAL_EMOJI[h.kind] || '❗' : HAZARD_INFO[h.kind].emoji, x, y2);
       }
-    }
-    /* the satellite photo spot */
-    const se = g.satEvent;
-    if (se && (se.phase === 'open' || se.phase === 'coming') && g.aheadMain(se.s) < AHEAD) {
-      c.fillStyle = `rgba(150,230,255,${0.35 + Math.sin(tt * 5) * 0.15})`;
-      c.beginPath();
-      c.arc(Wc / 2, toY(se.s), 28, 0, 7);
-      c.fill();
     }
     /* our train */
     const ty = Hc - BEHIND * k;
@@ -465,10 +462,12 @@ export class HUD {
     $('jr').classList.toggle('call', p === 'right');
     $('junction').classList.toggle('on', !g.little && (g.state === 'play' || g.state === 'intro'));
     if (this.snapT > 0) this.snapT -= dt;
-    this.mmT = (this.mmT || 0) - dt;
-    if (this.mmT <= 0) {
-      this.mmT = 1 / 20;
-      this.drawScout(g);
+    if (this.scout) {
+      this.mmT = (this.mmT || 0) - dt;
+      if (this.mmT <= 0) {
+        this.mmT = 1 / 15;
+        this.drawScout(g);
+      }
     }
   }
 }

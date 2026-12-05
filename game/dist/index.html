@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3.0">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -34,6 +34,7 @@
   <div class="row small">
     <button class="pill" id="btnMusic">🎵 Music</button>
     <button class="pill" id="btnSfx">🔊 Sounds</button>
+    <button class="pill" id="btnVoice">🗣️ Voice</button>
   </div>
 </section>
 
@@ -134,7 +135,7 @@
     <button class="big" id="pResume">▶ Keep Going</button>
     <button class="big" id="pRestart">🔄 Start Again</button>
     <button class="big" id="pMap">🌍 Pick a New Place</button>
-    <div class="row"><button class="pill" id="pMusic">🎵 Music</button><button class="pill" id="pSfx">🔊 Sounds</button></div>
+    <div class="row"><button class="pill" id="pMusic">🎵 Music</button><button class="pill" id="pSfx">🔊 Sounds</button><button class="pill" id="pVoice">🗣️ Voice</button></div>
   </div>
 </section>
 
@@ -157,6 +158,6 @@
 <div id="flash"></div>
 <div class="polaroid" id="polaroid"><img id="polImg" alt=""><div id="polText"></div></div>
 <div id="credit">Imagery © Esri, Maxar, Earthstar Geographics · Elevation: Terrain Tiles (AWS Open Data)</div>
-<script src="./game.js" defer></script>
+<script src="./game.js?v=3.0" defer></script>
 </body>
 </html>

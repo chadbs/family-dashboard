@@ -2,6 +2,8 @@ package house.solanyk.bunnyexpress;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -26,7 +28,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/* Bunny Express on the Shield. The whole game is the web build in
+/* Bunny Express on the Shield (and Android). The whole game is the web build in
    assets/game, served from a real https origin (so storage and the
    satellite photos behave exactly as on a phone). This activity only:
      - hosts it full screen and keeps the screen awake,
@@ -52,7 +54,9 @@ public class BunnyActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " BunnyExpressTV");
+        UiModeManager uiMode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        boolean isTvDevice = uiMode != null && uiMode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        if (isTvDevice) s.setUserAgentString(s.getUserAgentString() + " BunnyExpressTV");
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         web.addJavascriptInterface(new Native(), "BunnyNative");
         web.setWebViewClient(new WebViewClient() {
@@ -79,7 +83,7 @@ public class BunnyActivity extends Activity {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(Locale.US);
-                tts.setPitch(1.3f);
+                tts.setPitch(1.25f);
                 tts.setSpeechRate(0.95f);
                 ttsReady = true;
             }
@@ -185,6 +189,11 @@ public class BunnyActivity extends Activity {
 
     @Override
     protected void onPause() {
+        for (int i = 0; i < 4; i++) {
+            if (held[i]) { held[i] = false; send(DIRS[i], false); }
+        }
+        if (rtHeld) { rtHeld = false; send(KeyEvent.KEYCODE_BUTTON_R2, false); }
+        if (ltHeld) { ltHeld = false; send(KeyEvent.KEYCODE_BUTTON_L2, false); }
         web.evaluateJavascript("window.onHidden && onHidden()", null);
         web.onPause();
         super.onPause();

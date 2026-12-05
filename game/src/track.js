@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rng, smooth, canvas, canvasTexture, noise2, fbm } from './util.js';
+import { splitInstanced } from './scenery.js';
 
 /* Track geometry is a "path": evenly spaced samples (every DS metres) with
    position, height and heading. The network is one closed main loop plus
@@ -255,12 +256,12 @@ function woodTexture() {
 }
 
 /* Sweep a 2D profile (offset across, offset up) along a path range. */
-function sweep(path, profilePts, from, to, { vScale = 0.25, closedLoop = false } = {}) {
+function sweep(path, profilePts, from, to, { vScale = 0.25, closedLoop = false, step = 1 } = {}) {
   const pos = [], uv = [], idx = [];
   const m = profilePts.length;
-  const o = {};
   const rows = [];
-  for (let i = from; i <= to; i++) rows.push(i);
+  for (let i = from; i <= to; i += step) rows.push(i);
+  if (rows[rows.length - 1] !== to) rows.push(to);
   if (closedLoop) rows.push(from);
   const across = [0];
   for (let k = 1; k < m; k++) {
@@ -274,7 +275,7 @@ function sweep(path, profilePts, from, to, { vScale = 0.25, closedLoop = false }
     for (let k = 0; k < m; k++) {
       const [ox, oy] = profilePts[k];
       pos.push(x + rx * ox, y + oy, z + rz * ox);
-      uv.push(across[k] / across[m - 1], (ri * DS) * vScale);
+      uv.push(across[k] / across[m - 1], (ri * DS * step) * vScale);
     }
   });
   for (let r = 0; r < rows.length - 1; r++)
@@ -314,7 +315,7 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
   const last = closed ? path.n - 1 : path.n - 1;
 
   const ballast = new THREE.Mesh(
-    sweep(path, [[-4.2 - W, -1.6], [-2.9 - W, 0], [2.9 + W, 0], [4.2 + W, -1.6]], 0, last, { closedLoop: closed, vScale: 0.12 }),
+    sweep(path, [[-4.7 - W, -1.6], [-3.4 - W, -0.35], [-2.8 - W, 0.02], [2.8 + W, 0.02], [3.4 + W, -0.35], [4.7 + W, -1.6]], 0, last, { closedLoop: closed, vScale: 0.12, step: 2 }),
     M.ballast
   );
   ballast.receiveShadow = true;
@@ -323,21 +324,23 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
   for (const lane of lanes) for (const side of [-1, 1]) {
     const c = lane + side * GAUGE / 2;
     const rail = new THREE.Mesh(
-      sweep(path, [[c - 0.2, 0.3], [c - 0.2, 0.75], [c + 0.2, 0.75], [c + 0.2, 0.3]], 0, last, { closedLoop: closed }),
+      sweep(path, [[c - 0.18, 0.28], [c - 0.16, 0.74], [c + 0.16, 0.74], [c + 0.18, 0.28]], 0, last, { closedLoop: closed, step: 2 }),
       M.rail
     );
-    rail.castShadow = true;
+    /* Thin rails don't need shadow-map draws (caused jagged shadow shimmer on TV) */
+    rail.castShadow = false;
+    rail.receiveShadow = true;
     g.add(rail);
   }
 
-  /* Sleepers */
-  const per = Math.floor(path.L / 1.8);
+  /* Sleepers: spatially chunked so only nearby track ties render each frame */
+  const per = Math.floor(path.L / 2.0);
   const count = per * lanes.length;
-  const sl = new THREE.InstancedMesh(new THREE.BoxGeometry(4.8, 0.36, 0.9), M.sleeper, count);
+  const sl = new THREE.InstancedMesh(new THREE.BoxGeometry(4.7, 0.34, 0.85), M.sleeper, count);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const o = {};
   for (let i = 0; i < count; i++) {
-    path.at((i % per) * 1.8 + 0.9, o);
+    path.at((i % per) * 2.0 + 1.0, o);
     const lat = lanes[Math.floor(i / per)];
     e.set(0, Math.atan2(o.tx, o.tz), 0);
     q.setFromEuler(e);
@@ -346,7 +349,7 @@ export function buildTrackMesh(path, groundAt, opts = {}) {
     sl.setMatrixAt(i, m4);
   }
   sl.receiveShadow = true;
-  g.add(sl);
+  for (const ch of splitInstanced(sl, 160)) g.add(ch);
 
   /* Bridges: wherever the line runs well above the ground. */
   const gap = new Float32Array(path.n);

@@ -43,7 +43,7 @@ export class Album {
     $('albumCount').textContent = mine.length ? `${mine.length} photo${mine.length > 1 ? 's' : ''} from space` : '';
     grid.innerHTML = '';
     if (!mine.length) {
-      grid.innerHTML = `<div class="album-empty"><div>🛰️</div>No space photos yet!<br><small>In a level, watch for the satellite's glowing light on the track. Drive into it and TOOT to say cheese!</small></div>`;
+      grid.innerHTML = `<div class="album-empty"><div>🚀</div>No space photos yet!<br><small>Take a family to the bubble rocket on a Space Mission to snap pictures from space!</small></div>`;
     }
     const items = mine.map((p, i) => {
       const b = document.createElement('button');

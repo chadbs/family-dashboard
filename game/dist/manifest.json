@@ -3,7 +3,7 @@
   "short_name": "Bunny Express",
   "start_url": "./",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#2a1f5c",
   "theme_color": "#2a1f5c",
   "icons": [
