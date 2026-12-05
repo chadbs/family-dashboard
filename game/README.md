@@ -12,10 +12,14 @@ live satellite photos and real elevation data.
 
 ## How to play
 
-The train drives itself. Every place is a set of **family missions**, and
-the train is how the families get where they're going. You steer it
-between **three tracks**, dodging whatever is on the line, grabbing carrot
-trails and pulling in at the stations.
+The train drives itself, fast. Every place is a run of **family
+missions**: a family hops aboard, and you race them to where they're going
+while the line ahead keeps throwing things at you. Steer between **three
+tracks** to dodge, toot the whistle when animals block every track, grab
+the carrot trails that lead to the safe track, and watch the journey bar
+at the top fill up as the place gets close. Each leg gets busier near the
+end. Pull in, everyone hops off, the next family hops on, and off you go
+again.
 
 **Missions.** Each station is a place with its own sign and something to
 see: Home 🏠, the Beach 🏖️, Grandma's House 👵, the Playground 🛝, the
@@ -28,7 +32,10 @@ mission, where to pick the family up and where they're going.
 - **Lost baby:** a baby needs a ride to Mommy and Daddy, who wait at
   another station.
 
-Finish every mission (3 to 5 a place) to win.
+The level starts right at the first family's station, and each new
+mission starts at the station you're already at (rescues send you racing
+up the line first), so there's no empty driving. Finish every mission (3
+to 5 a place) to win.
 
 **Sky Watch.** Every minute or so a real satellite flies over the line:
 the Space Station first, then Vantor's WorldView-3 (the kind of camera
@@ -49,27 +56,30 @@ wave hello.
 | Pause / back | ⏸ | Back / B |
 
 At each place:
-1. **Dodge.** Rocks, logs, hay bales, cones, boxes and animals sit on the
-   tracks; mud puddles just slow you down. Each bump costs a heart ❤️
+1. **Dodge.** Something new comes along every second or two: rocks, logs,
+   hay bales, cones, boxes and animals on one or two tracks, slaloms where
+   the safe track moves from row to row, animals that wander across, and
+   herds on all three tracks that only the whistle can move. Mud puddles
+   just slow you down. Each bump costs a heart ❤️
    (4 hearts, 3 for grown-ups); every finished mission mends one. Out
    of hearts and you try again. Animals hop off if you toot in time.
 2. **Watch the Satellite Scout.** The panel on the right is the real
    satellite photo of the tracks ahead, re-"photographed" every few
    seconds, with everything on the line marked. A voice calls out what is
    coming and which way to go ("Rocks ahead! Go left!").
-3. **Stations are on the left track.** A family's balloon color is the
-   station they want. Move to the left track when a station is coming and
-   the train brakes in by itself; stay out and you go right past.
+3. **Stations are on the left track.** The line is kept clear just before
+   a station; move to the left track and the train brakes in by itself
+   (if you don't, it moves over for you at the last moment).
 4. **Carrots** run in trails along the tracks, often leading to the safe
    one. Five dodges in a row earns a bonus.
 
-Later places are faster, put things on two tracks at once, and have
-animals that wander from track to track. Each lap reshuffles the line.
+Later places and later missions come faster and use more of the tricky
+patterns.
 
 Each place awards up to three stars:
 - ⭐ for finishing every mission.
 - ⭐ for reaching the carrot goal.
-- ⭐ for no more than one bump.
+- ⭐ for no more than three bumps.
 
 Carrots buy paint, chimneys, extra cars and more in the Train Shed.
 
@@ -100,9 +110,11 @@ Carrots buy paint, chimneys, extra cars and more in the Train Shed.
   levels have satellites gliding across the stars.
 
 There are three players:
-- **Sophie (Little Engineer):** no dodging at all. The big button
-  (A on the controller, JUMP! on a phone) makes the whole train hop to
-  grab carrots floating up high, and a voice says when to jump. Her
+- **Sophie (Little Engineer):** no steering. Things roll up on her track
+  every few seconds; the big button (A on the controller, JUMP! on a
+  phone) makes the whole train hop over them and grab the carrots
+  floating above, and a voice says when to jump. A missed jump is just a
+  gentle bonk. Her
   missions alternate lost babies (Mommy and Daddy wait at the station and
   hug the baby when it arrives, with hearts) and family trips. Bunny and turtle families
   wave beside the line; press the button to say hi. The train steers

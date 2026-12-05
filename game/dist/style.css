@@ -119,7 +119,14 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; outli
 @keyframes pop2 { from { transform: scale(0.2) rotate(-40deg); } }
 .nextstop { display: none; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * .7) calc(var(--u) * 1.8) calc(var(--u) * .7) calc(var(--u) * .8); border-radius: 99px; background: var(--glass); font-size: calc(var(--u) * 2.4); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .nextstop.on { display: flex; }
-.nextstop .mk { font-size: calc(var(--u) * 2.8); letter-spacing: -.1em; }
+.trip { position: absolute; left: 50%; top: calc(var(--u) * 9.2); width: calc(var(--u) * 44); height: calc(var(--u) * 5); transform: translateX(-50%); opacity: 0; transition: opacity .4s; pointer-events: none; }
+.trip.on { opacity: 1; }
+.trip .tt { position: absolute; left: calc(var(--u) * 2); right: calc(var(--u) * 3); top: 50%; height: calc(var(--u) * 1.4); margin-top: calc(var(--u) * -.7); border-radius: 99px; background: repeating-linear-gradient(90deg, #8a6243 0 calc(var(--u) * .5), #e8cfa8 calc(var(--u) * .5) calc(var(--u) * 1.5)); box-shadow: 0 0 0 calc(var(--u) * .35) #fff, 0 3px 10px rgba(0,0,0,.3); overflow: hidden; }
+.trip .tt i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #4fd36b, #ffd23f); }
+.trip .tl { position: absolute; top: 50%; left: 0; font-size: calc(var(--u) * 3.6); transform: translate(-50%, -58%) scaleX(-1); filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+.trip .tp { position: absolute; right: calc(var(--u) * -1); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 5.2); height: calc(var(--u) * 5.2); border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 3.2); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.trip.close .tp { animation: callpulse .5s infinite alternate; }
+.nextstop .mk { font-size: calc(var(--u) * 2.8); letter-spacing: -.1em; white-space: nowrap; }
 .nextstop .mt { opacity: .8; white-space: nowrap; }
 .nextstop .ar { opacity: .6; }
 .nextstop b { white-space: nowrap; }

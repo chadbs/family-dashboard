@@ -125,6 +125,30 @@ export class HUD {
   }
 
   /* The mission card: who, where from, where to. */
+  /* the journey bar: k = 0..1 of the way there, null hides it */
+  trip(k, icon) {
+    const el = $('trip');
+    if (!el) return;
+    if (k === null || k === undefined) {
+      if (this.tripOn) el.classList.remove('on');
+      this.tripOn = false;
+      return;
+    }
+    if (!this.tripOn) el.classList.add('on');
+    this.tripOn = true;
+    if (icon !== this.tripIcon) {
+      this.tripIcon = icon;
+      $('tripPlace').textContent = icon;
+    }
+    const pct = Math.round(k * 1000) / 10;
+    if (pct !== this.tripPct) {
+      this.tripPct = pct;
+      $('tripFill').style.width = pct + '%';
+      $('tripLoco').style.left = `calc(${(pct / 100).toFixed(3)} * (100% - var(--u) * 5) + var(--u) * 2)`;
+      el.classList.toggle('close', k > 0.8);
+    }
+  }
+
   mission(m) {
     const el = $('nextStop');
     if (!m) {

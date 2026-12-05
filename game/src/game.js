@@ -19,8 +19,8 @@ const CAM_ICONS = ['🎥', '🦅', '👀', '🛰️', '🚂'];
 /* the order the camera button steps through */
 const CAM_ORDER = [0, 4, 1, 2, 3];
 
-const SPEED = { 0: 0, 1: 10, 2: 16, 3: 23 };
-const TURBO = 36;
+const SPEED = { 0: 0, 1: 15, 2: 24, 3: 31 };
+const TURBO = 45;
 const STATICS = ['rocks', 'log', 'hay', 'cones', 'crates', 'mud'];
 const DIRS = ['left', 'middle', 'right'];
 const TRAIL_N = 1024, TRAIL_STEP = 0.5;
@@ -57,8 +57,8 @@ export class Game {
     this.diff = clamp(this.levelIdx / (LEVELS.length - 1) + (this.hard ? 0.3 : 0), 0, 1.3);
     this.speedMul = this.little ? 0.8 : 1 + this.diff * 0.28;
     /* three tracks: 0 left (the station side), 1 middle, 2 right */
-    this.lane = 1;
-    this.latCur = 0;
+    this.lane = world.stations.length ? 0 : 1; /* pull straight into the first station */
+    this.latCur = LANES[this.lane];
     this.roll = 0;
     this.maxHearts = this.hard ? 3 : 4; /* grown-ups get fewer */
     this.hearts = this.maxHearts;
@@ -75,7 +75,7 @@ export class Game {
     this.offsets = this.train.offsets();
     this.main = world.net.main;
     this.branches = world.net.branches;
-    const s0 = world.stations.length ? world.stations[0].s + 20 + 150 : 0;
+    const s0 = world.stations.length ? world.stations[0].s + 20 - 130 : 0;
     this.cur = { path: this.main, branch: null, s: this.main.wrap(s0) };
     this.v = 0;
     this.throttle = 0;
@@ -137,6 +137,7 @@ export class Game {
         for (const k of ['bunny', 'turtle']) pre.push(`New mission! The ${k} family wants to go to ${P}!`);
       }
       for (const k of ['bunny', 'turtle']) pre.push(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`, `Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
+      pre.push('Animals on every track! Toot toot!', 'Almost there! Hold on, we are coming!', 'Almost there! Keep going!');
       pre.push('You saved them! Now let\'s take them home!', 'Home sweet home! Mission complete!', ...SKY_LINES, ...WAVE_LINES, ...WHERE_LINES);
       preloadSpeech(pre);
     }
@@ -198,19 +199,27 @@ export class Game {
 
   /* ---------- missions ---------- */
   startMission(cur, first = false) {
-    const type = this.plan[this.missionN % this.plan.length];
+    let type = this.plan[this.missionN % this.plan.length];
     const kind = this.missionN % 2 === 0 ? 'bunny' : 'turtle';
     const S = this.stations;
     const home = S.find((s) => s.place.home) || S[0];
-    /* start somewhere we aren't, so there's driving to do */
-    let fromChoices = S.filter((s) => s !== cur && (type !== 'rescue' || s !== home));
-    if (!fromChoices.length) fromChoices = S.filter((s) => s !== cur);
-    const from = first ? fromChoices[0] : fromChoices[Math.floor(this.r() * fromChoices.length)];
+    /* the next station along the line from arc length s (excluding one) */
+    const order = (s, not) => S.filter((x) => x !== not).sort((p, q) => this.main.wrap(p.stopS - s) - this.main.wrap(q.stopS - s));
+    const here = cur || order(this.cur.s - 30)[0];
+    if (type === 'rescue' && S.length < 2) type = 'trip';
+    let from;
+    if (type === 'rescue') {
+      /* a family stuck in the rain somewhere up the line: race to save them */
+      from = order(here.stopS, here).find((x) => x !== home) || order(here.stopS, here)[0];
+      if (from === home) type = 'trip';
+    }
+    if (type !== 'rescue') from = here; /* everyone else is waiting right here */
     let dest;
     if (type === 'rescue') dest = home;
     else {
-      const ds = S.filter((s) => s !== from && (type !== 'trip' || !s.place.home || S.length < 3));
-      dest = ds[Math.floor(this.r() * ds.length)];
+      /* the next place along: short, busy trips */
+      const ahead = order(from.stopS, from);
+      dest = ahead[0] || from;
     }
     const m = { n: this.missionN++, type, kind, from, dest, members: [], arrived: 0, boarded: 0, done: false };
     this.mission = m;
@@ -244,14 +253,14 @@ export class Game {
     this.hud.mission(m);
     const K = kind;
     const P = dest.place.name;
-    const pick = `Pick them up at the ${COLOR_WORDS[from.colorName]} station!`;
+    const pick = from === cur ? null : `Pick them up at the ${COLOR_WORDS[from.colorName]} station!`;
     const intro = type === 'trip' ? `New mission! The ${K} family wants to go to ${P}!` : type === 'rescue' ? `Rescue mission! The ${K} family is stuck in the rain! Go save them!` : `Mission! Baby ${K} is lost! Let's take baby home to Mommy and Daddy!`;
     this.hud.toast(type === 'rescue' ? 'Rescue mission!' : 'New mission!', type === 'rescue' ? '🆘' : type === 'baby' ? '🍼' : dest.place.icon);
     setTimeout(() => {
       if (this.state === 'finish' || this.state === 'results') return;
       speak(intro);
-      setTimeout(() => speak(pick), 3800);
-    }, first ? 5200 : 2600);
+      if (pick) setTimeout(() => speak(pick), 3800);
+    }, first ? 5200 : 400);
   }
 
   /* everyone in a mission has boarded */
@@ -371,8 +380,8 @@ export class Game {
     const o = {};
     const r = this.r;
     const rows = this.rows;
-    if (this.little) {
-      /* carrots along the middle track: some low, some floating up high in
+    if (false) {
+      /* (little engineers now get carrots over each thing they jump: see littleCarrots) some low, some floating up high in
          a rainbow arc (press the button to jump for them) */
       const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 160); return k < 230; });
       let gi = 0;
@@ -440,28 +449,152 @@ export class Game {
   /* Rows of things on the tracks. Each row blocks one track (two on harder
      places), never all three. When the train has gone by, a row is
      reshuffled, so the next lap is different. */
+  /* Obstacles come from a director that keeps something happening every
+     second or two just ahead of the train: single blocks, double blocks,
+     slaloms, animals that wander, and herds on every track that only the
+     whistle can move. Little engineers get one thing at a time in their
+     own track, to jump over. Each leg gets busier as the place gets close. */
   setupHazards() {
     this.rows = [];
     this.pool = {};
-    if (this.little) return; /* little engineers jump for carrots instead */
-    const L = this.main.L, r = this.r;
-    const d = Math.min(1, this.diff);
-    const gap = this.little ? 240 : lerp(170, 92, d);
-    const busy = (s) => this.stations.some((st) => { const k = this.main.wrap(s - st.s + 300); return k < 400; });
-    for (let s = 80; s < L - 60; s += gap * (0.8 + r() * 0.45)) {
-      const ss = this.main.wrap(s + this.cur.s);
-      if (busy(ss)) continue;
-      const row = { s: ss, items: [], passed: false, hit: false };
-      this.rows.push(row);
+    this.spawnS = this.main.wrap(this.cur.s + 330);
+    this.herdN = 0;
+    this.legLen = 1;
+  }
+
+  /* a new leg of the journey begins (we just left a station) */
+  legStart() {
+    const m = this.mission;
+    const st = m && !m.done ? (m.boarded < m.members.length ? m.from : m.dest) : null;
+    this.legTo = st;
+    this.legLen = st ? Math.max(200, this.aheadMain(st.stopS)) : 1;
+    this.almostSaid = false;
+  }
+
+  /* how far through this leg we are, 0..1 */
+  legK() {
+    if (!this.legTo) return 0;
+    return clamp(1 - this.aheadMain(this.legTo.stopS) / this.legLen, 0, 1);
+  }
+
+  clearAt(s) {
+    for (const st of this.stations) if (this.main.wrap(s - st.stopS + 210) < 270) return false;
+    for (const b of this.branches) if (this.main.wrap(s - b.sA + 60) < 120) return false;
+    return true;
+  }
+
+  spawnRows() {
+    if (this.state !== 'play' || this.cur.branch) return;
+    let ahead = this.aheadMain(this.spawnS);
+    if (ahead > this.main.L - 150) {
+      this.spawnS = this.main.wrap(this.cur.s + 160);
+      ahead = 160;
     }
-    this.rows.sort((a, b) => a.s - b.s);
-    for (const row of this.rows) {
-      /* nothing in the first stretch: time to learn the controls */
-      if (this.aheadMain(row.s) < 260) {
-        row.passed = true;
-        continue;
+    for (let guard = 0; ahead < 300 && guard < 6; guard++) {
+      const used = this.clearAt(this.spawnS) ? this.spawnPattern(this.spawnS) : 30;
+      this.spawnS = this.main.wrap(this.spawnS + used);
+      ahead = this.aheadMain(this.spawnS);
+    }
+  }
+
+  /* place one pattern at arc length s; returns the distance it uses */
+  spawnPattern(s) {
+    const r = this.r;
+    const k = this.legK();
+    const d = clamp(this.diff + k * 0.35 + Math.max(0, this.missionN - 1) * 0.07, 0, 1.2);
+    const vRef = Math.max(this.v, SPEED[2] * this.speedMul);
+    if (this.little) {
+      /* one thing in the middle track: jump over it! */
+      this.addRow(s, [1], { animal: false, kinds: ['log', 'hay', 'rocks', 'cones', 'crates'] });
+      this.littleCarrots(s);
+      return Math.max(60, vRef * lerp(3.4, 2.6, Math.min(1, d)));
+    }
+    const sec = lerp(1.8, 1.1, Math.min(1, d));
+    const step = Math.max(28, vRef * sec);
+    const x = r();
+    /* a herd on every track: toot to shoo them */
+    if (x < 0.1 + d * 0.06 && this.missionN >= 1 && this.herdN < this.missionN * 2) {
+      this.herdN++;
+      const kind = this.level.animals[Math.floor(r() * this.level.animals.length)];
+      this.addRow(s, [0, 1, 2], { animal: true, kind, herd: true });
+      return step * 1.5;
+    }
+    /* slalom: the free track moves from row to row */
+    if (x < 0.3 + d * 0.15) {
+      const seqs = [[0, 2, 0], [2, 0, 2], [1, 0, 2], [1, 2, 0], [0, 1, 2], [2, 1, 0], [1, 0, 1], [1, 2, 1]];
+      const seq = seqs[Math.floor(r() * seqs.length)].slice(0, d > 0.5 ? 3 : 2);
+      const gap = Math.max(step * 0.85, vRef * 1.15);
+      seq.forEach((free, i) => this.addRow(s + i * gap, [0, 1, 2].filter((l) => l !== free), { animal: false, carrots: true }));
+      return gap * seq.length + step * 0.4;
+    }
+    /* two tracks blocked */
+    if (x < 0.55 + d * 0.15) {
+      const free = Math.floor(r() * 3);
+      this.addRow(s, [0, 1, 2].filter((l) => l !== free), { carrots: true });
+      return step;
+    }
+    /* one thing (sometimes an animal that wanders across) */
+    const lane = Math.floor(r() * 3);
+    this.addRow(s, [lane], { carrots: r() < 0.5, walker: r() < 0.25 + d * 0.3 });
+    return step * 0.85;
+  }
+
+  addRow(s, lanes, { animal = null, kind: kindIn = null, kinds = STATICS, herd = false, carrots = false, walker = false } = {}) {
+    const r = this.r;
+    const row = { s: this.main.wrap(s), items: [], passed: false, hit: false, warned: false, seen: true, herd };
+    const o = this.main.at(row.s, {});
+    const n = lanes.length;
+    for (const lane of lanes) {
+      const isA = animal === true || (animal === null && r() < 0.3);
+      let kind = kindIn;
+      if (!kind) {
+        if (isA) kind = this.level.animals[Math.floor(r() * this.level.animals.length)];
+        else {
+          const pick = kinds.filter((k) => k !== 'mud' || n === 1);
+          kind = pick[Math.floor(r() * pick.length)];
+        }
       }
-      this.fillRow(row);
+      const obj = this.takeObj(kind, isA);
+      const h = { kind, animal: isA, lane, lat: (1 - lane) * LANE_W, obj, row, state: 'on', t: r() * 6 };
+      if (isA && walker && n === 1) {
+        h.moving = true;
+        h.phase = r() * 6.28;
+        h.speed = 0.7 + Math.min(1, this.diff) * 0.5;
+      }
+      if (isA) {
+        if (!h.alert) {
+          h.alert = makeAlert();
+          this.scene.add(h.alert);
+        }
+        h.alert.visible = false;
+        obj.userData.rig.mood = 'look';
+      }
+      obj.rotation.set(0, Math.atan2(o.tx, o.tz) + (isA ? Math.PI : 0) + (kind === 'rocks' ? r() * 6 : 0), 0);
+      row.items.push(h);
+      this.placeHazard(h);
+    }
+    this.rows.push(row);
+    /* a line of carrots leading into a free track: steer for them */
+    if (carrots && n < 3 && r() < 0.55) {
+      const free = [0, 1, 2].filter((l) => !lanes.includes(l));
+      const lane = free[Math.floor(r() * free.length)];
+      const lat = (1 - lane) * LANE_W;
+      for (let i = 0; i < 3; i++) {
+        const cs = this.main.wrap(row.s - 13 + i * 6);
+        this.main.at(cs, o);
+        this.carrotField.add(o.x + o.tz * lat, o.y + 3.4, o.z - o.tx * lat, { temp: true, s: cs });
+      }
+    }
+    return row;
+  }
+
+  /* little engineers: carrots floating over the thing they jump */
+  littleCarrots(s) {
+    const o = {};
+    for (let k = 0; k < 5; k++) {
+      const cs = this.main.wrap(s - 9 + k * 4.5);
+      this.main.at(cs, o);
+      this.carrotField.add(o.x, o.y + 3.4 + 5.2 + Math.sin((k / 4) * Math.PI) * 1.6, o.z, { temp: true, high: true, s: cs, group: -1 });
     }
   }
 
@@ -483,49 +616,6 @@ export class Game {
     h.obj.userData.hidden = true;
     (this.pool[h.kind] || (this.pool[h.kind] = [])).push(h.obj);
     if (h.alert) h.alert.visible = false;
-  }
-
-  fillRow(row) {
-    for (const h of row.items) this.dropObj(h);
-    row.items = [];
-    row.passed = false;
-    row.hit = false;
-    row.warned = false;
-    const r = this.r;
-    const d = Math.min(1, this.diff + (this.lap || 0) * 0.08);
-    const two = this.little ? 0 : 0.1 + d * 0.45;
-    const n = r() < two ? 2 : 1;
-    const lanes = [0, 1, 2].sort(() => r() - 0.5).slice(0, n);
-    const o = this.main.at(row.s);
-    for (const lane of lanes) {
-      const animalP = this.little ? 0.45 : 0.3;
-      const animal = r() < animalP;
-      let kind;
-      if (animal) kind = this.level.animals[Math.floor(r() * this.level.animals.length)];
-      else {
-        const pick = STATICS.filter((k) => k !== 'mud' || n === 1);
-        kind = pick[Math.floor(r() * pick.length)];
-      }
-      const obj = this.takeObj(kind, animal);
-      const h = { kind, animal, lane, lat: (1 - lane) * LANE_W, obj, row, state: 'on', t: r() * 6 };
-      /* on busy places some animals wander from track to track */
-      if (animal && n === 1 && !this.little && r() < d * 0.55) {
-        h.moving = true;
-        h.phase = r() * 6.28;
-        h.speed = 0.5 + d * 0.5;
-      }
-      if (animal) {
-        if (!h.alert) {
-          h.alert = makeAlert();
-          this.scene.add(h.alert);
-        }
-        h.alert.visible = false;
-        obj.userData.rig.mood = 'look';
-      }
-      obj.rotation.set(0, Math.atan2(o.tx, o.tz) + (animal ? Math.PI : 0) + (kind === 'rocks' ? r() * 6 : 0), 0);
-      row.items.push(h);
-      this.placeHazard(h);
-    }
   }
 
   placeHazard(h) {
@@ -802,7 +892,7 @@ export class Game {
     if (this.state === 'intro') this.introT += dt;
     if (this.state === 'intro' && this.introT > 4.2) {
       this.state = 'play';
-      this.throttle = this.little ? 1 : 2;
+      this.throttle = 2;
       this.hud.setThrottle(this.throttle);
       speak(this.little ? 'Here we go! Press the button to jump!' : 'Here we go! Press left and right to change tracks!');
       this.hud.hint(this.little ? 'jump' : 'steer');
@@ -811,7 +901,9 @@ export class Game {
     if (this.state === 'play') this.time += dt;
     this.drive(dt);
     this.updateStations(dt);
+    this.spawnRows();
     this.updateHazards(dt);
+    this.updateTrip();
     this.updateRocket(dt);
     this.updateCarrots(dt);
     this.updateDecor(dt);
@@ -866,7 +958,7 @@ export class Game {
 
   drive(dt) {
     const vt = this.targetSpeed();
-    const acc = this.turboT > 0 ? 10 : 5;
+    const acc = this.turboT > 0 ? 12 : 7;
     const dec = 9;
     if (this.v < vt) this.v = Math.min(vt, this.v + (this.v < 0 ? dec : acc) * dt);
     else if (this.v > vt) this.v = Math.max(vt, this.v - (this.v > 0 ? dec : acc) * dt);
@@ -1033,7 +1125,7 @@ export class Game {
             speak(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`);
           }
           /* the littlest drivers get a hand */
-          if (this.little && d < 240) this.steer(-1);
+          if (d < (this.little ? 240 : 170) && this.t - (this.steerT || 0) > 0.25) this.steer(-1);
         }
       }
       if (d > 500 && overshoot > 60) st.said = st.missed = false;
@@ -1081,29 +1173,38 @@ export class Game {
       D.wait -= dt;
       return;
     }
-    if (D.t < 0.8) return;
+    if (D.t < 0.5) return;
     const job = D.queue.shift();
     if (job) {
       D.busy = true;
-      if (job.type === 'off') this.hopOff(job.p, D.st, () => { D.busy = false; D.wait = 0.15; });
-      else this.hopOn(job.p, D.st, () => { D.busy = false; D.wait = 0.15; });
+      if (job.type === 'off') this.hopOff(job.p, D.st, () => { D.busy = false; D.wait = 0.05; });
+      else this.hopOn(job.p, D.st, () => { D.busy = false; D.wait = 0.05; });
       return;
     }
     if (D.phase !== 'ready') {
-      D.phase = 'ready';
-      D.readyT = 0;
-      audio.whistle(true);
-      this.hud.toast('All aboard!', '🚂');
       if (this.delivered >= this.goal) {
         this.finish();
         this.dwell = null;
         return;
       }
-      /* the next mission, somewhere else */
-      if (!this.mission || this.mission.done) this.startMission(D.st);
+      /* the next mission starts right here: the family hops on now */
+      if ((!this.mission || this.mission.done) && !D.started) {
+        D.started = true;
+        this.startMission(D.st);
+        const w = D.st.waiting.filter((p) => p.state === 'waiting');
+        if (w.length) {
+          for (const p of w) D.queue.push({ type: 'on', p });
+          D.wait = 1.2;
+          return;
+        }
+      }
+      D.phase = 'ready';
+      D.readyT = 0;
+      audio.whistle(true);
+      this.hud.toast('All aboard! Go go go!', '🚂');
     }
     D.readyT += dt;
-    if (D.readyT > (this.little ? 1.4 : 2.2)) this.depart();
+    if (D.readyT > (this.little ? 1.0 : 0.9)) this.depart();
   }
 
   depart() {
@@ -1112,7 +1213,9 @@ export class Game {
     st.said = true;
     st.missed = true;
     this.dwell = null;
-    this.throttle = this.little ? 1 : 2;
+    this.throttle = 2;
+    this.v = Math.max(this.v, 8); /* pull away with a jolt */
+    this.legStart(); 
     this.hud.setThrottle(this.throttle);
     this.hud.hint(null);
   }
@@ -1126,7 +1229,7 @@ export class Game {
     const seat = this.train.seats[seatIdx];
     p.seat = seatIdx;
     p.obj.userData.rig.mood = 'cheer';
-    this.tween(p.obj, seat, 0.75, 5, () => {
+    this.tween(p.obj, seat, 0.5, 5, () => {
       p.state = 'riding';
       p.obj.userData.rig.mood = 'ride';
       p.obj.rotation.set(0, 0, 0);
@@ -1153,7 +1256,7 @@ export class Game {
     } else spot.position.set(7.4 + (this.r() - 0.5) * 2, 1.3, -14 + this.r() * 10);
     st.group.add(spot);
     p.balloon.position.set(0.75, 1.3, 0.25);
-    this.tween(p.obj, spot, 0.75, 5, () => {
+    this.tween(p.obj, spot, 0.5, 5, () => {
       p.obj.userData.rig.mood = 'cheer';
       p.obj.rotation.y = -Math.PI / 2;
       p.obj.scale.setScalar(p.size || 1);
@@ -1223,6 +1326,7 @@ export class Game {
   /* ---------- obstacles, signals, carrots, decor ---------- */
   /* The front of the engine crossed rows between prevS and prevS + ds. */
   checkHazards(prevS, ds) {
+    if (this.cur.branch) return;
     const front = 7 - this.offsets[0];
     for (const row of this.rows) {
       if (row.passed) continue;
@@ -1230,9 +1334,23 @@ export class Game {
       if (before > ds) continue;
       row.passed = true;
       let hit = false;
+      const air = this.jumpT !== null && this.jumpT !== undefined && this.jumpT < 1.3;
       for (const h of row.items) {
         if (h.state !== 'on') continue;
         if (Math.abs(this.latCur - h.lat) < 3.1) {
+          if (this.little && air) {
+            /* hopped right over it */
+            const p = h.obj.position;
+            this.fx.sparkle(p.x, p.y + 4, p.z, 18, { r: 1, g: 0.9, b: 0.4 }, 10);
+            this.addCarrots(1);
+            audio.tone(1046, { type: 'triangle', peak: 0.08, rel: 0.2 });
+            if (this.t - (this.wheeT || -99) > 8) {
+              this.wheeT = this.t;
+              this.hud.toast('Wheee! Over it!', '🦘');
+            }
+            continue;
+          }
+          if (this.t < (this.safeT || 0)) continue; /* just bonked: a moment to recover */
           hit = true;
           this.hitHazard(h);
         }
@@ -1278,6 +1396,7 @@ export class Game {
     }
     this.bonks++;
     this.dodgeRun = 0;
+    this.safeT = this.t + 1.4;
     this.v *= 0.35;
     this.slowT = 1.6;
     this.shake = 1;
@@ -1321,10 +1440,11 @@ export class Game {
     for (const row of this.rows) {
       const d = this.aheadMain(row.s);
       const behind = this.main.L - d;
-      /* reshuffle rows well behind us */
-      if (row.passed && behind > 120 && d > 420 && this.state === 'play') {
-        this.fillRow(row);
-        row.seen = false;
+      /* gone by (or skipped on a rainbow path): tidy it away */
+      if (behind < 400 && behind > 0) row.passed = true;
+      if (row.passed && behind > 90) {
+        for (const h of row.items) this.dropObj(h);
+        row.dead = true;
         continue;
       }
       for (const h of row.items) {
@@ -1374,7 +1494,40 @@ export class Game {
         if (blocking.length) warn = { row, h: blocking[0], d };
       }
     }
-    this.tootPrompt = tootPrompt;
+    if (this.rows.some((r) => r.dead)) this.rows = this.rows.filter((r) => !r.dead);
+    /* a herd on every track: only the whistle will do */
+    let herd = false;
+    for (const row of this.rows) {
+      if (!row.herd || row.passed || !row.items.some((h) => h.state === 'on')) continue;
+      const d = this.aheadMain(row.s);
+      if (d < 230) {
+        herd = true;
+        if (!row.warned && this.state === 'play') {
+          row.warned = true;
+          speak('Animals on every track! Toot toot!');
+          this.hud.toast('Toot the whistle!', '📯');
+          audio.satBeeps();
+        }
+      }
+    }
+    /* little engineers: jump when something is just ahead */
+    let hj = false;
+    if (this.little && this.state === 'play' && !this.dwell) {
+      for (const row of this.rows) {
+        if (row.passed) continue;
+        const d = this.aheadMain(row.s);
+        if (d > 8 && d < 50) {
+          hj = true;
+          if (!row.warned && this.t - (this.jumpSaidT || -99) > 7) {
+            row.warned = true;
+            this.jumpSaidT = this.t;
+            speak('Jump! Press the button!');
+          }
+        }
+      }
+    }
+    this.hazJump = hj;
+    this.tootPrompt = tootPrompt || herd;
     let dodge = null;
     if (warn && this.state === 'play' && !this.dwell) {
       const taken = new Set(warn.row.items.filter((h) => h.state === 'on').map((h) => h.lane));
@@ -1391,6 +1544,22 @@ export class Game {
       }
     }
     this.dodgePrompt = dodge;
+  }
+
+  /* the journey bar: how close we are to where we're going */
+  updateTrip() {
+    const m = this.mission;
+    if (!m || m.done || this.dwell || this.state !== 'play') {
+      this.hud.trip(null);
+      return;
+    }
+    if (!this.legTo || this.legTo !== (m.boarded < m.members.length ? m.from : m.dest)) this.legStart();
+    const left = this.aheadMain(this.legTo.stopS);
+    this.hud.trip(this.legK(), this.legTo.place.icon);
+    if (!this.almostSaid && left < 420 && this.legLen > 600) {
+      this.almostSaid = true;
+      speak(m.boarded < m.members.length ? 'Almost there! Hold on, we are coming!' : 'Almost there! Keep going!');
+    }
   }
 
   /* ---------- Florida: the rocket launch ---------- */
@@ -1506,7 +1675,13 @@ export class Game {
         }
       }
     }
-    this.jumpPrompt = jp;
+    this.jumpPrompt = jp || this.hazJump;
+    /* tidy away carrots we have grabbed or gone past */
+    this.pruneT = (this.pruneT || 0) - dt;
+    if (this.pruneT <= 0) {
+      this.pruneT = 1;
+      F.items = F.items.filter((c) => !c.temp || (c.on && this.aheadMain(c.s) < this.main.L - 40));
+    }
     F.update(dt);
     for (const b of this.bunches) {
       if (!b.on) {
@@ -1790,7 +1965,7 @@ export class Game {
       this.state = 'results';
       const L = this.level;
       const par = L.par * 1.35 * (this.hard ? 0.85 : 1) * (this.little ? 1.4 : 1);
-      const stars = 1 + (this.carrotsGot >= L.carrotGoal ? 1 : 0) + (this.bonks <= (this.little ? 99 : 1) ? 1 : 0);
+      const stars = 1 + (this.carrotsGot >= L.carrotGoal ? 1 : 0) + (this.bonks <= (this.little ? 99 : 3) ? 1 : 0);
       const S = this.save;
       const prev = S.stars[L.id] || 0;
       S.stars[L.id] = Math.max(prev, stars);
