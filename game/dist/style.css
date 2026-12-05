@@ -375,3 +375,21 @@ body.tv #hud .junction .jarrow { width: calc(var(--u) * 7); height: calc(var(--u
 #space.little .sp-arrow, body.tv #space .sp-arrow { display: none; }
 body.tv #space .sp-snap::after { content: 'OK'; position: absolute; margin-top: calc(var(--u) * 21); font-size: calc(var(--u) * 1.6); color: #fff; }
 body.inspace #hud .hud-top, body.inspace #hud .trip, body.inspace #hud .scout, body.inspace #hud .lever, body.inspace #hud .junction, body.inspace #hud .actions, body.inspace #hud .tvkeys, body.inspace #hud .prompt, body.inspace #hud .skycard, body.inspace #hud .combo { visibility: hidden; }
+
+/* ---- phones and tablets: everything in the corners, the middle stays clear ---- */
+body.touch #hud .lever, body.touch #hud .scout, body.touch #hud .lanes { display: none; }
+body.touch #hud .junction { left: 0; right: 0; bottom: calc(var(--u) * 2.5); justify-content: space-between; padding: 0 calc(var(--u) * 2.5); transform: translateY(160%); pointer-events: none; }
+body.touch #hud .junction.on { transform: none; }
+body.touch #hud .jarrow { width: calc(var(--u) * 10); height: calc(var(--u) * 10); font-size: calc(var(--u) * 5); background: rgba(255,255,255,.55); }
+body.touch #hud .actions { position: static; }
+body.touch #hud .act.toot { position: absolute; right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 15); width: calc(var(--u) * 11); height: calc(var(--u) * 11); font-size: calc(var(--u) * 4.2); }
+body.touch #hud .act.toot span { font-size: calc(var(--u) * 1.8); }
+body.touch #hud .act.turbo { position: absolute; left: calc(var(--u) * 2.5); bottom: calc(var(--u) * 15); width: calc(var(--u) * 8); height: calc(var(--u) * 8); font-size: calc(var(--u) * 3.6); }
+body.touch #hud .act.cam { position: absolute; right: calc(var(--u) * 2.5); top: calc(var(--u) * 10); width: calc(var(--u) * 6.5); height: calc(var(--u) * 6.5); font-size: calc(var(--u) * 3); }
+body.touch.little #hud .act.toot, body.touch #hud.little .act.toot { bottom: calc(var(--u) * 3); width: calc(var(--u) * 15); height: calc(var(--u) * 15); font-size: calc(var(--u) * 6); }
+@media (orientation: portrait) {
+  body.touch #hud .act.cam { top: calc(var(--u) * 26); }
+}
+@media (orientation: portrait) {
+  body.touch #hud .act.toot { width: calc(var(--u) * 13); height: calc(var(--u) * 13); }
+}

@@ -62,6 +62,8 @@ class App {
     this.who = null;
     this.frames = [];
     if (isTV) document.body.classList.add('tv');
+    /* phones and tablets: controls tucked into the corners so the track stays clear */
+    else if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
     const st = settings();
     audio.musicOn = st.music;
     audio.sfxOn = st.sfx;
@@ -179,7 +181,7 @@ class App {
     const S = getProfile(this.who.id);
     return LEVELS.map((L, i) => ({
       stars: S.stars[L.id] || 0,
-      locked: this.who.mode !== 'little' && i > 0 && !S.stars[LEVELS[i - 1].id],
+      locked: false, /* every place is open to everyone */
     }));
   }
 

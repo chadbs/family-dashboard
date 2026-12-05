@@ -4,7 +4,11 @@ A 3D train game for Addison (4) and Sophie (2). Bunny and turtle friends ride
 a little steam train around real places on Earth. Every place is built from
 live satellite photos and real elevation data.
 
-- **Phones and tablets:** `https://solanyk-house.chadbs.deno.net/game/`.
+- **Phones and tablets:** `https://solanyk-house.chadbs.deno.net/game/`. On a touch screen the
+  buttons sit in the corners (track arrows bottom-left and bottom-right, toot
+  above the right one) so the middle of the screen stays clear; you can also
+  swipe to change tracks. Held upright, the camera rides higher so the screen
+  is mostly track. Every place is open from the start: nothing is locked.
   This goes live once this branch is merged to main. Use "Add to Home
   Screen" to run it full screen.
 - **Shield TV:** the `tv/bunny` app, which shows up as its own "Bunny Express"

@@ -1936,9 +1936,12 @@ export class Game {
     } else {
       /* behind and above, looking down the tracks so you can see what's coming */
       const centre = _v4.copy(L).addScaledVector(right, -this.latCur * 0.55);
-      want.copy(centre).addScaledVector(F, -(30 + sp * 0.45));
-      want.y += 17 + sp * 0.16;
-      look.copy(centre).addScaledVector(F, 28 + sp * 1.0);
+      /* a phone held upright: higher and steeper, so the tall screen is
+         mostly track instead of sky */
+      const tall = this.cam.aspect < 1 ? 1 : 0;
+      want.copy(centre).addScaledVector(F, -(30 + sp * 0.45) - tall * 4);
+      want.y += 17 + sp * 0.16 + tall * (20 + sp * 0.25);
+      look.copy(centre).addScaledVector(F, 28 + sp * 1.0 - tall * (6 + sp * 0.3));
       look.y += 1.5;
       const sk = this.skyWatch && this.skyWatch.lookAt();
       if (sk) {
