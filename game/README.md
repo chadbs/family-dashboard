@@ -174,7 +174,7 @@ photo and elevation:
 - **Speed:** wind streaks rush past the edges of the view at full speed
   (golden in super speed). The train makes no smoke: it only hid the view.
 - The Shield TV gets the full-quality path (shiny materials, every tree,
-  4x anti-aliasing); only weak phone GPUs, or `?lite`, get the cheap one.
+  2x anti-aliasing at a high resolution); only weak phone GPUs, or `?lite`, get the cheap one.
 
 ## Smoothness (2.6)
 
@@ -190,12 +190,35 @@ photo and elevation:
   hold 60 frames a second (it used to settle for 45).
 - Every 10 seconds in a level the game logs one `[perf]` line (frame rate,
   slow frames, time per frame, draw calls, resolution). On the Shield,
-  read it with `adb logcat | findstr perf`; in a browser, add `?fps` to the
+  read it with `adb logcat -s BunnyExpress`; in a browser, add `?fps` to the
   address to see it on screen.
 - On the TV, in-play nudges are small arrows at the side of the screen
   instead of big words in the middle; messages sit small in the top-left
   corner; the on-screen track arrows, speed lever, key list and satellite
   scout are gone (the remote does all that).
+
+## Sharper and smoother on the TV (2.7)
+
+- **Sharp picture:** the TV used to draw at 960x540 (as low as 672x378)
+  and stretch it to the screen, which looked blocky. It now draws 810
+  lines to start, never fewer than 720, and up to 1080 when there's time
+  to spare. If frames run slow it drops the glow first, then a little
+  resolution (never below 720), then the anti-aliasing.
+- **Lane changes glide:** the train moves across on two springs in a row,
+  so it eases in and out over about half a second. A new lane picked
+  half way doesn't cause a jolt, and the lean follows the sideways speed.
+- **Space photos don't freeze:** the polaroid shows the picture straight
+  away (no JPEG to make first). The album copy is made a moment later
+  without blocking, and saved when the game is idle, in one write capped
+  at 1.6 MB (it used to retry photo by photo on full storage). The
+  friends' picnics and their shaders are made during the countdown, not
+  at the jump into orbit.
+- **Longer trips:** a rainbow tunnel only appears on trips over 1,450 m,
+  and it comes out 1,050 m (Sophie: 880 m) before the station, so a trip
+  is about a minute of driving.
+- The Shield app now copies the game's `[perf]` lines and errors to adb
+  logcat (tag `BunnyExpress`): `adb logcat -s BunnyExpress`. The line now
+  also shows the anti-aliasing and the number of lines drawn.
 
 ## How it's made
 

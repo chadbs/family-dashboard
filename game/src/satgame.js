@@ -295,6 +295,9 @@ export class SatEvent {
     if (pic) {
       const L = g.level;
       $('polImg').src = pic.big;
+      $('polImg').style.display = '';
+      const cv = $('polaroid').querySelector('canvas');
+      if (cv) cv.remove();
       $('polText').innerHTML = `📸 ${L.flag} ${L.name}<small>taken by 🛰️ ${this.pick.name}</small>`;
       const pol = $('polaroid');
       pol.classList.remove('in');

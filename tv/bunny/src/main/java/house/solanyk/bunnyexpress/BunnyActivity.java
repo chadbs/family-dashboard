@@ -14,7 +14,10 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -70,6 +73,16 @@ public class BunnyActivity extends Activity {
                 } catch (Exception e) {
                     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), null);
                 }
+            }
+        });
+        /* the game's console (its [perf] lines and any errors) goes to adb logcat, tag BunnyExpress */
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                String t = m.message();
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.e("BunnyExpress", t + " @" + m.sourceId() + ":" + m.lineNumber());
+                else if (t != null && (t.startsWith("[perf]") || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING)) Log.i("BunnyExpress", t);
+                return true;
             }
         });
         setContentView(web);

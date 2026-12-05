@@ -43,13 +43,27 @@ class App {
     const lowGPU = /Mali-[GT][0-7]\d\b|Adreno \(TM\) [1-5]\d\d\b/i.test(this.gpuName()) || /[?&]lite/.test(location.search);
     R.userData = { quality: lowGPU ? 'low' : 'high' };
     GFX.lite = lowGPU;
-    this.minScale = isTV ? 0.7 : 0.6;
+    /* The TV used to draw at 960x540 (and as low as 672x378) and stretch it
+       to the screen: that was the blockiness. Now it is measured in real
+       screen lines: start at 810, never below 720, up to 1080 when there's
+       time to spare. 2x anti-aliasing at a higher resolution looks sharper
+       than 4x at a low one. */
+    this.isTV = isTV;
     this.goodRuns = 0;
-    this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    this.scale = 1;
+    if (isTV) {
+      const lines = Math.max(1, window.innerHeight * (window.devicePixelRatio || 1));
+      this.maxDpr = Math.min(window.devicePixelRatio || 1, 2) * Math.min(1, 1080 / lines);
+      const top = Math.max(1, window.innerHeight * this.maxDpr);
+      this.minScale = Math.min(1, 720 / top);
+      this.scale = Math.min(1, 810 / top);
+    } else {
+      this.maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.minScale = 0.6;
+      this.scale = 1;
+    }
     this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
     /* glow + grade; switched off automatically if the device can't keep up */
-    this.post = new Post(R, { samples: lowGPU ? 2 : 4 });
+    this.post = new Post(R, { samples: lowGPU || isTV ? 2 : 4 });
     this.post.on = !/[?&]nopost/.test(location.search);
     this.hud = new HUD();
     this.nav = new Nav();
@@ -592,7 +606,7 @@ class App {
     if (P.t < 10) return;
     const f = P.f.slice().sort((a, b) => a - b), n = f.length;
     const R = this.renderer, I = R.info.render;
-    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu-submit ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} bloom ${this.post.bloom ? 1 : 0} post ${this.post.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
+    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu-submit ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} bloom ${this.post.bloom ? 1 : 0} msaa ${this.post.samples} lines ${Math.round(this.viewH || 0)} post ${this.post.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
     console.log(line);
     const el = document.getElementById('perfbox');
     if (el) el.textContent = line;
@@ -628,12 +642,15 @@ class App {
         P.bloom = false;
         return;
       }
-      if (s > this.minScale) s = Math.max(this.minScale, s - 0.08);
-      else if (P.on && avg > 1 / 32) {
+      if (s > this.minScale) s = Math.max(this.minScale, s - 0.06);
+      else if (P.on && P.samples > 0) {
+        P.setSamples(0);
+        return;
+      } else if (P.on && avg > 1 / 32) {
         P.on = false;
         return;
       }
-    } else if (avg < 1 / 59 && s < 1 && ++this.goodRuns > 4) {
+    } else if (avg < 1 / 59 && s < 1 && ++this.goodRuns > (this.isTV ? 8 : 4)) {
       /* only creep back up after a good while, so it doesn't see-saw */
       s = Math.min(1, s + 0.04);
       this.goodRuns = 0;
