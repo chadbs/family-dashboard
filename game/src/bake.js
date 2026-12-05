@@ -33,7 +33,11 @@ function mergeable(o) {
   return o.isMesh && o.children.length === 0 && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.visible && o.geometry && o.geometry.attributes.position && !o.userData.noBake;
 }
 
-export function bake(root, extra = [], minShadow = 0.45) {
+const _vcMats = new Map();
+/* plain-coloured, opaque, untextured: can share one material via vertex colours */
+const colorable = (m) => !m.map && !m.transparent && !m.vertexColors && !m.isShaderMaterial && m.color && m.side === THREE.FrontSide;
+
+export function bake(root, extra = [], minShadow = 0.45, { byColor = false } = {}) {
   const dyn = new Set(extra.filter(Boolean));
   root.traverse((o) => {
     for (const k in o.userData) collectRefs(o.userData[k], dyn);
@@ -55,13 +59,17 @@ export function bake(root, extra = [], minShadow = 0.45) {
   for (const [anchor, list] of buckets) {
     const byMat = new Map();
     for (const m of list) {
-      const key = m.material.uuid + '|' + (m.castShadow ? 1 : 0) + '|' + (m.receiveShadow ? 1 : 0) + '|' + m.renderOrder;
+      /* characters: every plain colour on a moving part goes in one mesh */
+      const mk = byColor && colorable(m.material) ? 'vc:' + m.material.type : m.material.uuid;
+      const key = mk + '|' + (m.castShadow ? 1 : 0) + '|' + (m.receiveShadow ? 1 : 0) + '|' + m.renderOrder;
       if (!byMat.has(key)) byMat.set(key, []);
       byMat.get(key).push(m);
     }
     _inv.copy(anchor.matrixWorld).invert();
     for (const group of byMat.values()) {
       if (group.length < 2) continue;
+      const vc = byColor && colorable(group[0].material) && group.some((m) => m.material !== group[0].material);
+      let big = group[0], bigR = -1;
       const geos = group.map((m) => {
         _m.multiplyMatrices(_inv, m.matrixWorld);
         let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
@@ -69,9 +77,27 @@ export function bake(root, extra = [], minShadow = 0.45) {
         if (!g.attributes.normal) g.computeVertexNormals();
         g.applyMatrix4(_m);
         if (_m.determinant() < 0) flipWinding(g);
+        if (vc) {
+          const n = g.attributes.position.count, col = new Float32Array(n * 3), c = m.material.color;
+          for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+          g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+          g.computeBoundingSphere();
+          if (g.boundingSphere.radius > bigR) { bigR = g.boundingSphere.radius; big = m; }
+        }
         return g;
       });
-      const merged = new THREE.Mesh(mergeFlat(geos), group[0].material);
+      let mat = group[0].material;
+      if (vc) {
+        /* the biggest part's finish (fur, shell...), with each part's colour */
+        mat = _vcMats.get(big.material.uuid);
+        if (!mat) {
+          mat = big.material.clone();
+          mat.vertexColors = true;
+          mat.color.set(0xffffff);
+          _vcMats.set(big.material.uuid, mat);
+        }
+      }
+      const merged = new THREE.Mesh(mergeFlat(geos, vc), mat);
       merged.castShadow = group[0].castShadow;
       merged.receiveShadow = group[0].receiveShadow;
       merged.renderOrder = group[0].renderOrder;
@@ -114,22 +140,25 @@ function flipWinding(g) {
   }
 }
 
-function mergeFlat(list) {
+function mergeFlat(list, withColor = false) {
   let n = 0;
   for (const g of list) n += g.attributes.position.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  const col = withColor ? new Float32Array(n * 3) : null;
   let o = 0;
   for (const g of list) {
     const c = g.attributes.position.count;
     pos.set(g.attributes.position.array, o * 3);
     nor.set(g.attributes.normal.array, o * 3);
     if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+    if (col) col.set(g.attributes.color.array, o * 3);
     o += c;
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   out.computeBoundingSphere();
   return out;
 }

@@ -43,7 +43,8 @@ class App {
     const lowGPU = /Mali-[GT][0-7]\d\b|Adreno \(TM\) [1-5]\d\d\b/i.test(this.gpuName()) || /[?&]lite/.test(location.search);
     R.userData = { quality: lowGPU ? 'low' : 'high' };
     GFX.lite = lowGPU;
-    this.minScale = isTV ? 0.8 : 0.6;
+    this.minScale = isTV ? 0.7 : 0.6;
+    this.goodRuns = 0;
     this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.scale = 1;
     this.camera = new THREE.PerspectiveCamera(58, 1, 2, 60000);
@@ -61,6 +62,12 @@ class App {
     this.sel = 0;
     this.who = null;
     this.frames = [];
+    if (/[?&]fps/.test(location.search)) {
+      const pb = document.createElement('div');
+      pb.id = 'perfbox';
+      pb.style.cssText = 'position:fixed;left:4px;top:4px;z-index:99;font:11px monospace;color:#fff;background:#0009;padding:3px 6px;max-width:96vw;pointer-events:none';
+      document.body.appendChild(pb);
+    }
     if (isTV) document.body.classList.add('tv');
     /* phones and tablets: controls tucked into the corners so the track stays clear */
     else if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
@@ -545,13 +552,23 @@ class App {
     this.last = now;
     if (dt > 0.1) dt = 0.1;
     if (dt <= 0) return;
+    const raw = dt;
+    /* frame pacing: rAF timestamps wobble by a millisecond or two; snapping
+       to whole display frames keeps motion even instead of shimmering */
+    const fr = this.frameDur || 1 / 60;
+    const nf = Math.round(dt / fr);
+    if (nf >= 1 && Math.abs(dt - nf * fr) < fr * 0.2) dt = nf * fr;
+    if (raw > 0.012 && raw < 0.02) this.frameDur = this.frameDur ? this.frameDur * 0.99 + raw * 0.01 : raw;
     dt *= this.timeScale || 1;
+    const t0 = performance.now();
     input.poll();
     const R = this.renderer;
     if (this.mode === 'level' && this.game) {
       this.game.update(dt);
+      const t1 = performance.now();
       this.looks(this.world.T.night ? 'night' : 'day');
       this.renderFrame(this.world.scene, this.camera);
+      this.perf(raw, t1 - t0, performance.now() - t1);
     } else if (this.mode === 'garage') {
       this.garage.update(dt);
       this.looks('menu');
@@ -562,6 +579,24 @@ class App {
       this.renderFrame(this.globe.scene, this.globe.camera);
     }
     this.adapt(dt);
+  }
+
+  /* Every 10 s in a level, one line in the console (on the Shield it lands in
+     adb logcat): frame rate, slow frames, where the time goes, settings. */
+  perf(raw, upd, ren) {
+    const P = this.perfS || (this.perfS = { f: [], u: 0, r: 0, t: 0 });
+    P.f.push(raw * 1000);
+    P.u += upd;
+    P.r += ren;
+    P.t += raw;
+    if (P.t < 10) return;
+    const f = P.f.slice().sort((a, b) => a - b), n = f.length;
+    const R = this.renderer, I = R.info.render;
+    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu-submit ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} bloom ${this.post.bloom ? 1 : 0} post ${this.post.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
+    console.log(line);
+    const el = document.getElementById('perfbox');
+    if (el) el.textContent = line;
+    this.perfS = null;
   }
 
   /* how much glow each kind of scene gets */
@@ -588,17 +623,22 @@ class App {
     this.frames.length = 0;
     const P = this.post;
     let s = this.scale;
-    if (avg > 1 / 45 && this.mode === 'level') {
+    if (avg > 1 / 54 && this.mode === 'level') {
       if (P.on && P.bloom) {
         P.bloom = false;
         return;
       }
-      if (s > this.minScale) s = Math.max(this.minScale, s - 0.1);
+      if (s > this.minScale) s = Math.max(this.minScale, s - 0.08);
       else if (P.on && avg > 1 / 32) {
         P.on = false;
         return;
       }
-    } else if (avg < 1 / 58 && s < 1) s = Math.min(1, s + 0.05);
+    } else if (avg < 1 / 59 && s < 1 && ++this.goodRuns > 4) {
+      /* only creep back up after a good while, so it doesn't see-saw */
+      s = Math.min(1, s + 0.04);
+      this.goodRuns = 0;
+    }
+    if (avg > 1 / 59) this.goodRuns = 0;
     if (s !== this.scale) {
       this.scale = s;
       this.resize();

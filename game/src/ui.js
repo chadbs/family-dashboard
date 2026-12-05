@@ -269,8 +269,10 @@ export class HUD {
     if (this.g && this.g.little) txt = { toot: 'Press the horn!', go: 'Here we go!', station: 'Station!', jump: tvp ? 'Press A to JUMP!' : 'Tap JUMP!', left: 'Go left!', right: 'Go right!', steer: 'Left and right!', cheese: 'Say cheese!' }[kind];
     if (!tv && kind === 'toot') txt = 'Tap TOOT!';
     if (!tv && kind === 'cheese' && !(this.g && this.g.little)) txt = 'Say cheese! Tap TOOT!';
-    el.innerHTML = `<span class="ic">${ic}</span>${txt}`;
-    el.classList.add('on');
+    /* in-play nudges are just a big arrow at the side of the screen (the
+       voice says the words); only the first-time hints keep their text */
+    el.innerHTML = `<span class="ic">${ic}</span><span class="tx">${txt}</span>`;
+    el.className = `prompt on k-${kind}`;
   }
 
   /* The Satellite Scout: the satellite photo of the tracks just ahead,

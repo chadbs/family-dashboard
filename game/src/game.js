@@ -11,6 +11,7 @@ import { SatEvent } from './satgame.js';
 import { SpaceTrip, SPACE_LINES } from './spacetrip.js';
 import { SkyWatch, SKY_LINES, WAVE_LINES, WHERE_LINES } from './skywatch.js';
 import { LANES, LANE_W } from './track.js';
+import { makeTunnel } from './tunnel.js';
 import { LEVELS } from './levels.js';
 import { makeHazard, makeRocket, HAZARD_INFO, ANIMAL_EMOJI } from './hazards.js';
 import { placesFor, missionPlan, placeProps, makeRainCloud, animateRain, makeHelpSign, makeSuitcase } from './missions.js';
@@ -25,6 +26,9 @@ const TURBO = 45;
 const STATICS = ['rocks', 'log', 'hay', 'cones', 'crates', 'mud'];
 const DIRS = ['left', 'middle', 'right'];
 const TRAIL_N = 1024, TRAIL_STEP = 0.5;
+/* trips longer than this take a rainbow tunnel shortcut that comes out
+   KEEP metres before the station, so no trip drags on */
+const LEG_MAX = 760, KEEP_BIG = 520, KEEP_LITTLE = 460;
 const COLOR_WORDS = { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green', purple: 'Purple' };
 
 export class Game {
@@ -133,7 +137,7 @@ export class Game {
       const pre = this.little ? ['Here we go! Press the button to jump!', 'Jump! Press the button!', 'Yay! Baby is home with Mommy and Daddy!', 'Mommy and Daddy give baby a big hug!', 'Hello baby bunnies!', 'Hello baby turtles!', 'Hello baby giraffes!'] : ['Here we go! Press left and right to change tracks!', 'Bonk! Watch out!', 'Bonk! Oopsie!', 'Great driving!', 'Splash! Muddy wheels!'];
       for (const w of what) pre.push(`${w} ahead! Go left!`, `${w} ahead! Go right!`);
       for (const st of this.stations) pre.push(`${COLOR_WORDS[st.colorName]} station! Go to the left track!`, `${COLOR_WORDS[st.colorName]} station! All aboard!`, `${COLOR_WORDS[st.colorName]} station! Everybody off!`);
-      pre.push(...SPACE_LINES);
+      pre.push(...SPACE_LINES, 'Rainbow tunnel! Wheee!');
       for (const st of this.stations) {
         const P = st.place.name;
         pre.push(`Pick them up at the ${COLOR_WORDS[st.colorName]} station!`, `All aboard! Next stop, ${P}!`, `Mission complete! Have fun at ${P}!`);
@@ -457,6 +461,89 @@ export class Game {
     this.spawnS = this.main.wrap(this.cur.s + 330);
     this.herdN = 0;
     this.legLen = 1;
+    this.tunIn = makeTunnel();
+    this.tunOut = makeTunnel(true);
+    this.tunIn.visible = this.tunOut.visible = false;
+    this.scene.add(this.tunIn, this.tunOut);
+    this.shortcut = null;
+  }
+
+  /* a rainbow tunnel just ahead that pops out near the station */
+  makeShortcut(st) {
+    const leg = this.aheadMain(st.stopS);
+    const keep = this.little ? KEEP_LITTLE : KEEP_BIG;
+    if (leg < LEG_MAX) {
+      this.shortcut = null;
+      this.tunIn.visible = this.tunOut.visible = false;
+      return;
+    }
+    let s = this.cur.s + 160;
+    for (let k = 0; k < 4; k++) {
+      if (this.branches.some((b) => this.main.wrap(s - b.sA + 80) < 170)) s += 110;
+      else break;
+    }
+    s = this.main.wrap(s);
+    const exitS = this.main.wrap(st.stopS - keep);
+    if (this.main.wrap(exitS - s) < 200) return;
+    this.shortcut = { s, exitS, st, said: false };
+    const put = (g, at) => {
+      const o = this.main.at(at, _o);
+      g.position.set(o.x, o.y, o.z);
+      g.rotation.set(0, Math.atan2(o.tx, o.tz), 0);
+      g.visible = true;
+    };
+    put(this.tunIn, s);
+    put(this.tunOut, this.main.wrap(exitS - 4));
+  }
+
+  updateShortcut(dt) {
+    const sc = this.shortcut;
+    this.tunIn.userData.spin && this.tunIn.userData.spin(this.t);
+    this.tunOut.userData.spin && this.tunOut.userData.spin(this.t);
+    if (!sc || this.state !== 'play') return;
+    if (this.cur.branch) return;
+    const d = this.aheadMain(sc.s);
+    if (!sc.said && d < 140) {
+      sc.said = true;
+      speak('Rainbow tunnel! Wheee!');
+    }
+    /* slipped past it on a rainbow path: put it back in front */
+    if (d > this.main.L - 30) this.makeShortcut(sc.st);
+  }
+
+  /* whoosh through the tunnel */
+  warp() {
+    const sc = this.shortcut;
+    this.shortcut = null;
+    const f = document.getElementById('flash');
+    f.classList.remove('on');
+    void f.offsetWidth;
+    f.classList.add('on');
+    audio.whoosh();
+    audio.boing();
+    const s = sc.exitS;
+    this.cur = { path: this.main, branch: null, s };
+    /* the train's trail behind its new spot, so the cars follow neatly */
+    const o = {};
+    for (let k = 0; k < TRAIL_N; k++) {
+      const d = this.od - k * TRAIL_STEP;
+      this.main.at(s - k * TRAIL_STEP, o);
+      this.setTrail(d, o.x + o.tz * this.latCur, o.y, o.z - o.tx * this.latCur);
+    }
+    this.trailMax = this.od;
+    this.main.at(s, o);
+    this.lastPos.set(o.x + o.tz * this.latCur, o.y, o.z - o.tx * this.latCur);
+    for (const row of this.rows) for (const h of row.items) this.dropObj(h);
+    this.rows = [];
+    this.spawnS = this.main.wrap(s + 150);
+    this.camSnap = true;
+    this.placeTrain(0);
+    const p = this.locoPos;
+    this.fx.sparkle(p.x, p.y + 4, p.z, 50, { r: 1, g: 0.6, b: 1 }, 14);
+    this.fx.confettiBurst(p.x, p.y + 4, p.z, 60, 10);
+    this.addCarrots(3);
+    setTimeout(() => { this.tunIn.visible = false; }, 400);
+    setTimeout(() => { this.tunOut.visible = false; }, 5000);
   }
 
   /* a new leg of the journey begins (we just left a station) */
@@ -466,6 +553,7 @@ export class Game {
     this.legTo = st;
     this.legLen = st ? Math.max(200, this.aheadMain(st.stopS)) : 1;
     this.almostSaid = false;
+    if (st) this.makeShortcut(st);
   }
 
   /* how far through this leg we are, 0..1 */
@@ -475,6 +563,7 @@ export class Game {
   }
 
   clearAt(s) {
+    if (this.shortcut && this.main.wrap(s - this.shortcut.s + 50) < 90) return false;
     for (const st of this.stations) if (this.main.wrap(s - st.stopS + 210) < 270) return false;
     for (const b of this.branches) if (this.main.wrap(s - b.sA + 60) < 120) return false;
     return true;
@@ -902,6 +991,7 @@ export class Game {
     this.spawnRows();
     this.updateHazards(dt);
     this.updateTrip();
+    this.updateShortcut(dt);
     this.updateRocket(dt);
     this.updateCarrots(dt);
     this.updateDecor(dt);
@@ -1021,6 +1111,15 @@ export class Game {
         }
       }
     }
+    if (this.shortcut && !this.cur.branch && ds > 0) {
+      const before = this.main.wrap(this.shortcut.s - prevS);
+      if (before <= ds) {
+        this.od += ds;
+        this.warp();
+        this.train.animate(dt, this.v, this.t);
+        return;
+      }
+    }
     this.od += ds;
     if (ds > 0 && this.state === 'play') this.checkHazards(prevS, ds);
     if (ds > 0 && this.cur.s < prevS) this.lap = (this.lap || 0) + 1;
@@ -1124,6 +1223,7 @@ export class Game {
         audio.oops();
         this.hud.toast('We missed the station! Next time, the left track!', '🔁');
         speak('Oops! We missed it. We will come around again!');
+        if (this.mission && !this.mission.done) setTimeout(() => this.state === 'play' && !this.dwell && this.makeShortcut(st), 2500);
       }
     }
     if (this.dwell) this.updateDwell(dt);
@@ -1766,7 +1866,7 @@ export class Game {
     this.updateTweens(dt);
     for (const f of this.families) {
       const d = f.g.position.distanceTo(this.locoPos);
-      f.g.visible = d < 320;
+      f.g.visible = d < 200;
       if (!f.g.visible) continue;
       const ahead = this.aheadMain(f.s);
       if (!f.said && ahead < 150 && ahead > 40 && this.state === 'play') {
@@ -1861,8 +1961,21 @@ export class Game {
       const wp = o.getWorldPosition(_v3);
       return wp.distanceToSquared(c) < f2;
     };
-    for (const cr of this.critters) cr.obj.visible = vis(cr.obj);
-    for (const p of this.passengers) if (p.state !== 'riding') p.obj.visible = vis(p.obj);
+    /* characters are lots of little parts: past ~170 m they're a few pixels */
+    const c2 = 170 * 170;
+    const visC = (o) => o.getWorldPosition(_v3).distanceToSquared(c) < c2;
+    for (const cr of this.critters) cr.obj.visible = visC(cr.obj);
+    /* trees, grass and flowers: whole map squares past the fog are skipped */
+    if (!this.chunks) {
+      this.chunks = [];
+      this.scene.traverse((o) => { if (o.userData.chunk) this.chunks.push(o); });
+    }
+    const cf = (this.camMode === 3 || (this.space && this.space.active) ? 640 : this.app.renderer.userData.quality === 'low' ? 380 : 480);
+    for (const ch of this.chunks) {
+      const bs = ch.boundingSphere;
+      ch.visible = bs.center.distanceTo(c) - bs.radius < cf;
+    }
+    for (const p of this.passengers) if (p.state !== 'riding' && p.state !== 'rocket') p.obj.visible = (this.space && this.space.active) || visC(p.obj);
     for (const row of this.rows) {
       const d = this.aheadMain(row.s), far2 = d < 600 || this.main.L - d < 120;
       for (const h of row.items) if (h.state === 'on' || h.state === 'leaving') h.obj.visible = far2 && vis(h.obj);
@@ -1964,6 +2077,10 @@ export class Game {
       top.y += 1300;
       top.addScaledVector(F, -60);
       this.camPos.lerpVectors(top, want, k);
+      this.camLook.copy(look);
+    } else if (this.camSnap) {
+      this.camSnap = false;
+      this.camPos.copy(want);
       this.camLook.copy(look);
     } else {
       this.camPos.x = damp(this.camPos.x, want.x, lam, dt);

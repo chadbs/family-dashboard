@@ -59,7 +59,7 @@ function treeParts(kind) {
       [0, 1.2, 0, 3.3], [1.9, 0.1, 0.8, 2.4], [-1.8, 0.0, -0.5, 2.5], [0.4, -0.3, -1.9, 2.3],
       [-0.6, 0.2, 1.9, 2.2], [0.7, 2.6, 0.3, 2.1], [-1.0, 2.2, -0.6, 1.8],
     ].map(([x, y, z, r], i) => {
-      const g = lumpy(r, 3, i * 2.3 + 1);
+      const g = lumpy(r, i === 0 ? 2 : 1, i * 2.3 + 1); /* low-poly: 660 triangles a tree, not 2240 */
       g.translate(x, y, z);
       return g;
     });
@@ -271,7 +271,7 @@ export function plantTrees(scene, opts) {
     });
     im.castShadow = true;
     im.receiveShadow = true;
-    group.add(im);
+    for (const c of splitInstanced(im)) group.add(c);
   }
   scene.add(group);
   return { group, spots };
@@ -860,7 +860,7 @@ export function plantCover(scene, { paths, area, grid, heightAt, nearTrack, wate
       im.setColorAt(i, color);
     });
     im.receiveShadow = true;
-    group.add(im);
+    for (const c of splitInstanced(im, 120)) group.add(c);
     /* flowers in the grass */
     if (kind === 'grass') {
       const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.38, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.floor(spots.length * 0.6));
@@ -871,7 +871,7 @@ export function plantCover(scene, { paths, area, grid, heightAt, nearTrack, wate
         fl.setMatrixAt(i, m4);
         fl.setColorAt(i, color.setHex(fc[i % fc.length]));
       }
-      group.add(fl);
+      for (const c of splitInstanced(fl, 120)) group.add(c);
     }
   }
   if (kind === 'rock' || kind === 'dry') {
@@ -890,8 +890,42 @@ export function plantCover(scene, { paths, area, grid, heightAt, nearTrack, wate
     }
     rock.castShadow = true;
     rock.receiveShadow = true;
-    group.add(rock);
+    for (const c of splitInstanced(rock, 120)) group.add(c);
   }
   scene.add(group);
   return group;
+}
+
+/* One big InstancedMesh draws every copy everywhere, every frame (and again
+   into the shadow map). Split into map squares, each with its own bounds,
+   the renderer skips squares that are off screen or outside the shadow
+   box, and the game hides squares lost in the fog (userData.chunk). */
+export function splitInstanced(im, cell = 180) {
+  const m = new THREE.Matrix4(), c = new THREE.Color(), buckets = new Map();
+  for (let i = 0; i < im.count; i++) {
+    im.getMatrixAt(i, m);
+    const k = Math.floor(m.elements[12] / cell) + ',' + Math.floor(m.elements[14] / cell);
+    let b = buckets.get(k);
+    if (!b) buckets.set(k, (b = []));
+    b.push(i);
+  }
+  const out = [];
+  for (const idx of buckets.values()) {
+    const p = new THREE.InstancedMesh(im.geometry, im.material, idx.length);
+    idx.forEach((i, j) => {
+      im.getMatrixAt(i, m);
+      p.setMatrixAt(j, m);
+      if (im.instanceColor) {
+        im.getColorAt(i, c);
+        p.setColorAt(j, c);
+      }
+    });
+    p.castShadow = im.castShadow;
+    p.receiveShadow = im.receiveShadow;
+    p.computeBoundingSphere();
+    p.userData.chunk = true;
+    out.push(p);
+  }
+  im.dispose();
+  return out;
 }

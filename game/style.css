@@ -393,3 +393,42 @@ body.touch.little #hud .act.toot, body.touch #hud.little .act.toot { bottom: cal
 @media (orientation: portrait) {
   body.touch #hud .act.toot { width: calc(var(--u) * 13); height: calc(var(--u) * 13); }
 }
+
+/* ---- less text over the action (2.6) ---- */
+.prompt { top: auto; bottom: calc(var(--u) * 16); font-size: calc(var(--u) * 3); }
+.prompt.on { animation: none; }
+.prompt .ic { font-size: calc(var(--u) * 7); }
+.prompt.k-left, .prompt.k-right, .prompt.k-station, .prompt.k-jump, .prompt.k-toot { bottom: 38%; }
+.prompt.k-left .tx, .prompt.k-right .tx, .prompt.k-station .tx, .prompt.k-jump .tx, .prompt.k-toot .tx { display: none; }
+.prompt.k-left, .prompt.k-station { left: calc(var(--u) * 9); }
+.prompt.k-right { left: calc(100% - var(--u) * 9); }
+.prompt.k-jump, .prompt.k-toot { left: calc(100% - var(--u) * 10); bottom: calc(var(--u) * 28); }
+.prompt.k-left.on .ic, .prompt.k-station.on .ic { animation: nudgeL .45s ease-in-out infinite alternate; }
+.prompt.k-right.on .ic { animation: nudgeR .45s ease-in-out infinite alternate; }
+.prompt.k-jump.on .ic, .prompt.k-toot.on .ic { animation: nudgeU .45s ease-in-out infinite alternate; }
+@keyframes nudgeL { to { transform: translateX(calc(var(--u) * -1.6)) scale(1.1); } }
+@keyframes nudgeR { to { transform: translateX(calc(var(--u) * 1.6)) scale(1.1); } }
+@keyframes nudgeU { to { transform: translateY(calc(var(--u) * -1.6)) scale(1.1); } }
+.toast { left: calc(var(--u) * 2); top: calc(var(--u) * 9.5); transform: translate(0, -20px); font-size: calc(var(--u) * 2); padding: calc(var(--u) * .7) calc(var(--u) * 1.6); max-width: 40vw; white-space: normal; }
+.toast.on { transform: none; }
+.combo { left: auto; right: calc(var(--u) * 4); top: calc(var(--u) * 9); font-size: calc(var(--u) * 4.5); }
+.combo.party { font-size: calc(var(--u) * 6); }
+@keyframes comboPop {
+  0% { opacity: 0; transform: scale(.3); }
+  25% { opacity: 1; transform: scale(1.15); }
+  60% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(-20px) scale(.9); }
+}
+/* the TV: the remote does the steering, so no on-screen arrows, lever, key list or scout */
+body.tv #hud .lever, body.tv #hud .scout, body.tv #hud .junction, body.tv #hud .tvkeys { display: none; }
+body.tv #hud .actions { position: static; }
+body.tv #hud .act.toot { position: absolute; right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 3); width: calc(var(--u) * 9); height: calc(var(--u) * 9); font-size: calc(var(--u) * 3.6); }
+body.tv #hud .act.toot span { font-size: calc(var(--u) * 1.5); }
+body.tv #hud .act.toot::after { display: none; }
+body.tv.little #hud .act.toot { width: calc(var(--u) * 12); height: calc(var(--u) * 12); font-size: calc(var(--u) * 5); }
+body.tv #hud .act.turbo { position: absolute; right: calc(var(--u) * 13); bottom: calc(var(--u) * 3); width: calc(var(--u) * 6.5); height: calc(var(--u) * 6.5); font-size: calc(var(--u) * 3); }
+body.tv .prompt.k-jump, body.tv .prompt.k-toot { bottom: calc(var(--u) * 15); left: calc(100% - var(--u) * 7); }
+body.touch .prompt.k-jump, body.touch .prompt.k-toot { bottom: calc(var(--u) * 28); left: calc(100% - var(--u) * 8); }
+@media (orientation: portrait) {
+  .toast { top: calc(var(--u) * 25); max-width: 60vw; }
+}

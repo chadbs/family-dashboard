@@ -48,6 +48,12 @@ mission, where to pick the family up and where they're going.
   go in the Space Photos album, then a striped parachute brings everyone
   home.
 
+**Rainbow tunnels (2.6).** A trip longer than about 750 m starts with a
+rainbow tunnel just past the station: drive through it and you pop out
+about half a kilometre before the place you're going, so no trip takes
+more than about half a minute. Miss a station and a tunnel takes you back
+round instead of the whole loop.
+
 The level starts right at the first family's station, and each new
 mission starts at the station you're already at (rescues send you racing
 up the line first), so there's no empty driving. Finish every mission (3
@@ -169,6 +175,27 @@ photo and elevation:
   (golden in super speed). The train makes no smoke: it only hid the view.
 - The Shield TV gets the full-quality path (shiny materials, every tree,
   4x anti-aliasing); only weak phone GPUs, or `?lite`, get the cheap one.
+
+## Smoothness (2.6)
+
+- Trees, grass and flowers are split into map squares, so only squares on
+  screen and out of the fog are drawn (and only nearby ones go into the
+  shadow map). Trees are 660 triangles instead of 2240. A frame went from
+  5.3 million triangles to about 0.8 million, and the shadow pass from 2.2
+  million to 0.13 million.
+- Each axle's two wheels are one mesh, wheels don't cast shadows, and every
+  plain colour on a character's moving part shares one mesh: draw calls
+  went from about 520 to about 360.
+- Frame times snap to whole display frames, and the resolution adapts to
+  hold 60 frames a second (it used to settle for 45).
+- Every 10 seconds in a level the game logs one `[perf]` line (frame rate,
+  slow frames, time per frame, draw calls, resolution). On the Shield,
+  read it with `adb logcat | findstr perf`; in a browser, add `?fps` to the
+  address to see it on screen.
+- On the TV, in-play nudges are small arrows at the side of the screen
+  instead of big words in the middle; messages sit small in the top-left
+  corner; the on-screen track arrows, speed lever, key list and satellite
+  scout are gone (the remote does all that).
 
 ## How it's made
 

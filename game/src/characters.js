@@ -193,7 +193,7 @@ export function makeBunny({ fur = FUR.white, inner = 0xff9fbf, hat = null, scarf
 
   root.scale.setScalar(size);
   root.userData.rig = { kind: 'bunny', body, head, ears, arms, eyes, feet, t: r() * 10, blink: 2 + r() * 3, mood: 'idle', moodT: 0 };
-  bake(root);
+  bake(root, [], 0.45, { byColor: true });
   return root;
 }
 
@@ -344,7 +344,7 @@ export function makeTurtle({ skin = 0x8fd46b, shell = SHELLS[0], size = 1, seed 
   }
   root.scale.setScalar(size);
   root.userData.rig = { kind: 'turtle', body, head, ears: [], arms, eyes, feet, t: r() * 10, blink: 2 + r() * 3, mood: 'idle', moodT: 0 };
-  bake(root);
+  bake(root, [], 0.45, { byColor: true });
   return root;
 }
 
@@ -513,7 +513,7 @@ export function makeGiraffe({ size = 1, seed = 1, hat = null, scarf = null } = {
   }
   root.scale.setScalar(size);
   root.userData.rig = { kind: 'giraffe', body, head, ears, arms, eyes, feet, t: r() * 10, blink: 2 + r() * 3, mood: 'idle', moodT: 0 };
-  bake(root);
+  bake(root, [], 0.45, { byColor: true });
   return root;
 }
 
@@ -880,7 +880,7 @@ export function makeAnimal(kind, seed = 1) {
     addEyes(0.2, 0.08, 0.22, 0.7);
   }
   root.userData.rig = { kind, body, head, legs, t: rng(seed)() * 10, sound, mood: 'idle' };
-  bake(root);
+  bake(root, [], 0.45, { byColor: true });
   return root;
 }
 

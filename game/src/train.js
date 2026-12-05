@@ -121,6 +121,40 @@ function canopyTex(color) {
   return canvasTexture(c);
 }
 
+/* Both wheels of an axle as one mesh with one material (the tyre takes the
+   hub's light grey from the face texture): one draw call instead of six. */
+function axle(r, x, faceMat, w = 0.4) {
+  const g = GG(`axle${r}_${x}_${w}`, () => {
+    const one = (sx) => {
+      const c = new THREE.CylinderGeometry(r, r, w, 28);
+      const uv = c.attributes.uv;
+      const side = (1 + 1) * (28 + 1); /* torso vertices come first */
+      for (let i = 0; i < side; i++) uv.setXY(i, 0.5, 0.5);
+      c.rotateZ(Math.PI / 2);
+      c.translate(sx * x, 0, 0);
+      return c;
+    };
+    const a = one(-1), b = one(1);
+    const out = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) {
+      const A = a.attributes[k], B = b.attributes[k];
+      const arr = new Float32Array(A.array.length + B.array.length);
+      arr.set(A.array, 0);
+      arr.set(B.array, A.array.length);
+      out.setAttribute(k, new THREE.BufferAttribute(arr, A.itemSize));
+    }
+    const ia = a.index.array, ib = b.index.array, n = a.attributes.position.count;
+    const idx = new Uint32Array(ia.length + ib.length);
+    idx.set(ia, 0);
+    for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + n;
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    return out;
+  });
+  const m = new THREE.Mesh(g, faceMat);
+  m.userData.noShadow = true;
+  return m;
+}
+
 function wheel(r, faceMat, tireMat, w = 0.4) {
   const g = GG('wheel' + r, () => {
     const c = new THREE.CylinderGeometry(r, r, w, 28);
@@ -318,20 +352,18 @@ export class Train {
 
     /* wheels */
     const drivers = [-0.9, 2.0];
-    for (const z of drivers)
-      for (const s of [-1, 1]) {
-        const w = wheel(1.3, faceW, tire);
-        w.position.set(1.72 * s, 1.3, z);
-        loco.add(w);
-        this.wheels.push({ m: w, r: 1.3 });
-      }
-    for (const z of [4.6, -4.6])
-      for (const s of [-1, 1]) {
-        const w = wheel(0.75, faceW, tire, 0.35);
-        w.position.set(1.7 * s, 0.75, z);
-        loco.add(w);
-        this.wheels.push({ m: w, r: 0.75 });
-      }
+    for (const z of drivers) {
+      const w = axle(1.3, 1.72, faceW);
+      w.position.set(0, 1.3, z);
+      loco.add(w);
+      this.wheels.push({ m: w, r: 1.3 });
+    }
+    for (const z of [4.6, -4.6]) {
+      const w = axle(0.75, 1.7, faceW, 0.35);
+      w.position.set(0, 0.75, z);
+      loco.add(w);
+      this.wheels.push({ m: w, r: 0.75 });
+    }
     for (const s of [-1, 1]) {
       const rod = mesh(GG('rod', () => new THREE.BoxGeometry(0.2, 0.32, 3.4)), new THREE.MeshStandardMaterial({ color: 0xd9dde5, metalness: 0.9, roughness: 0.25 }));
       rod.position.set(2.0 * s, 1.3, 0.55);
@@ -370,13 +402,12 @@ export class Train {
       pile.add(c);
     }
     tender.add(pile);
-    for (const z of [-1.8, 1.8])
-      for (const s of [-1, 1]) {
-        const w = wheel(0.75, faceW, tire, 0.35);
-        w.position.set(1.7 * s, 0.75, z);
-        tender.add(w);
-        this.wheels.push({ m: w, r: 0.75 });
-      }
+    for (const z of [-1.8, 1.8]) {
+      const w = axle(0.75, 1.7, faceW, 0.35);
+      w.position.set(0, 0.75, z);
+      tender.add(w);
+      this.wheels.push({ m: w, r: 0.75 });
+    }
     tender.userData.len = 7;
     this.vehicles.push(tender);
     this.group.add(tender);
@@ -424,20 +455,19 @@ export class Train {
         car.add(seat);
         seatsHere.push(seat);
       }
-      for (const z of [-3.0, 3.0])
-        for (const s of [-1, 1]) {
-          const w = wheel(0.75, faceW, tire, 0.35);
-          w.position.set(1.7 * s, 0.75, z);
-          car.add(w);
-          this.wheels.push({ m: w, r: 0.75 });
-        }
+      for (const z of [-3.0, 3.0]) {
+        const w = axle(0.75, 1.7, faceW, 0.35);
+        w.position.set(0, 0.75, z);
+        car.add(w);
+        this.wheels.push({ m: w, r: 0.75 });
+      }
       car.userData.len = 10;
       this.vehicles.push(car);
       this.seats.push(...seatsHere);
       this.group.add(car);
     }
     this.group.traverse((o) => {
-      if (o.isMesh) o.castShadow = true;
+      if (o.isMesh) o.castShadow = !o.userData.noShadow;
     });
     const keep = [...this.wheels.map((w) => w.m), ...this.rods.map((r) => r.m), ...this.seats, this.chimneyTip, this.whistleTip];
     for (const v of this.vehicles) bake(v, keep);
