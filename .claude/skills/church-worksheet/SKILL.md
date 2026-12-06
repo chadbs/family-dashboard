@@ -42,6 +42,11 @@ the middle, color by number (`svg` with numbered regions + `key`), and spot 5 di
 ones (14-20 dots). Points can use any coordinates; the box fits them (pass `bounds` [x0,y0,x1,y1] when `extras_svg`
 reaches past the dots). Numbers are placed automatically. See `sheets/2026-11-15-pm-dots.json`.
 
+**Make them hard (she asked, 12/6):** use 3 pictures, not 5: one big (`height` 330, `"dots": 40-46`) on top and
+one row of 2 (`height` 340, `"dots": 30-34`). `"dots": N` splits the longest edges until there are N dots, so you
+can write a simple outline. See `sheets/2026-12-06-am-dots.json`. Check the preview for numbers bumping into each other
+and lower N if they do.
+
 ## Two sheets per service
 
 Make **two** sheets for each service (4 per Sunday): one with the big-maze layout and one dot-to-dot page, swapping

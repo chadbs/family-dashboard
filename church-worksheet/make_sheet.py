@@ -485,7 +485,20 @@ def big_dots_svg(pts, extras="", h=200, bounds=None, w=330):
             f'<g fill="none" stroke="#000" stroke-width="{1.6 * u:.2f}" stroke-linecap="round" stroke-linejoin="round">{extras}</g>'
             f'{"".join(out)}</svg>')
 
+def densify(pts, n):
+    """Split the longest edges (the outline closes back to dot 1) until there are n dots: harder, bigger numbers."""
+    pts = [list(p) for p in pts]
+    while len(pts) < n:
+        i = max(range(len(pts)), key=lambda k: math.dist(pts[k], pts[(k + 1) % len(pts)]))
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        pts.insert(i + 1, [round((a[0] + b[0]) / 2, 1), round((a[1] + b[1]) / 2, 1)])
+    return pts
+
 def build_dots(s):
+    for row in s["rows"]:
+        for d in row:
+            if d.get("dots"):
+                d["points"] = densify(d["points"], d["dots"])
     psal = "".join(f"<span>{escape(p)}</span>" for p in s["psalters"])
     rows = ""
     for row in s["rows"]:

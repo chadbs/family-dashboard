@@ -96,87 +96,18 @@
      ]
     ],
     "extras_svg": "<path d=\"M178 98 c-12 -10 -8 -26 4 -40 c4 14 16 22 9 34 c-3 5 -8 7 -13 6 Z\"/><path d=\"M74 140 L66 158 H124 L116 140\"/>",
-    "height": 250,
+    "height": 330,
     "bounds": [
      -20,
      40,
      210,
      172
     ],
-    "caption": "“A bruised reed shall he not break, and the smoking flax shall he not quench.” Isaiah 42:3"
+    "caption": "“A bruised reed shall he not break, and the smoking flax shall he not quench.” Isaiah 42:3",
+    "dots": 38
    }
   ],
   [
-   {
-    "title": "A Bruised Reed",
-    "points": [
-     [
-      100,
-      7
-     ],
-     [
-      119,
-      16
-     ],
-     [
-      129,
-      32
-     ],
-     [
-      131,
-      51
-     ],
-     [
-      131,
-      69
-     ],
-     [
-      126,
-      85
-     ],
-     [
-      114,
-      99
-     ],
-     [
-      100,
-      106
-     ],
-     [
-      86,
-      99
-     ],
-     [
-      74,
-      85
-     ],
-     [
-      69,
-      69
-     ],
-     [
-      69,
-      51
-     ],
-     [
-      71,
-      32
-     ],
-     [
-      81,
-      16
-     ]
-    ],
-    "extras_svg": "<path d=\"M100 106 V130 L120 158 V210\"/><path d=\"M118 210 Q86 170 66 130 M122 210 Q144 180 166 150\"/>",
-    "height": 195,
-    "bounds": [
-     30,
-     -14,
-     180,
-     214
-    ],
-    "caption": "Jesus is gentle with His weak children."
-   },
    {
     "title": "A Light to the Gentiles",
     "points": [
@@ -246,17 +177,16 @@
      ]
     ],
     "extras_svg": "<circle cx=\"100\" cy=\"100\" r=\"34\"/>",
-    "height": 195,
+    "height": 340,
     "bounds": [
      -14,
      -14,
      214,
      214
     ],
-    "caption": "“I the LORD … will give thee … for a light of the Gentiles.” Isaiah 42:6"
-   }
-  ],
-  [
+    "caption": "“I the LORD … will give thee … for a light of the Gentiles.” Isaiah 42:6",
+    "dots": 32
+   },
    {
     "title": "Open the Blind Eyes",
     "points": [
@@ -318,86 +248,9 @@
      ]
     ],
     "extras_svg": "<circle cx=\"100\" cy=\"60\" r=\"24\"/><circle cx=\"100\" cy=\"60\" r=\"10\" fill=\"#000\"/><circle cx=\"106\" cy=\"54\" r=\"3\" fill=\"#fff\" stroke=\"none\"/>",
-    "height": 195,
-    "caption": "“To open the blind eyes.” Isaiah 42:7"
-   },
-   {
-    "title": "The Isles Shall Wait",
-    "points": [
-     [
-      10,
-      185
-     ],
-     [
-      35,
-      168
-     ],
-     [
-      62,
-      158
-     ],
-     [
-      86,
-      152
-     ],
-     [
-      84,
-      120
-     ],
-     [
-      84,
-      90
-     ],
-     [
-      88,
-      62
-     ],
-     [
-      92,
-      40
-     ],
-     [
-      112,
-      40
-     ],
-     [
-      116,
-      62
-     ],
-     [
-      118,
-      90
-     ],
-     [
-      118,
-      120
-     ],
-     [
-      118,
-      152
-     ],
-     [
-      142,
-      158
-     ],
-     [
-      168,
-      168
-     ],
-     [
-      192,
-      185
-     ]
-    ],
-    "extras_svg": "<path d=\"M102 40 V12 M102 12 q-36 -14 -70 10 M102 12 q-24 -22 -56 -18 M102 12 q24 -22 56 -16 M102 12 q36 -12 70 12\"/><path d=\"M0 200 q12 -8 24 0 q12 8 24 0 q12 -8 24 0 q12 8 24 0 q12 -8 24 0 q12 8 24 0 q12 -8 24 0 q12 8 24 0 q12 -8 24 0\"/>",
-    "height": 195,
-    "bounds": [
-     -14,
-     -14,
-     216,
-     210
-    ],
-    "caption": "“And the isles shall wait for his law.” Isaiah 42:4"
+    "height": 340,
+    "caption": "“To open the blind eyes.” Isaiah 42:7",
+    "dots": 34
    }
   ]
  ]

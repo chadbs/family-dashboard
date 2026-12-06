@@ -88,14 +88,15 @@
      ]
     ],
     "extras_svg": "<path d=\"M30 112 h34 v28 h-34 Z M47 112 v28 M30 126 h34\"/><path d=\"M136 112 h34 v28 h-34 Z M153 112 v28 M136 126 h34\"/><path d=\"M100 76 c-6 -10 -18 -4 -12 6 l12 12 l12 -12 c6 -10 -6 -16 -12 -6 Z\"/>",
-    "height": 260,
+    "height": 330,
     "bounds": [
      -24,
      -16,
      224,
      220
     ],
-    "caption": "“The place is too strait for me: give place to me that I may dwell.” Isaiah 49:20"
+    "caption": "“The place is too strait for me: give place to me that I may dwell.” Isaiah 49:20",
+    "dots": 46
    }
   ],
   [
@@ -152,89 +153,16 @@
      ]
     ],
     "extras_svg": "<path d=\"M40 115 V200\"/>",
-    "height": 195,
+    "height": 340,
     "bounds": [
      0,
      -14,
      200,
      206
     ],
-    "caption": "“I will … set up my standard to the people.” Isaiah 49:22"
+    "caption": "“I will … set up my standard to the people.” Isaiah 49:22",
+    "dots": 32
    },
-   {
-    "title": "Kings Will Help",
-    "points": [
-     [
-      30,
-      112
-     ],
-     [
-      30,
-      72
-     ],
-     [
-      30,
-      30
-     ],
-     [
-      48,
-      50
-     ],
-     [
-      65,
-      70
-     ],
-     [
-      85,
-      40
-     ],
-     [
-      105,
-      8
-     ],
-     [
-      125,
-      40
-     ],
-     [
-      145,
-      70
-     ],
-     [
-      162,
-      50
-     ],
-     [
-      180,
-      30
-     ],
-     [
-      180,
-      72
-     ],
-     [
-      180,
-      112
-     ],
-     [
-      140,
-      112
-     ],
-     [
-      105,
-      112
-     ],
-     [
-      70,
-      112
-     ]
-    ],
-    "extras_svg": "<circle cx=\"65\" cy=\"95\" r=\"6\"/><circle cx=\"105\" cy=\"92\" r=\"7\"/><circle cx=\"145\" cy=\"95\" r=\"6\"/>",
-    "height": 195,
-    "caption": "“Kings shall be thy nursing fathers.” Isaiah 49:23"
-   }
-  ],
-  [
    {
     "title": "Never Forgotten",
     "points": [
@@ -319,79 +247,9 @@
       12
      ]
     ],
-    "height": 195,
-    "caption": "“Yet will I not forget thee.” Isaiah 49:15"
-   },
-   {
-    "title": "Springs of Water",
-    "points": [
-     [
-      105,
-      4
-     ],
-     [
-      121,
-      22
-     ],
-     [
-      140,
-      40
-     ],
-     [
-      158,
-      56
-     ],
-     [
-      167,
-      72
-     ],
-     [
-      167,
-      90
-     ],
-     [
-      156,
-      106
-     ],
-     [
-      132,
-      118
-     ],
-     [
-      105,
-      122
-     ],
-     [
-      78,
-      118
-     ],
-     [
-      54,
-      106
-     ],
-     [
-      43,
-      90
-     ],
-     [
-      43,
-      72
-     ],
-     [
-      52,
-      56
-     ],
-     [
-      70,
-      40
-     ],
-     [
-      89,
-      22
-     ]
-    ],
-    "height": 195,
-    "caption": "“Even by the springs of water shall he guide them.” Isaiah 49:10"
+    "height": 340,
+    "caption": "“Yet will I not forget thee.” Isaiah 49:15",
+    "dots": 34
    }
   ]
  ]
