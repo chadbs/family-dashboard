@@ -30,3 +30,4 @@ scripts/*.log
 Thumbs.db
 node_modules/
 data/state.json.bak
+__pycache__/
