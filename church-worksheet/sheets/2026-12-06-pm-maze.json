@@ -1,0 +1,105 @@
+{
+ "layout": "big-maze",
+ "seed": 20261207,
+ "title": "Behold My Servant",
+ "service": "Evening Worship · Sunday, December 6, 2026",
+ "passage": "Isaiah 42:1–4",
+ "icons": {
+  "EYE": "<path d=\"M2 12 Q12 3 22 12 Q12 21 2 12 Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "LAMP": "<path d=\"M3 14 Q8 19 15 17 L21 13 Q14 12 8 12 Q4 12 3 14 Z\"/><path d=\"M21 12 c-2 -2 -1 -5 1 -7 c0 3 2 4 1 6\"/><path d=\"M9 18 v3 h6 v-3\"/>",
+  "REED": "<path d=\"M12 22 V14 L15 10 V8\"/><ellipse cx=\"15\" cy=\"5\" rx=\"2\" ry=\"4\"/><path d=\"M12 22 Q7 17 6 12\"/>",
+  "ISLE": "<path d=\"M2 20 q5 -6 10 -6 q5 0 10 6\"/><path d=\"M12 14 V6 M12 6 q-4 -3 -8 0 M12 6 q4 -3 8 0\"/>",
+  "SCROLL": "<path d=\"M6 4 h12 v16 h-12 Z M6 4 a2 2 0 0 0 0 4 M18 20 a2 2 0 0 0 0 -4 M9 9 h6 M9 12 h6 M9 15 h4\"/>",
+  "NOTE": "<path d=\"M9 18 V5 L20 3 V16\"/><ellipse cx=\"6.5\" cy=\"18\" rx=\"3\" ry=\"2.2\"/><ellipse cx=\"17.5\" cy=\"16\" rx=\"3\" ry=\"2.2\"/>"
+ },
+ "listen": [
+  {
+   "label": "GOD",
+   "icon": "GOD"
+  },
+  {
+   "label": "JESUS",
+   "icon": "CROSS"
+  },
+  {
+   "label": "LIGHT",
+   "icon": "SUN"
+  },
+  {
+   "label": "EYES",
+   "icon": "EYE"
+  }
+ ],
+ "psalters": [
+  "29A",
+  "118A",
+  "27B",
+  "89D"
+ ],
+ "maze": {
+  "cols": 26,
+  "rows": 10,
+  "title": "Big Maze: Carry the Light to the Islands",
+  "start_icon": "LAMP",
+  "start_label": "LIGHT",
+  "end_icon": "ISLE",
+  "end_label": "ISLAND",
+  "caption": "“He shall not fail nor be discouraged, till he have set judgment in the earth: and the isles shall wait for his law.” Isaiah 42:4"
+ },
+ "trace_words": [
+  {
+   "word": "JESUS",
+   "icon": "CROSS"
+  },
+  {
+   "word": "IS",
+   "icon": "SUN"
+  },
+  {
+   "word": "LIGHT",
+   "icon": "SUN"
+  }
+ ],
+ "search": [
+  {
+   "word": "LIGHT",
+   "icon": "SUN"
+  },
+  {
+   "word": "LAMP",
+   "icon": "LAMP"
+  },
+  {
+   "word": "REED",
+   "icon": "REED"
+  },
+  {
+   "word": "EYES",
+   "icon": "EYE"
+  },
+  {
+   "word": "ISLE",
+   "icon": "ISLE"
+  },
+  {
+   "word": "LAW",
+   "icon": "SCROLL"
+  },
+  {
+   "word": "SING",
+   "icon": "NOTE"
+  }
+ ],
+ "color1": {
+  "title": "Color: A Reed and a Little Lamp",
+  "svg": "<path d=\"M0 176 q15 -8 30 0 q15 8 30 0 q15 -8 30 0 q15 8 30 0 q15 -8 30 0\"/><path d=\"M0 192 q15 -8 30 0 q15 8 30 0 q15 -8 30 0 q15 8 30 0 q15 -8 30 0\"/><path d=\"M70 176 V112 L92 82 V48\"/><ellipse cx=\"92\" cy=\"30\" rx=\"9\" ry=\"20\"/><path d=\"M68 176 Q46 140 34 104 M72 176 Q100 146 118 122\"/><path d=\"M172 196 h108\"/><path d=\"M196 172 L190 196 H240 L234 172\"/><path d=\"M168 158 Q190 182 236 172 L278 150 Q240 144 200 144 Q172 144 168 158 Z\"/><path d=\"M170 152 q-18 -6 -12 -20 q8 -10 20 6\"/><path d=\"M276 146 c-12 -12 -6 -30 6 -42 c2 16 14 24 6 38 c-3 4 -8 5 -12 4 Z\"/><path d=\"M282 96 q-8 -10 0 -20 q8 -10 0 -20\" stroke-dasharray=\"4 4\"/>",
+  "caption": "“A bruised reed shall he not break.” Isaiah 42:3"
+ },
+ "questions": [
+  "God’s Servant is &#9744; Jesus &nbsp;&#9744; a king of Egypt",
+  "Jesus is the ________ of the world.",
+  "Jesus is gentle with weak ones, like a bruised ________.",
+  "Did Jesus ever give up? &#9744; yes &nbsp;&#9744; never!",
+  "Jesus opens blind ________."
+ ]
+}
