@@ -494,9 +494,62 @@ def densify(pts, n):
         pts.insert(i + 1, [round((a[0] + b[0]) / 2, 1), round((a[1] + b[1]) / 2, 1)])
     return pts
 
+def euler_trail(lines):
+    """Turn a line drawing (list of polylines) into one pen path that visits every line.
+    Numbers jump around the picture instead of marching along the edge. Lines may be traced twice."""
+    ids, P, adj, edges = {}, [], {}, []
+    def vid(p):
+        k = (float(p[0]), float(p[1]))
+        if k not in ids:
+            ids[k] = len(P); P.append(list(p)); adj[ids[k]] = []
+        return ids[k]
+    def add(a, b):
+        e = len(edges); edges.append((a, b)); adj[a].append(e); adj[b].append(e)
+    for line in lines:
+        for a, b in zip(line, line[1:]):
+            add(vid(a), vid(b))
+    def shortest(a, b):  # Dijkstra over existing lines
+        dist, prev, todo = {a: 0}, {}, {a}
+        while todo:
+            u = min(todo, key=dist.get); todo.discard(u)
+            if u == b: break
+            for e in adj[u]:
+                v = edges[e][0] + edges[e][1] - u
+                nd = dist[u] + math.dist(P[u], P[v])
+                if nd < dist.get(v, 1e18): dist[v], prev[v] = nd, u; todo.add(v)
+        path = [b]
+        while path[-1] != a: path.append(prev[path[-1]])
+        return path
+    odd = [v for v in adj if len(adj[v]) % 2]
+    while len(odd) > 2:  # retrace the shortest connections between odd dots until a single pen path exists
+        a = odd.pop(0)
+        b = min(odd, key=lambda v: math.dist(P[a], P[v])); odd.remove(b)
+        path = shortest(a, b)
+        for u, v in zip(path, path[1:]): add(u, v)
+    start = odd[0] if odd else 0
+    used, stack, trail = set(), [start], []
+    while stack:
+        u = stack[-1]
+        free = [e for e in adj[u] if e not in used]
+        if free:
+            # prefer the line that goes farthest, so consecutive numbers sit far apart
+            e = max(free, key=lambda e: math.dist(P[u], P[edges[e][0] + edges[e][1] - u]))
+            used.add(e); stack.append(edges[e][0] + edges[e][1] - u)
+        else:
+            trail.append(stack.pop())
+    trail = trail[::-1]
+    if len(trail) > 1 and trail[0] == trail[-1]:
+        trail = trail[:-1]
+    return [P[v] for v in trail]
+
 def build_dots(s):
     for row in s["rows"]:
         for d in row:
+            if d.get("lines"):
+                d["points"] = euler_trail(d["lines"])
+            if d.get("step"):  # string art: hop k dots around the outline each time
+                n, k = len(d["points"]), d["step"]
+                d["points"] = [d["points"][(i * k) % n] for i in range(n)]
             if d.get("dots"):
                 d["points"] = densify(d["points"], d["dots"])
     psal = "".join(f"<span>{escape(p)}</span>" for p in s["psalters"])

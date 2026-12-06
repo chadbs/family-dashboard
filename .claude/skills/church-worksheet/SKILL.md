@@ -42,10 +42,12 @@ the middle, color by number (`svg` with numbered regions + `key`), and spot 5 di
 ones (14-20 dots). Points can use any coordinates; the box fits them (pass `bounds` [x0,y0,x1,y1] when `extras_svg`
 reaches past the dots). Numbers are placed automatically. See `sheets/2026-11-15-pm-dots.json`.
 
-**Make them hard (she asked, 12/6):** use 3 pictures, not 5: one big (`height` 330, `"dots": 40-46`) on top and
-one row of 2 (`height` 340, `"dots": 30-34`). `"dots": N` splits the longest edges until there are N dots, so you
-can write a simple outline. See `sheets/2026-12-06-am-dots.json`. Check the preview for numbers bumping into each other
-and lower N if they do.
+**Make them hard (she asked, 12/6):** the next number must be somewhere else on the picture, not right beside
+the last one. Use 3 pictures (one big, `height` 330, on top; a row of 2, `height` 340). Don't give `points`; give
+`"lines"`: the drawing as a list of polylines with crossing/inside lines (roof beams, a door, flag diagonals, a woven
+heart). The generator finds one pen path through every line (jumping to the far dot first), retracing a line where it
+must, so some dots get two numbers. Or for a star/sun ring, give `points` plus `"step": k` (string art, e.g. 16 dots
+step 5). Avoid `"dots"` (it only adds in-between dots, which is too easy). See `sheets/2026-12-06-am-dots.json`.
 
 ## Two sheets per service
 
