@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=3.0">
+<link rel="stylesheet" href="style.css?v=3.1">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -66,6 +66,11 @@
     <div class="pc-meta" id="pcMeta"></div>
     <div class="pc-lock" id="pcLock">🔒 Finish the last place to unlock!</div>
   </div>
+  <div class="missionbar" id="missionBar">
+    <div class="mb-lbl">🎯 Pick a Mission</div>
+    <div class="mb-pills" id="missionPills"></div>
+    <div class="mb-desc" id="missionDesc"></div>
+  </div>
   <div class="mapnav">
     <button class="round" id="mapPrev">◀</button>
     <button class="go" id="mapGo">GO! 🚂</button>
@@ -106,6 +111,7 @@
     <div class="carrotbox"><div class="ring" id="powerRing"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="bg"/><circle cx="22" cy="22" r="19" class="fg" id="powerArc"/></svg><span>🥕</span></div><b id="carrotN">0</b><i id="carrotPlus"></i></div>
   </div>
   <div class="trip" id="trip"><div class="tt"><i id="tripFill"></i></div><span class="tl" id="tripLoco">🚂</span><span class="tp" id="tripPlace"></span></div>
+  <div class="mbanner" id="missionBanner"><span class="mb-ic" id="mbIc"></span><div class="mb-tx"><b id="mbTitle"></b><span id="mbSub"></span></div></div>
   <div class="skycard" id="skyCard"></div>
   <div class="scout" id="scoutBox"><div class="sh">🛰️ SATELLITE SCOUT</div><canvas id="scout" width="150" height="300"></canvas></div>
   <div class="countdown" id="countdown"></div>
@@ -158,6 +164,6 @@
 <div id="flash"></div>
 <div class="polaroid" id="polaroid"><img id="polImg" alt=""><div id="polText"></div></div>
 <div id="credit">Imagery © Esri, Maxar, Earthstar Geographics · Elevation: Terrain Tiles (AWS Open Data)</div>
-<script src="./game.js?v=3.0" defer></script>
+<script src="./game.js?v=3.1" defer></script>
 </body>
 </html>

@@ -3,18 +3,18 @@ import { Train } from './train.js';
 import { FX } from './fx.js';
 import { makeBunny, makeTurtle, makeGiraffe, makeFamilyMember, makeBalloon, makeAnimal, animateRig, animateAnimal, makeAlert, FUR, SHELLS } from './characters.js';
 import { makeStation, makeSignal, CarrotField } from './scenery.js';
-import { audio, speak, preloadSpeech } from './audio.js';
+import { audio, speak, speakClipSlice, preloadSpeech } from './audio.js';
 import { input } from './input.js';
 import { rng, clamp, damp, lerp, easeInOut, smooth, PALETTE, STATION_COLORS, STATION_ICONS } from './util.js';
 import { profile as getProfile, save } from './save.js';
 import { SatEvent } from './satgame.js';
-import { SpaceTrip, SPACE_LINES } from './spacetrip.js';
+import { SpaceTrip, SPACE_LINES, ROCKET_CLIP, ROCKET_COUNTDOWN } from './spacetrip.js';
 import { SkyWatch, SKY_LINES, WAVE_LINES, WHERE_LINES } from './skywatch.js';
 import { LANES, LANE_W } from './track.js';
 import { makeTunnel } from './tunnel.js';
 import { LEVELS } from './levels.js';
 import { makeHazard, makeRocket, HAZARD_INFO, ANIMAL_EMOJI } from './hazards.js';
-import { placesFor, missionPlan, placeProps, makeRainCloud, animateRain, makeHelpSign, makeSuitcase } from './missions.js';
+import { placesFor, missionPlan, placeProps, makeRainCloud, animateRain, makeHelpSign, makeSuitcase, makeGoalBeacon, makeRainbowArch } from './missions.js';
 
 const CAM_NAMES = ['Chase camera', 'Sky camera', 'Side camera', 'Satellite view', 'Driver view'];
 const CAM_ICONS = ['🎥', '🦅', '👀', '🛰️', '🚂'];
@@ -25,7 +25,7 @@ const SPEED = { 0: 0, 1: 15, 2: 24, 3: 31 };
 const TURBO = 45;
 const STATICS = ['rocks', 'log', 'hay', 'cones', 'crates', 'mud'];
 const DIRS = ['left', 'middle', 'right'];
-const TRAIL_N = 1024, TRAIL_STEP = 0.5;
+const TRAIL_N = 2048, TRAIL_STEP = 0.25;
 /* trips longer than this take a rainbow tunnel shortcut that comes out
    KEEP metres before the station: about a minute of driving, never four */
 const LEG_MAX = 1450, KEEP_BIG = 1050, KEEP_LITTLE = 880;
@@ -39,10 +39,11 @@ function smoothDamp(x, v, target, st, dt) {
 const COLOR_WORDS = { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green', purple: 'Purple' };
 
 export class Game {
-  constructor(app, level, prof, world) {
+  constructor(app, level, prof, world, adventure = 'mix') {
     this.app = app;
     this.level = level;
     this.prof = prof; /* {id,name,mode,...} */
+    this.adventure = adventure || 'mix';
     this.save = getProfile(prof.id);
     this.little = prof.mode === 'little';
     this.hard = !!prof.hard;
@@ -71,6 +72,7 @@ export class Game {
     /* three tracks: 0 left (the station side), 1 middle, 2 right */
     this.lane = world.stations.length ? 0 : 1; /* pull straight into the first station */
     this.latCur = LANES[this.lane];
+    this.camLat = this.latCur;
     this.roll = 0;
     this.maxHearts = this.hard ? 4 : 5; /* forgiving & fun */
     this.hearts = this.maxHearts;
@@ -95,12 +97,13 @@ export class Game {
     this.throttle = 0;
     this.od = 2000;
     this.trail = new Float32Array(TRAIL_N * 3);
+    this.trailRoll = new Float32Array(TRAIL_N);
     this.trailMax = this.od;
     const o = {};
     for (let k = 0; k < TRAIL_N; k++) {
       const d = this.od - k * TRAIL_STEP;
       this.main.at(this.cur.s - k * TRAIL_STEP, o);
-      this.setTrail(d, o.x, o.y, o.z);
+      this.setTrail(d, o.x, o.y, o.z, 0);
     }
     this.lastPos = new THREE.Vector3(o.x, o.y, o.z);
     this.main.at(this.cur.s, o);
@@ -122,6 +125,13 @@ export class Game {
       this.train.loco.add(pl);
     }
 
+    this.goalBeacon = makeGoalBeacon();
+    this.scene.add(this.goalBeacon);
+    this.arch = makeRainbowArch();
+    this.scene.add(this.arch);
+    this.storyArch = null;
+
+    this.space = new SpaceTrip(this);
     this.setupStations();
     this.signals = [];
     this.obstacles = [];
@@ -130,7 +140,6 @@ export class Game {
     this.setupDecor();
     this.satEvent = new SatEvent(this);
     this.skyWatch = new SkyWatch(this);
-    this.space = new SpaceTrip(this);
 
     /* camera */
     this.cam = app.camera;
@@ -153,7 +162,7 @@ export class Game {
         for (const k of ['bunny', 'turtle', 'giraffe']) pre.push(`New mission! The ${k} family wants to go to ${P}!`);
       }
       for (const k of ['bunny', 'turtle', 'giraffe']) pre.push(`Rescue mission! The ${k} family is stuck in the rain! Go save them!`, `Mission! Baby ${k} is lost! Let's take baby home to Mommy and Daddy!`);
-      pre.push('Animals on every track! Toot toot!', 'Almost there! Hold on, we are coming!', 'Almost there! Keep going!');
+      pre.push('Animals on every track! Toot toot!', 'Almost there! Hold on, we are coming!', 'Almost there! Keep going!', "Let's take baby home to Mommy and Daddy!");
       pre.push('You saved them! Now let\'s take them home!', 'Home sweet home! Mission complete!', ...SKY_LINES, ...WAVE_LINES, ...WHERE_LINES);
       preloadSpeech(pre);
     }
@@ -165,9 +174,10 @@ export class Game {
   }
 
   /* ---------- trail ---------- */
-  setTrail(d, x, y, z) {
+  setTrail(d, x, y, z, roll = 0) {
     const i = ((Math.round(d / TRAIL_STEP) % TRAIL_N) + TRAIL_N) % TRAIL_N;
     this.trail[i * 3] = x; this.trail[i * 3 + 1] = y; this.trail[i * 3 + 2] = z;
+    this.trailRoll[i] = roll;
   }
   trailAt(d, out) {
     if (d >= this.od) {
@@ -183,11 +193,19 @@ export class Game {
     }
     return out.set(lerp(T[ia * 3], T[ib * 3], t), lerp(T[ia * 3 + 1], T[ib * 3 + 1], t), lerp(T[ia * 3 + 2], T[ib * 3 + 2], t));
   }
+  trailRollAt(d) {
+    if (d >= this.od) return this.roll;
+    const f = d / TRAIL_STEP;
+    const a = Math.floor(f), t = f - a;
+    const ia = ((a % TRAIL_N) + TRAIL_N) % TRAIL_N, ib = (((a + 1) % TRAIL_N) + TRAIL_N) % TRAIL_N;
+    if (a + 1 > this.trailMax / TRAIL_STEP) return lerp(this.trailRoll[ia], this.roll, clamp((d - a * TRAIL_STEP) / Math.max(0.01, this.od - a * TRAIL_STEP), 0, 1));
+    return lerp(this.trailRoll[ia], this.trailRoll[ib], t);
+  }
 
   /* ---------- setup ---------- */
   setupStations() {
     const W = this.world;
-    const places = placesFor(W.stations.length, rng(this.level.loop.seed * 3 + 5));
+    const places = placesFor(W.stations.length, rng(this.level.loop.seed * 3 + 5), this.adventure);
     this.placeCritters = [];
     this.stations = W.stations.map((st, i) => {
       const colorName = STATION_COLORS[i % STATION_COLORS.length];
@@ -207,15 +225,73 @@ export class Game {
     this.passengers = [];
     this.fading = [];
     this.pseed = 1;
-    this.plan = missionPlan(this.goal, this.little);
+    this.plan = missionPlan(this.goal, this.little, this.adventure);
     this.mission = null;
     this.missionN = 0;
     this.startMission(null, true);
   }
 
+  /* Clear kid-friendly headline + instruction for the floating Mission Banner */
+  missionCopy(m, boarded = false) {
+    const face = { turtle: '🐢', giraffe: '🦒' }[m.kind] || '🐰';
+    const fam = `${m.kind[0].toUpperCase() + m.kind.slice(1)} family`;
+    const pName = m.dest.place.name;
+    if (m.type === 'space') {
+      return boarded
+        ? { icon: '🚀', title: 'ALL ABOARD FOR SPACE!', sub: `Drive the ${face} ${fam} to the Rocket!` }
+        : { icon: '🚀', title: 'SPACE MISSION!', sub: `Pick up the ${face} ${fam} & blast off to Space!` };
+    }
+    if (m.type === 'rescue') {
+      return boarded
+        ? { icon: '🏠', title: 'YOU SAVED THEM!', sub: `Take the ${face} ${fam} safely Home!` }
+        : { icon: '🛟', title: 'RESCUE MISSION!', sub: `Save the ${face} ${fam} stuck in the rain!` };
+    }
+    if (m.type === 'baby') {
+      return boarded
+        ? { icon: '🍼', title: 'BABY IS ON BOARD!', sub: `Take Baby ${face} to Mommy & Daddy at ${pName}!` }
+        : { icon: '🍼', title: 'LOST BABY MISSION!', sub: `Bring Baby ${face} home to Mommy & Daddy!` };
+    }
+    const labels = {
+      icecream: ['🍦', 'ICE CREAM TRIP!'],
+      zoo: ['🦒', 'ZOO ADVENTURE!'],
+      beach: ['🏖️', 'BEACH DAY!'],
+      farm: ['🚜', 'FARM VISIT!'],
+      playground: ['🛝', 'PLAYGROUND FUN!'],
+      grandma: ['👵', "GRANDMA'S HOUSE!"],
+    };
+    const [ic, tl] = labels[m.dest.place.id] || [m.dest.place.icon, 'NEW MISSION!'];
+    return boarded
+      ? { icon: ic, title: `NEXT STOP: ${pName.replace(/^the /, '').toUpperCase()}!`, sub: `Take the ${face} ${fam} to ${pName}!` }
+      : { icon: ic, title: tl, sub: `Take the ${face} ${fam} to ${pName}!` };
+  }
+
+  /* Soft glowing sky beacon above the current target station */
+  updateGoalBeacon(dt) {
+    const B = this.goalBeacon;
+    if (!B) return;
+    const m = this.mission;
+    const st = m && !m.done && this.state === 'play' && !this.dwell && !(this.space && this.space.active)
+      ? (m.boarded < m.members.length ? m.from : m.dest)
+      : null;
+    if (!st) {
+      B.visible = false;
+      return;
+    }
+    B.visible = true;
+    const o = this.main.at(st.stopS, _o);
+    B.position.set(o.x, o.y + 0.5, o.z);
+    const col = m.type === 'space' && st === m.dest ? 0x58d5ff : m.type === 'rescue' && st === m.from ? 0xff7b54 : st.color;
+    B.userData.mat.color.setHex(col);
+    const k = this.legK ? this.legK() : 0;
+    B.userData.mat.opacity = (0.48 + k * 0.32) + Math.sin(this.t * 3.8) * 0.14;
+    if (dt) B.userData.beam.rotation.y += dt * 0.8;
+  }
+
   /* ---------- missions ---------- */
   startMission(cur, first = false) {
-    let type = this.plan[this.missionN % this.plan.length];
+    const raw = this.plan[this.missionN % this.plan.length];
+    let type = typeof raw === 'string' ? raw : raw.type;
+    const wantPlace = typeof raw === 'object' ? raw.placeId : null;
     const kind = ['bunny', 'turtle', 'giraffe'][this.missionN % 3];
     const S = this.stations;
     const home = S.find((s) => s.place.home) || S[0];
@@ -233,9 +309,9 @@ export class Game {
     let dest;
     if (type === 'rescue') dest = home;
     else {
-      /* the next place along: short, busy trips */
       const ahead = order(from.stopS, from);
-      dest = ahead[0] || from;
+      const wanted = wantPlace ? ahead.find((x) => x.place.id === wantPlace) : null;
+      dest = wanted || ahead[0] || from;
     }
     const m = { n: this.missionN++, type, kind, from, dest, members: [], arrived: 0, boarded: 0, done: false };
     this.mission = m;
@@ -270,11 +346,11 @@ export class Game {
     this.hud.mission(m);
     const K = kind;
     const P = dest.place.name;
-    const pick = from === cur ? null : `Pick them up at the ${COLOR_WORDS[from.colorName]} station!`;
     const intro = type === 'space' ? `Space mission! The ${K} family wants to go to space!` : type === 'trip' ? `New mission! The ${K} family wants to go to ${P}!` : type === 'rescue' ? `Rescue mission! The ${K} family is stuck in the rain! Go save them!` : `Mission! Baby ${K} is lost! Let's take baby home to Mommy and Daddy!`;
-    this.hud.toast(type === 'rescue' ? 'Rescue mission!' : type === 'space' ? 'Space mission!' : 'New mission!', type === 'rescue' ? '🆘' : type === 'baby' ? '🍼' : type === 'space' ? '🚀' : dest.place.icon);
-    this.after(first ? 5200 : 400, () => {
+    const copy = this.missionCopy(m, false);
+    this.after(first ? 4300 : 250, () => {
       if (this.state === 'finish' || this.state === 'results') return;
+      this.hud.missionBanner(copy.icon, copy.title, copy.sub);
       speak(intro);
     });
   }
@@ -290,15 +366,26 @@ export class Game {
   /* everyone in a mission has boarded */
   missionBoarded(m) {
     if (m.cloud) {
+      /* Pop the dark rain cloud into golden sunshine sparkles when rescued! */
+      const cp = m.cloud.getWorldPosition(new THREE.Vector3());
+      this.fx.sparkle(cp.x, cp.y, cp.z, 36, { r: 1, g: 0.9, b: 0.35 }, 14);
+      this.fx.confettiBurst(cp.x, cp.y - 2, cp.z, 55, 10);
+      audio.magicArch();
       m.cloud.parent && m.cloud.parent.remove(m.cloud);
       m.sign.parent && m.sign.parent.remove(m.sign);
       m.cloud = null;
     }
     this.hud.mission(m);
+    const copy = this.missionCopy(m, true);
+    this.hud.missionBanner(copy.icon, copy.title, copy.sub, 3.0);
     if (m.type === 'space') {
-      this.after(900, () => speak('All aboard! Next stop, the rocket!'));
+      this.after(700, () => speak('All aboard! Next stop, the rocket!'));
     } else if (m.type === 'rescue') {
-      this.after(900, () => speak('You saved them! Now let\'s take them home!'));
+      this.after(700, () => speak("You saved them! Now let's take them home!"));
+    } else if (m.type === 'baby') {
+      this.after(700, () => speak("Let's take baby home to Mommy and Daddy!"));
+    } else {
+      this.after(700, () => speak(`All aboard! Next stop, ${m.dest.place.name}!`));
     }
   }
 
@@ -313,10 +400,16 @@ export class Game {
       this.hud.setHearts(this.hearts, this.maxHearts, true);
     }
     const wp = p.obj.getWorldPosition(new THREE.Vector3());
-    this.fx.confettiBurst(wp.x, wp.y + 3, wp.z, 110, 12);
-    this.fx.sparkle(wp.x, wp.y + 3, wp.z, 30);
-    this.fx.hearts(wp.x, wp.y + 3, wp.z, 14);
-    audio.cheer();
+    this.fx.confettiBurst(wp.x, wp.y + 3, wp.z, 130, 14);
+    this.fx.sparkle(wp.x, wp.y + 3, wp.z, 38, { r: 1, g: 0.9, b: 0.4 }, 12);
+    this.fx.hearts(wp.x, wp.y + 3, wp.z, 18);
+    if (m.type === 'trip' && ['icecream', 'zoo', 'beach'].includes(m.dest.place.id)) {
+      audio.partyHorn();
+      this.after(450, () => this.fx.confettiBurst(wp.x + 2, wp.y + 5, wp.z, 90, 14));
+      if (m.dest.place.id === 'zoo') this.after(280, () => audio.animal('moo'));
+    } else {
+      audio.cheer();
+    }
     this.hud.delivered(this.delivered, this.goal, m.kind);
     this.hud.mission(m);
     const P = m.dest.place.name;
@@ -547,7 +640,7 @@ export class Game {
     for (let k = 0; k < TRAIL_N; k++) {
       const d = this.od - k * TRAIL_STEP;
       this.main.at(s - k * TRAIL_STEP, o);
-      this.setTrail(d, o.x + o.tz * this.latCur, o.y, o.z - o.tx * this.latCur);
+      this.setTrail(d, o.x + o.tz * this.latCur, o.y, o.z - o.tx * this.latCur, 0);
     }
     this.trailMax = this.od;
     this.main.at(s, o);
@@ -561,6 +654,7 @@ export class Game {
     this.fx.sparkle(p.x, p.y + 4, p.z, 50, { r: 1, g: 0.6, b: 1 }, 14);
     this.fx.confettiBurst(p.x, p.y + 4, p.z, 60, 10);
     this.addCarrots(3);
+    this.setupStoryArch();
     setTimeout(() => { this.tunIn.visible = false; }, 400);
     setTimeout(() => { this.tunOut.visible = false; }, 5000);
   }
@@ -572,7 +666,124 @@ export class Game {
     this.legTo = st;
     this.legLen = st ? Math.max(200, this.aheadMain(st.stopS)) : 1;
     this.almostSaid = false;
+    this.midBeatDone = false;
     if (st) this.makeShortcut(st);
+    this.setupStoryArch();
+  }
+
+  /* Place a joyful Rainbow Celebration Arch mid-way along the current leg */
+  setupStoryArch() {
+    this.storyArch = null;
+    if (this.arch) this.arch.visible = false;
+    const st = this.legTo;
+    if (!st || !this.arch || this.shortcut) return;
+    const dist = this.aheadMain(st.stopS);
+    if (dist < 380) return;
+    let s = this.main.wrap(this.cur.s + dist * 0.44);
+    for (let k = 0; k < 5; k++) {
+      if (this.clearAt(s)) break;
+      s = this.main.wrap(s + 65);
+    }
+    if (!this.clearAt(s) || this.aheadMain(s) > dist - 140) return;
+    const o = this.main.at(s, _o);
+    this.arch.position.set(o.x, o.y, o.z);
+    this.arch.rotation.set(0, Math.atan2(o.tx, o.tz), 0);
+    this.arch.visible = true;
+    this.storyArch = { s, hit: false };
+  }
+
+  /* Cute mission-themed moments that happen along the way! */
+  updateStoryEvents(dt) {
+    if (this.state !== 'play' || this.dwell || (this.space && this.space.active)) return;
+    const m = this.mission;
+    if (!m || m.done || !this.legTo) return;
+    const k = this.legK();
+
+    /* 1. Rainbow Celebration Arch drive-through */
+    const sa = this.storyArch;
+    if (sa && !sa.hit && !this.cur.branch) {
+      const d = this.aheadMain(sa.s);
+      if (d < 14 || d > this.main.L - 18) {
+        sa.hit = true;
+        const p = this.locoPos;
+        this.fx.confettiBurst(p.x, p.y + 6, p.z, 95, 16);
+        this.fx.sparkle(p.x, p.y + 5, p.z, 36, { r: 1, g: 0.9, b: 0.45 }, 14);
+        this.fx.hearts(p.x, p.y + 6, p.z, 10);
+        audio.magicArch();
+        this.addCarrots(5, 'Rainbow!');
+        for (const r of this.riders) if (r.obj.userData.rig) r.obj.userData.rig.mood = 'cheer';
+        const archMsg = m.type === 'space'
+          ? ['Starlight boost! +5 carrots!', '✨']
+          : m.type === 'rescue'
+            ? ['Hero boost! +5 carrots!', '🛟']
+            : m.dest.place.id === 'icecream'
+              ? ['Sprinkles rainbow! +5 carrots!', '🍦']
+              : m.dest.place.id === 'zoo'
+                ? ['Zoo parade arch! +5 carrots!', '🦒']
+                : m.dest.place.id === 'beach'
+                  ? ['Sunny rainbow! +5 carrots!', '🌈']
+                  : ['Rainbow arch! +5 carrots!', '🌈'];
+        this.hud.toast(archMsg[0], archMsg[1]);
+        this.after(2200, () => {
+          for (const r of this.riders) if (r.obj.userData.rig && r.obj.userData.rig.mood === 'cheer') r.obj.userData.rig.mood = 'ride';
+        });
+      }
+    }
+
+    /* 2. Mid-journey mission beat (~58% through the leg) */
+    if (!this.midBeatDone && k > 0.58 && k < 0.78 && this.aheadMain(this.legTo.stopS) > 180) {
+      this.midBeatDone = true;
+      const p = this.locoPos, f = this.locoFwd;
+      const aheadX = p.x + f.x * 46, aheadY = p.y + 16, aheadZ = p.z + f.z * 46;
+      if (m.type === 'space') {
+        /* Shooting stars sparkle across the sky ahead! */
+        for (let i = 0; i < 3; i++) {
+          this.after(i * 220, () => {
+            const sx = this.locoPos.x + this.locoFwd.x * (55 + i * 16);
+            const sz = this.locoPos.z + this.locoFwd.z * (55 + i * 16);
+            this.fx.sparkle(sx, this.locoPos.y + 20 + i * 3, sz, 24, { r: 0.65, g: 0.9, b: 1 }, 16);
+          });
+        }
+        audio.satBeeps();
+        this.hud.toast('Look! Shooting stars! Rocket ahead!', '🌠');
+      } else if (m.type === 'baby') {
+        this.fx.hearts(p.x, p.y + 6, p.z, 16);
+        audio.hop();
+        this.hud.toast('Baby is giggling! Almost to Mommy & Daddy!', '🍼');
+      } else if (m.type === 'rescue') {
+        const headingHome = m.boarded >= m.members.length;
+        this.fx.sparkle(aheadX, aheadY - 6, aheadZ, 26, { r: 1, g: 0.92, b: 0.45 }, 14);
+        this.hud.toast(headingHome ? 'Safe & cozy! Heading Home!' : 'Hold on! Bunny Express is coming!', headingHome ? '🌈' : '🛟');
+      } else if (m.dest.place.id === 'icecream') {
+        this.fx.confettiBurst(aheadX, aheadY - 4, aheadZ, 65, 16);
+        audio.cheer();
+        this.hud.toast('Yum! Ice cream scoops & sprinkles ahead!', '🍦');
+      } else if (m.dest.place.id === 'zoo') {
+        this.fx.hearts(aheadX, aheadY - 6, aheadZ, 14);
+        audio.animal('moo');
+        this.hud.toast('Listen! The zoo friends are calling hello!', '🦒');
+      } else if (m.dest.place.id === 'beach') {
+        this.fx.sparkle(aheadX, aheadY - 4, aheadZ, 30, { r: 1, g: 0.9, b: 0.4 }, 16);
+        audio.cheer();
+        this.hud.toast('Sunny beach breeze! Almost at the sand!', '🏖️');
+      }
+      for (const r of this.riders) if (r.obj.userData.rig) r.obj.userData.rig.mood = 'cheer';
+      this.after(2000, () => {
+        for (const r of this.riders) if (r.obj.userData.rig && r.obj.userData.rig.mood === 'cheer') r.obj.userData.rig.mood = 'ride';
+      });
+    }
+
+    /* 3. "Almost there!" exciting final stretch (~80% through the leg) */
+    if (!this.almostSaid && k > 0.78 && this.aheadMain(this.legTo.stopS) < 260) {
+      this.almostSaid = true;
+      for (const r of this.riders) if (r.obj.userData.rig) r.obj.userData.rig.mood = 'cheer';
+      const rescueRush = m.type === 'rescue' && m.boarded < m.members.length;
+      const destIcon = m.type === 'space' && this.legTo === m.dest ? '🚀' : this.legTo.place.icon;
+      const destWord = m.type === 'space' && this.legTo === m.dest ? 'the Rocket' : this.legTo.place.name;
+      this.hud.toast(`Almost at ${destWord}!`, destIcon);
+      speak(rescueRush ? 'Almost there! Hold on, we are coming!' : 'Almost there! Keep going!', { ambient: true, cooldown: 18000 });
+    }
+    void dt;
   }
 
   /* how far through this leg we are, 0..1 */
@@ -756,13 +967,14 @@ export class Game {
     const to = clamp(this.lane + dir, 0, 2);
     if (to === this.lane) {
       audio.tone(240, { type: 'sine', peak: 0.04, rel: 0.08, verb: 0 });
-      this.roll += dir * -0.04;
+      this.roll += dir * -0.025;
       return;
     }
     this.lane = to;
     this.steerT = this.t;
     audio.lane(dir);
     this.hud.setLane(this.lane);
+    if (this.v > 4) this.fx.sparkle(this.locoPos.x, this.locoPos.y + 0.6, this.locoPos.z, 5, { r: 1, g: 0.92, b: 0.55 }, 4);
   }
 
   setupDecor() {
@@ -895,18 +1107,19 @@ export class Game {
     const dr = this.train.driver.userData.rig;
     dr.mood = 'wave';
     dr.moodT = 0;
-    setTimeout(() => { if (dr.mood === 'wave') dr.mood = 'drive'; }, 1600);
+    this.after(1600, () => { if (dr.mood === 'wave') dr.mood = 'drive'; });
     for (const p of this.riders) {
       const r = p.obj.userData.rig;
       if (!r) continue;
       r.mood = 'cheer';
       r.moodT = 0;
-      setTimeout(() => { if (r.mood === 'cheer') r.mood = 'ride'; }, 1500);
+      this.after(1500, () => { if (r.mood === 'cheer') r.mood = 'ride'; });
     }
-    audio.tone(a === 'left' ? 784 : 988, { type: 'square', peak: 0.07, rel: 0.12, verb: 0.1 });
-    audio.tone(a === 'left' ? 988 : 1175, { type: 'square', peak: 0.07, rel: 0.12, verb: 0.1, t: audio.t + 0.13 });
+    audio.tone(a === 'left' ? 784 : 988, { type: 'sine', peak: 0.09, rel: 0.16, verb: 0.25 });
+    audio.tone(a === 'left' ? 988 : 1175, { type: 'sine', peak: 0.09, rel: 0.2, verb: 0.25, t: audio.t + 0.11 });
     const hp = this.train.loco.getWorldPosition(_v2);
     this.fx.sparkle(hp.x, hp.y + 8, hp.z, 10, { r: 1, g: 0.8, b: 0.95 }, 8);
+    this.fx.hearts(hp.x, hp.y + 7, hp.z, 5);
     for (const c of this.critters) if (c.obj.visible && c.obj.position.distanceTo(this.locoPos) < 90) c.jump = 0.01;
     this.hud.toast(a === 'left' ? 'Beep beep! 👋' : 'Hello! 👋', a === 'left' ? '🐰' : '🐢');
   }
@@ -916,7 +1129,24 @@ export class Game {
     this.satEvent.toot();
     this.skyWatch.toot();
     this.tootT = 1.2;
-    const wp = this.train.whistleTip.getWorldPosition(new THREE.Vector3());
+    const wp = this.train.whistleTip.getWorldPosition(_v2);
+    /* Cute whistle steam puff + little hearts & golden sparkles! */
+    this.fx.puff(wp.x, wp.y + 0.4, wp.z, { vy: 5.5, big: 0.85, hue: this.save.look.steam === 'rainbow' ? Math.random() : undefined });
+    this.fx.hearts(wp.x, wp.y + 1.2, wp.z, 4);
+    this.fx.sparkle(wp.x, wp.y + 1.0, wp.z, 6, { r: 1, g: 0.9, b: 0.45 }, 5);
+    /* Engineer waves and riders cheer briefly when we toot! */
+    const dr = this.train.driver.userData.rig;
+    if (dr) {
+      dr.mood = 'wave';
+      this.after(1200, () => { if (dr.mood === 'wave') dr.mood = 'drive'; });
+    }
+    for (const p of this.riders) {
+      const r = p.obj.userData.rig;
+      if (r && r.mood === 'ride') {
+        r.mood = 'cheer';
+        this.after(1100, () => { if (r.mood === 'cheer') r.mood = 'ride'; });
+      }
+    }
     /* animals on the tracks hop off when they hear the whistle */
     for (const row of this.rows) {
       const d = this.aheadMain(row.s);
@@ -938,7 +1168,10 @@ export class Game {
       }
     }
     for (const c of this.critters) {
-      if (c.obj.position.distanceTo(this.locoPos) < 120) c.jump = 0.01;
+      if (c.obj.position.distanceTo(this.locoPos) < 120) {
+        c.jump = 0.01;
+        this.fx.hearts(c.obj.position.x, c.obj.position.y + 3, c.obj.position.z, 4);
+      }
     }
     for (const f of this.families) {
       if (f.g.position.distanceTo(this.locoPos) < 75 && f.jumpT < 0) {
@@ -1023,6 +1256,8 @@ export class Game {
     this.spawnRows();
     this.updateHazards(dt);
     this.updateTrip();
+    this.updateStoryEvents(dt);
+    this.updateGoalBeacon(dt);
     this.updateShortcut(dt);
     this.updateRocket(dt);
     this.updateCarrots(dt);
@@ -1097,21 +1332,22 @@ export class Game {
     }
     /* glide sideways onto the chosen track; the cars follow the engine */
     const latT = LANES[this.lane];
-    /* Two critically damped springs in a row, not a plain ease-out: the
-       sideways speed eases in and eases out (an S-curve, about half a
-       second), with no jolt at either end, even when a new lane is picked
-       half way. */
+    /* Two cascaded critically damped springs give a silky ~0.62s S-curve rail
+       switch (slightly snappier during Turbo), easing smoothly in and out
+       with zero jolt even when reversing mid-change. */
     if (this.latMid === undefined) {
       this.latMid = this.latCur;
       this.latMV = this.latV = 0;
     }
-    [this.latMid, this.latMV] = smoothDamp(this.latMid, this.latMV, latT, 0.09, dt);
-    [this.latCur, this.latV] = smoothDamp(this.latCur, this.latV, this.latMid, 0.09, dt);
+    const st = this.turboT > 0 ? 0.11 : 0.138;
+    [this.latMid, this.latMV] = smoothDamp(this.latMid, this.latMV, latT, st, dt);
+    [this.latCur, this.latV] = smoothDamp(this.latCur, this.latV, this.latMid, st, dt);
     if (Math.abs(this.latCur - latT) < 0.002 && Math.abs(this.latV) < 0.01 && Math.abs(this.latMV) < 0.01) {
       this.latCur = this.latMid = latT;
       this.latV = this.latMV = 0;
     }
-    this.roll = damp(this.roll, clamp(this.latV * 0.005, -0.12, 0.12), 10, dt);
+    const prevRoll = this.roll;
+    this.roll = damp(this.roll, clamp(this.latV * 0.0044, -0.095, 0.095), 7.5, dt);
     const ds = this.v * dt;
     const prevS = this.cur.s;
     let s = this.cur.s + ds;
@@ -1166,12 +1402,12 @@ export class Game {
     if (ds > 0 && this.cur.s < prevS) this.lap = (this.lap || 0) + 1;
     const o = this.cur.path.at(this.cur.s, _o);
     const cx = o.x + o.tz * this.latCur, cy = o.y, cz = o.z - o.tx * this.latCur;
-    /* record the trail */
+    /* record the trail (with per-point banking roll so each car leans only as it crosses the switch) */
     if (this.od > this.trailMax) {
       const from = this.trailMax, to = this.od;
       for (let d = Math.ceil((from + 1e-6) / TRAIL_STEP) * TRAIL_STEP; d <= to; d += TRAIL_STEP) {
         const t = (d - (to - ds)) / (ds || 1);
-        this.setTrail(d, lerp(this.lastPos.x, cx, t), lerp(this.lastPos.y, cy, t), lerp(this.lastPos.z, cz, t));
+        this.setTrail(d, lerp(this.lastPos.x, cx, t), lerp(this.lastPos.y, cy, t), lerp(this.lastPos.z, cz, t), lerp(prevRoll, this.roll, t));
       }
       this.trailMax = this.od;
     }
@@ -1197,8 +1433,8 @@ export class Game {
       const v = T.vehicles[i];
       const l = v.userData.len;
       const c = this.od - this.offsets[i];
-      this.trailAt(c + l * 0.32, pf);
-      this.trailAt(c - l * 0.32, pr);
+      this.trailAt(c + l * 0.34, pf);
+      this.trailAt(c - l * 0.34, pr);
       v.position.set((pf.x + pr.x) / 2, (pf.y + pr.y) / 2 + 0.75, (pf.z + pr.z) / 2);
       let hop = 0;
       if (this.jumpT !== null && this.jumpT !== undefined) {
@@ -1208,7 +1444,8 @@ export class Game {
       v.position.y += hop;
       _v4.set(pf.x, pf.y + 0.75 + hop, pf.z);
       if (pf.distanceToSquared(pr) > 0.01) v.lookAt(_v4);
-      if (this.roll) v.rotateZ(this.roll * (i === 0 ? 1 : 0.7));
+      const carRoll = i === 0 ? this.roll : this.trailRollAt(c) * 0.85;
+      if (carRoll) v.rotateZ(carRoll);
       if (i === 0) {
         this.locoPos.copy(v.position);
         this.locoFwd.set(pf.x - pr.x, 0, pf.z - pr.z).normalize();
@@ -1678,7 +1915,8 @@ export class Game {
       return;
     }
     if (!this.legTo || this.legTo !== (m.boarded < m.members.length ? m.from : m.dest)) this.legStart();
-    this.hud.trip(this.legK(), this.legTo.place.icon);
+    const ic = m.type === 'space' && this.legTo === m.dest ? '🚀' : m.type === 'rescue' && this.legTo === m.from ? '🛟' : this.legTo.place.icon;
+    this.hud.trip(this.legK(), ic);
   }
 
   setupStreaks() {
@@ -1742,27 +1980,27 @@ export class Game {
       if (this.state === 'play' && d < 520 && d > 120) {
         R.state = 'count';
         R.t = 0;
-        speak('Rocket launch! Five! Four! Three! Two! One! Blast off!');
+        R.cueIdx = 0;
         this.hud.toast('Rocket launch! Look!', '🚀');
       }
     } else if (R.state === 'count') {
-      const n = 5 - Math.floor(R.t * 0.95);
-      if (n !== R.shown && n >= 1) {
-        R.shown = n;
-        this.hud.countdown(String(n));
-        audio.tone(660, { type: 'sine', peak: 0.08, rel: 0.15 });
-      }
-      if (R.t > 5.3) {
-        R.state = 'fly';
-        R.t = 0;
-        R.vy = 0;
-        U.flame.visible = true;
-        this.hud.countdown('BLAST OFF! 🚀');
-        audio.whoosh();
-        audio.firework();
-        this.shake = 0.7;
-        this.addCarrots(5);
-        for (const p of this.riders) if (p.obj.userData.rig) p.obj.userData.rig.mood = 'cheer';
+      while (R.cueIdx < ROCKET_COUNTDOWN.length && R.t >= ROCKET_COUNTDOWN[R.cueIdx].at) {
+        const cue = ROCKET_COUNTDOWN[R.cueIdx++];
+        speakClipSlice(ROCKET_CLIP, cue.off, cue.dur, cue.fallback);
+        if (cue.note !== null) audio.countdownNote(cue.note);
+        if (cue.label) this.hud.countdown(cue.label, cue.note === 0);
+        if (cue.note === 0) {
+          R.state = 'fly';
+          R.t = 0;
+          R.vy = 0;
+          U.flame.visible = true;
+          audio.whoosh();
+          audio.firework();
+          this.shake = 0.7;
+          this.addCarrots(5);
+          for (const p of this.riders) if (p.obj.userData.rig) p.obj.userData.rig.mood = 'cheer';
+          break;
+        }
       }
     } else if (R.state === 'fly') {
       R.vy += dt * (6 + R.t * 6);
@@ -1784,7 +2022,7 @@ export class Game {
     } else if (R.state === 'gone') {
       if (d > 900 && this.main.L - d > 700) {
         R.state = 'wait';
-        R.shown = 0;
+        R.cueIdx = 0;
         U.rocket.position.y = 3;
         U.rocket.rotation.z = 0;
         U.rocket.visible = true;
@@ -2040,8 +2278,10 @@ export class Game {
       look.copy(this.midPos);
       look.y += 3;
     } else {
-      /* behind and above, looking down the tracks so you can see what's coming */
-      const centre = _v4.copy(L).addScaledVector(right, -this.latCur * 0.55);
+      /* behind and above, looking down the tracks so you can see what's coming;
+         softly damped lateral offset keeps lane switches feeling silky smooth */
+      this.camLat = damp(this.camLat, this.latCur, 3.6, dt);
+      const centre = _v4.copy(L).addScaledVector(right, -this.latCur + this.camLat * 0.42);
       /* a phone held upright: higher and steeper, so the tall screen is
          mostly track instead of sky */
       const tall = this.cam.aspect < 1 ? 1 : 0;
@@ -2185,6 +2425,8 @@ export class Game {
     this.satEvent.dispose();
     this.skyWatch.dispose();
     this.space.dispose();
+    if (this.goalBeacon && this.goalBeacon.parent) this.goalBeacon.parent.remove(this.goalBeacon);
+    if (this.arch && this.arch.parent) this.arch.parent.remove(this.arch);
     document.body.classList.remove('satcam');
     this.cam.up.set(0, 1, 0);
     this.train.dispose();

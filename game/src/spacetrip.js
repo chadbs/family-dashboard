@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { audio, speak } from './audio.js';
+import { audio, speak, speakClipSlice, preloadSpeech } from './audio.js';
 import { addPhoto } from './album.js';
 import { $ } from './ui.js';
 import { toy, mesh, canvas, canvasTexture, easeInOut, clamp, damp, lerp } from './util.js';
@@ -21,6 +21,21 @@ const ALT = 380; /* metres above the ground in "space" */
 const PAD = new THREE.Vector3(30, 0, -3); /* rocket pad, station space */
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _o = {};
+
+export const ROCKET_CLIP = 'Rocket launch! Five! Four! Three! Two! One! Blast off!';
+
+/* Exact word slice boundaries inside the recorded ElevenLabs clip so every
+   spoken number lands on the exact same frame as the on-screen number, chime,
+   and pre-ignition buildup. */
+export const ROCKET_COUNTDOWN = [
+  { at: 0.00, label: null, off: 0.04, dur: 0.80, note: null, fallback: 'Rocket launch!' },
+  { at: 1.00, label: '5', off: 0.88, dur: 0.44, note: 5, fallback: 'Five!' },
+  { at: 1.80, label: '4', off: 1.34, dur: 0.36, note: 4, fallback: 'Four!' },
+  { at: 2.60, label: '3', off: 1.71, dur: 0.30, note: 3, fallback: 'Three!' },
+  { at: 3.40, label: '2', off: 2.01, dur: 0.295, note: 2, fallback: 'Two!' },
+  { at: 4.20, label: '1', off: 2.305, dur: 0.30, note: 1, fallback: 'One!' },
+  { at: 5.00, label: 'BLAST OFF! 🚀', off: 2.605, dur: 0.72, note: 0, fallback: 'Blast off!' },
+];
 
 export const SPACE_LINES = [
   'All aboard! Next stop, the rocket!',
@@ -62,12 +77,13 @@ export class SpaceTrip {
     }
     m.rocket = st.rocket;
     const U = m.rocket.userData;
-    U.ship.position.y = 0;
+    U.ship.position.set(0, 0, 0);
     U.ship.rotation.set(0, 0, 0);
     U.ship.visible = true;
     U.flame.visible = false;
     U.chute.visible = false;
     m.rocket.visible = true;
+    preloadSpeech([ROCKET_CLIP]);
   }
 
   /* where a passenger sits inside the glass dome */
@@ -92,12 +108,11 @@ export class SpaceTrip {
     this.st = st;
     this.phase = 'count';
     this.t = 0;
-    this.shown = 0;
+    this.cueIdx = 0;
     this.snaps = 0;
     this.camFrom = { pos: g.camPos.clone(), look: g.camLook.clone() };
     this.pose = { pos: g.camPos.clone(), look: g.camLook.clone(), up: new THREE.Vector3(0, 1, 0), fov: g.fov || 56 };
-    speak('Rocket launch! Five! Four! Three! Two! One! Blast off!');
-    g.hud.toast('Rocket launch!', '🚀');
+    g.hud.toast('Rocket launch! Count along!', '🚀');
     document.body.classList.add('inspace');
     for (const p of m.members) if (p.obj.userData.rig) p.obj.userData.rig.mood = 'wave';
     this.targets = [];
@@ -152,31 +167,49 @@ export class SpaceTrip {
     for (const p of m.members) animateRig(p.obj, dt);
     const P = this.pose;
     if (this.phase === 'count') {
-      const n = 5 - Math.floor(this.t * 0.95);
-      if (n !== this.shown && n >= 1) {
-        this.shown = n;
-        g.hud.countdown(String(n));
-        audio.tone(660, { type: 'square', peak: 0.08, rel: 0.15 });
-      }
-      /* turn to look at the rocket */
       const r = this.rocketWorld(_a);
-      const k = easeInOut(clamp(this.t / 2, 0, 1));
+      /* turn to look at the rocket */
+      const k = easeInOut(clamp(this.t / 1.8, 0, 1));
       _b.copy(r).y += 7;
       P.look.lerpVectors(this.camFrom.look, _b, k);
       /* step back so the whole rocket fits */
       _b.copy(this.camFrom.pos).sub(r).setY(0).normalize().multiplyScalar(42).add(r);
       _b.y = r.y + 16;
       P.pos.lerpVectors(this.camFrom.pos, _b, k);
-      if (this.t > 5.3) {
-        this.phase = 'launch';
-        this.t = 0;
-        this.vy = 0;
-        U.flame.visible = true;
-        g.hud.countdown('BLAST OFF! 🚀');
-        audio.whoosh();
-        audio.firework();
-        g.shake = 0.7;
-        this.launchCam = P.pos.clone();
+
+      /* Excited pre-ignition rumble & steam buildup during 3-2-1 */
+      if (this.t > 2.6) {
+        const excit = clamp((this.t - 2.6) / 2.4, 0, 1);
+        U.ship.position.x = Math.sin(this.t * 48) * 0.12 * excit;
+        U.ship.position.z = Math.cos(this.t * 43) * 0.12 * excit;
+        this.puffT = (this.puffT || 0) - dt;
+        if (this.puffT <= 0) {
+          this.puffT = lerp(0.18, 0.06, excit);
+          g.fx.puff(r.x + (Math.random() - 0.5) * 3, r.y + 0.6, r.z + (Math.random() - 0.5) * 3, { vy: 1, vx: (Math.random() - 0.5) * 10, vz: (Math.random() - 0.5) * 10, big: 0.9 + excit * 0.7 });
+        }
+        if (Math.random() < excit * 0.45) g.fx.sparkle(r.x, r.y + 1.2, r.z, 2, { r: 1, g: 0.85, b: 0.35 }, 4);
+      }
+
+      /* Fire each synchronized voice + visual + musical chime cue on time */
+      while (this.cueIdx < ROCKET_COUNTDOWN.length && this.t >= ROCKET_COUNTDOWN[this.cueIdx].at) {
+        const cue = ROCKET_COUNTDOWN[this.cueIdx++];
+        speakClipSlice(ROCKET_CLIP, cue.off, cue.dur, cue.fallback);
+        if (cue.note !== null) audio.countdownNote(cue.note);
+        if (cue.label) g.hud.countdown(cue.label, cue.note === 0);
+        if (cue.note === 0) {
+          U.ship.position.x = 0;
+          U.ship.position.z = 0;
+          this.phase = 'launch';
+          this.t = 0;
+          this.vy = 0;
+          U.flame.visible = true;
+          audio.whoosh();
+          audio.firework();
+          g.fx.confettiBurst(r.x, r.y + 3, r.z, 70, 14);
+          g.shake = 0.7;
+          this.launchCam = P.pos.clone();
+          break;
+        }
       }
       return;
     }

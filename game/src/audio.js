@@ -286,6 +286,43 @@ class Audio {
     this.tone(520, { type: 'sine', t: this.t + 0.04, peak: 0.05, rel: 0.35, slide: 1.5, verb: 0.45 });
   }
 
+  /* Warm ascending musical chime for rocket countdown (5 -> 1 -> BLAST OFF!) */
+  countdownNote(step) {
+    if (!this.ctx) return;
+    const t = this.t;
+    const notes = { 5: 72, 4: 74, 3: 76, 2: 79, 1: 81 }; /* C5 D5 E5 G5 A5 */
+    if (step === 0) {
+      /* Joyful triumphant C6 launch chord */
+      [72, 76, 79, 84].forEach((m, i) => {
+        this.tone(NOTE(m), { t: t + i * 0.035, type: 'triangle', peak: 0.12, hold: 0.08, rel: 0.55, verb: 0.45 });
+        this.tone(NOTE(m + 12), { t: t + i * 0.035, type: 'sine', peak: 0.045, rel: 0.4, verb: 0.4 });
+      });
+      return;
+    }
+    const m = notes[step] || 76;
+    this.tone(NOTE(m), { t, type: 'sine', peak: 0.14, hold: 0.04, rel: 0.38, verb: 0.38 });
+    this.tone(NOTE(m + 12), { t: t + 0.015, type: 'sine', peak: 0.045, rel: 0.25, verb: 0.3 });
+  }
+
+  /* Sparkly ascending harp glissando for Rainbow Celebration Arches */
+  magicArch() {
+    if (!this.ctx) return;
+    const t = this.t;
+    [72, 74, 76, 79, 81, 84, 88].forEach((m, i) => {
+      this.tone(NOTE(m), { t: t + i * 0.055, type: 'sine', peak: 0.11, rel: 0.48, verb: 0.45 });
+    });
+  }
+
+  /* Cute joyful party jingle for mission celebrations (Ice Cream, Zoo, Beach) */
+  partyHorn() {
+    if (!this.ctx) return;
+    const t = this.t;
+    [[72, 0], [76, 0.09], [79, 0.18], [84, 0.28], [88, 0.40]].forEach(([m, off]) => {
+      this.tone(NOTE(m), { t: t + off, type: 'triangle', peak: 0.11, hold: 0.05, rel: 0.38, verb: 0.38 });
+      this.tone(NOTE(m + 12), { t: t + off, type: 'sine', peak: 0.04, rel: 0.28, verb: 0.32 });
+    });
+  }
+
   /* ---------- lush relaxing procedural music ---------- */
 
   play(song) {
@@ -477,6 +514,64 @@ export function speak(text, opts = {}) {
     return;
   }
   ttsSpeak(text, opts);
+}
+
+/* Plays an exact [offset, offset + dur] slice of a pre-recorded voice clip
+   with a tiny click-free envelope so timed sequences like the rocket
+   countdown align 1:1 with the on-screen numbers and chimes. */
+export function speakClipSlice(text, offset, dur, fallbackText = '') {
+  if (!audio.voiceOn || !text) return;
+  lastSpokeAt = performance.now();
+  const seq = ++speakSeq;
+  if (!clips) {
+    loadClips().then(() => { if (seq === speakSeq) speakClipSlice(text, offset, dur, fallbackText); });
+    return;
+  }
+  const id = clips[vnorm(text)];
+  if (id && audio.ctx) {
+    if (cur) {
+      try { cur.stop(); } catch (e) { /* */ }
+      cur = null;
+    }
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* */ }
+    clipBuffer(id).then((buf) => {
+      if (seq !== speakSeq || !audio.voiceOn) return;
+      if (!buf) {
+        if (fallbackText) ttsSpeak(fallbackText);
+        return;
+      }
+      const c = audio.ctx;
+      if (!voiceGain) {
+        voiceGain = c.createGain();
+        voiceGain.gain.value = 1.0;
+        voiceGain.connect(audio.master);
+      }
+      const start = Math.max(0, Math.min(buf.duration - 0.02, offset));
+      const len = Math.max(0.04, Math.min(dur, buf.duration - start));
+      const now = c.currentTime;
+      const env = c.createGain();
+      const fin = Math.min(0.012, len * 0.2);
+      const fout = Math.min(0.024, len * 0.25);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(1.0, now + fin);
+      env.gain.setValueAtTime(1.0, now + Math.max(fin, len - fout));
+      env.gain.linearRampToValueAtTime(0.0001, now + len);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(env).connect(voiceGain);
+      src.start(now, start, len);
+      cur = src;
+      audio.duck(0.45);
+      src.onended = () => {
+        if (cur === src) {
+          cur = null;
+          audio.duck(1);
+        }
+      };
+    });
+    return;
+  }
+  if (fallbackText) ttsSpeak(fallbackText);
 }
 
 let voice = null;

@@ -39,8 +39,8 @@ if (r.status !== 0) { console.error('build: bundling failed; dist left unchanged
 
 let html = fs.readFileSync(path.join(G, 'index.html'), 'utf8');
 html = html.replace(/<!--DEV-->[\s\S]*?<!--\/DEV-->\r?\n?/, '');
-html = html.replace('href="style.css"', 'href="style.css?v=3.0"');
-html = html.replace('<script type="module" src="./src/main.js"></script>', '<script src="./game.js?v=3.0" defer></script>');
+html = html.replace('href="style.css"', 'href="style.css?v=3.1"');
+html = html.replace('<script type="module" src="./src/main.js"></script>', '<script src="./game.js?v=3.1" defer></script>');
 fs.writeFileSync(path.join(DIST, 'index.html'), html);
 for (const f of ['style.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/Fredoka.woff2', 'fonts/OFL.txt']) {
   const src = path.join(G, f);

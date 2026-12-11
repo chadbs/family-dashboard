@@ -121,6 +121,9 @@ export class HUD {
     $('btnToot').innerHTML = g.little ? '🐰<span>JUMP!</span>' : '📯<span>TOOT!</span>';
     this.buildScout(g);
     $('nextStop').classList.remove('on');
+    this.bannerT = 0;
+    const mb = $('missionBanner');
+    if (mb) mb.classList.remove('on');
     if (g.mission) this.mission(g.mission);
   }
 
@@ -156,19 +159,37 @@ export class HUD {
       return;
     }
     const face = { turtle: '🐢', giraffe: '🦒' }[m.kind] || '🐰';
-    const who = m.type === 'baby' ? '🍼' + face : face.repeat(Math.min(4, m.members.length));
+    const who = m.type === 'baby' ? '🍼' + face : face.repeat(Math.min(3, m.members.length));
     const place = (st) => st.place.name.replace(/^the /, '');
     const dot = (st) => `<span class="dot" style="background:${hex(st.color)}">${m.type === 'space' && st === m.dest ? '🚀' : st.place.icon}</span>`;
     let html;
-    if (m.done) html = `<span class="mk">⭐</span><span class="mt">Mission complete!</span>`;
-    else if (m.boarded < m.members.length)
-      html = `<span class="mk">${m.type === 'rescue' ? '🆘' : ''}${who}</span><span class="mt">Pick up at</span>${dot(m.from)}<span class="ar">➜</span>${dot(m.dest)}`;
-    else html = `<span class="mk">${who}</span><span class="mt">Going to</span>${dot(m.dest)}<b>${m.type === 'space' ? 'Space!' : place(m.dest)}</b>`;
+    if (m.done) {
+      html = `<span class="mk">⭐</span><span class="mt">Mission complete!</span>`;
+    } else if (m.boarded < m.members.length) {
+      const destLabel = m.type === 'space' ? 'Space!' : place(m.dest);
+      const verb = m.type === 'rescue' ? 'Save at' : 'Pick up at';
+      html = `<span class="mk">${m.type === 'rescue' ? '🛟' : m.type === 'space' ? '🚀' : ''}${who}</span><span class="mt">${verb}</span>${dot(m.from)}<span class="ar">➜</span>${dot(m.dest)}<b>${destLabel}</b>`;
+    } else {
+      const destLabel = m.type === 'space' ? 'the Rocket!' : place(m.dest);
+      html = `<span class="mk">${who}</span><span class="mt">Take to</span>${dot(m.dest)}<b>${destLabel}</b>`;
+    }
     el.innerHTML = html;
     el.classList.add('on');
     el.classList.remove('bump');
     void el.offsetWidth;
     el.classList.add('bump');
+  }
+
+  missionBanner(icon, title, sub, dur = 3.6) {
+    const el = $('missionBanner');
+    if (!el) return;
+    $('mbIc').textContent = icon;
+    $('mbTitle').textContent = title;
+    $('mbSub').textContent = sub;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    this.bannerT = dur;
   }
 
   delivered(n, goal, kind) {
@@ -209,12 +230,12 @@ export class HUD {
     [...el.children].forEach((c, i) => c.classList.toggle('on', i === l));
   }
 
-  countdown(text) {
+  countdown(text, blast = false) {
     const el = $('countdown');
     el.textContent = text;
     el.className = 'countdown';
     void el.offsetWidth;
-    el.className = 'countdown on';
+    el.className = 'countdown on' + (blast ? ' blast' : '');
   }
 
   scoutSnap() {
@@ -440,6 +461,13 @@ export class HUD {
       this.toastT -= dt;
       if (this.toastT <= 0) $('toast').classList.remove('on');
     }
+    if (this.bannerT > 0) {
+      this.bannerT -= dt;
+      if (this.bannerT <= 0) {
+        const mb = $('missionBanner');
+        if (mb) mb.classList.remove('on');
+      }
+    }
     /* power ring */
     const arc = $('powerArc');
     arc.style.strokeDashoffset = String(119.4 * (1 - g.power));
@@ -447,7 +475,7 @@ export class HUD {
     $('btnTurbo').classList.toggle('ready', g.power >= 1 && g.turboT <= 0);
     /* prompts, most important first */
     let p = null;
-    if (g.state === 'play') {
+    if (g.state === 'play' && !(g.space && g.space.active)) {
       if (g.cheesePrompt) p = 'cheese';
       else if (g.jumpPrompt) p = 'jump';
       else if (g.dodgePrompt) p = g.dodgePrompt;

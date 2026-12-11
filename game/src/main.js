@@ -13,14 +13,15 @@ import { hex, wait, GFX } from './util.js';
 import { refreshTLEs, SATS } from './orbits.js';
 import { Album } from './album.js';
 import { Post } from './post.js';
+import { ADVENTURES, adventureById } from './missions.js';
 
 const TIPS = [
+  'Tip: pick any mission on the map — Space Rocket, Ice Cream, Zoo, Beach or Rescue!',
   'Tip: steer onto the left track for glowing stations — the train brakes in by itself!',
-  'Tip: toot the horn to wave at animals on the tracks!',
+  'Tip: toot the horn to wave at animals and pop party balloons!',
+  'Tip: drive under Rainbow Arches for confetti and bonus carrots! 🌈',
   'Tip: collect golden carrots to charge up SUPER SPEED ⚡',
   'Tip: watch for the bubble rocket behind the station on Space Missions 🚀',
-  'Tip: balloons beside the line pop with confetti when you toot!',
-  'Tip: press the camera button to ride in the driver’s seat or look from space!',
   'Every place is built from real satellite photos and real hills on Earth!',
 ];
 
@@ -72,6 +73,7 @@ class App {
     this.mode = 'boot';
     this.level = -1;
     this.sel = 0;
+    this.adventure = 'mix';
     this.who = null;
     this.frames = [];
     this.sDt = 0;
@@ -244,6 +246,25 @@ class App {
       this.sel = Math.max(0, i);
     }
     this.select(this.sel, true);
+    /* Build selectable Mission Adventure pills */
+    const pillsEl = $('missionPills');
+    pillsEl.innerHTML = '';
+    const mBtns = ADVENTURES.map((a) => {
+      const b = document.createElement('button');
+      b.className = 'mpill';
+      b.dataset.id = a.id;
+      b.style.setProperty('--ac', a.accent);
+      b.innerHTML = `<span class="mi">${a.icon}</span><span class="ml">${a.short}</span>`;
+      b.onclick = () => {
+        this.selectAdventure(a.id, false);
+        audio.click();
+        if (input.lastDevice !== 'touch') this.nav.focus(0);
+      };
+      pillsEl.appendChild(b);
+      return b;
+    });
+    this.mBtns = mBtns;
+    this.selectAdventure(this.adventure, true);
     $('mapPrev').onclick = () => this.select(this.sel - 1);
     $('mapNext').onclick = () => this.select(this.sel + 1);
     $('mapGo').onclick = () => this.go();
@@ -253,15 +274,35 @@ class App {
     $('mapAlbum').onclick = () => this.album.open(this.who, () => this.map());
     this.satOff();
     const TOP = [6, 3, 4, 5];
+    const M0 = 7;
     this.mapTop = this.mapTop ?? 1;
-    this.nav.set([$('mapGo'), $('mapPrev'), $('mapNext'), $('mapSat'), $('mapAlbum'), $('mapGarage'), $('mapBack')], 0, {
+    const advIdx = () => Math.max(0, ADVENTURES.findIndex((a) => a.id === this.adventure));
+    this.nav.set([$('mapGo'), $('mapPrev'), $('mapNext'), $('mapSat'), $('mapAlbum'), $('mapGarage'), $('mapBack'), ...mBtns], 0, {
       custom: (a) => {
         const nav = this.nav;
-        const top = nav.i >= 3;
+        const inTop = nav.i >= 3 && nav.i <= 6;
+        const inMid = nav.i >= M0;
         if (!['up', 'down', 'left', 'right'].includes(a)) return false;
-        if (!top) {
+        if (!inTop && !inMid) {
+          /* Bottom tier (GO!): left/right switches places on globe; up goes to Mission Picker */
           if (a === 'left' || a === 'right') {
             this.select(this.sel + (a === 'left' ? -1 : 1));
+            nav.focus(0);
+          } else if (a === 'up') {
+            audio.move();
+            nav.focus(M0 + advIdx());
+          }
+          return true;
+        }
+        if (inMid) {
+          /* Middle tier (Mission Picker): left/right switches mission live! */
+          const curM = nav.i - M0;
+          if (a === 'left' || a === 'right') {
+            const nxt = (curM + (a === 'left' ? -1 : 1) + mBtns.length) % mBtns.length;
+            this.selectAdventure(ADVENTURES[nxt].id, false);
+            nav.focus(M0 + nxt);
+          } else if (a === 'down') {
+            audio.move();
             nav.focus(0);
           } else if (a === 'up') {
             audio.move();
@@ -269,9 +310,10 @@ class App {
           }
           return true;
         }
+        /* Top tier (Back, Satellites, Photos, Train Shed) */
         if (a === 'down') {
           audio.move();
-          nav.focus(0);
+          nav.focus(M0 + advIdx());
         } else if (a === 'left' || a === 'right') {
           const k = TOP.indexOf(nav.i);
           const n = Math.max(0, Math.min(TOP.length - 1, k + (a === 'left' ? -1 : 1)));
@@ -286,6 +328,19 @@ class App {
       onBack: () => this.title(),
     });
     this.menuMusic();
+  }
+
+  selectAdventure(id, quiet) {
+    const adv = adventureById(id);
+    this.adventure = adv.id;
+    if (this.mBtns) {
+      this.mBtns.forEach((b) => b.classList.toggle('on', b.dataset.id === adv.id));
+    }
+    const desc = $('missionDesc');
+    if (desc) desc.textContent = `${adv.icon} ${adv.label} — ${adv.desc}`;
+    const go = $('mapGo');
+    if (go) go.textContent = adv.go;
+    if (!quiet) audio.move();
   }
 
   /* ---------- real satellites ---------- */
@@ -365,11 +420,12 @@ class App {
     this.nav.off();
     this.disposeLevel();
     const L = LEVELS[i];
+    const adv = adventureById(this.adventure);
     this.level = i;
     this.mode = 'loading';
     show('loading');
     $('fade').classList.remove('on');
-    $('loadPlace').textContent = `Flying to ${L.place}… ${L.flag}`;
+    $('loadPlace').textContent = `${adv.icon} ${adv.label} in ${L.name}… ${L.flag}`;
     $('loadTip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
     this.progress(0);
     audio.stopMusic();
@@ -379,7 +435,7 @@ class App {
     const world = await buildWorld(L, this.renderer, (f) => this.progress(f * 0.9));
     this.world = world;
     this.renderer.toneMappingExposure = world.T.exposure;
-    this.game = new Game(this, L, this.who, world);
+    this.game = new Game(this, L, this.who, world, this.adventure);
     this.progress(0.95);
     await this.precompile(world.scene);
     this.progress(1);
