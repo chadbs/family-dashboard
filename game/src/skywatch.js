@@ -43,7 +43,7 @@ export class SkyWatch {
     this.g = game;
     this.list = ORDER.map((n) => SATS.find((s) => s.name === n)).filter(Boolean);
     this.k = 0;
-    this.next = game.little ? 150 : 120;
+    this.next = game.little ? 180 : 165;
     this.cur = null;
     this.from = new THREE.Vector3();
     this.to = new THREE.Vector3();
@@ -75,7 +75,6 @@ export class SkyWatch {
     obj.position.copy(g.locoPos).addScaledVector(g.locoFwd, 260);
     obj.position.y += ALT;
     this.cur = { S, obj, t: 0, waved: false, info: this.info(S) };
-    const I = this.cur.info;
     const card = $('skyCard');
     if (card) {
       /* pictures, not words: a big satellite, and the real Earth with a
@@ -86,10 +85,7 @@ export class SkyWatch {
       card.classList.add('on');
     }
     audio.satBeeps && audio.satBeeps();
-    speak(skyLine(S));
-    setTimeout(() => {
-      if (this.cur && this.cur.S === S) speak(whereLine(I.place));
-    }, 5200);
+    speak(skyLine(S), { ambient: true, cooldown: 20000 });
   }
 
   drawMap() {

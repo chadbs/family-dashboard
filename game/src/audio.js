@@ -1,6 +1,6 @@
-/* All sound is synthesised live with Web Audio: no files to download.
-   Music is a little procedural band in the level's key; effects are the
-   steam whistle, chuffs, bells, chimes, pops and animal noises. */
+/* Cozy, warm Web Audio soundscape: soft acoustic/marimba/harp procedural
+   music, gentle musical SFX (no harsh buzzes or noisy static hi-hats), and
+   calm, unhurried voice narration with a toggle and smart cooldown. */
 
 import { rng } from './util.js';
 
@@ -14,6 +14,7 @@ class Audio {
     this.ctx = null;
     this.musicOn = true;
     this.sfxOn = true;
+    this.voiceOn = true;
     this.seq = null;
     this.chime = 0;
     this.chimeT = 0;
@@ -26,22 +27,26 @@ class Audio {
       this.ctx = new C();
       const c = this.ctx;
       this.master = c.createGain();
-      this.master.gain.value = 0.9;
+      this.master.gain.value = 0.85;
       const comp = c.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 4;
+      comp.threshold.value = -16;
+      comp.ratio.value = 3.5;
       this.master.connect(comp).connect(c.destination);
+      /* Warm low-pass shelf on music so it always feels soft and relaxing */
+      this.musicFilter = c.createBiquadFilter();
+      this.musicFilter.type = 'lowpass';
+      this.musicFilter.frequency.value = 2400;
       this.music = c.createGain();
-      this.music.gain.value = this.musicOn ? 0.32 : 0;
+      this.music.gain.value = this.musicOn ? 0.22 : 0;
+      this.music.connect(this.musicFilter).connect(this.master);
       this.sfx = c.createGain();
-      this.sfx.gain.value = this.sfxOn ? 0.9 : 0;
-      this.music.connect(this.master);
+      this.sfx.gain.value = this.sfxOn ? 0.72 : 0;
       this.sfx.connect(this.master);
-      /* a short room reverb for warmth */
+      /* Gentle room reverb for warmth */
       this.verb = c.createConvolver();
-      this.verb.buffer = this.impulse(1.6);
+      this.verb.buffer = this.impulse(1.8);
       const vg = c.createGain();
-      vg.gain.value = 0.22;
+      vg.gain.value = 0.24;
       this.verb.connect(vg).connect(this.master);
       const len = c.sampleRate;
       this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
@@ -56,7 +61,7 @@ class Audio {
     const b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = b.getChannelData(ch);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
     }
     return b;
   }
@@ -67,24 +72,28 @@ class Audio {
 
   setMusic(on) {
     this.musicOn = on;
-    if (this.music) this.music.gain.setTargetAtTime(on ? 0.32 : 0, this.t, 0.2);
+    if (this.music) this.music.gain.setTargetAtTime(on ? 0.22 : 0, this.t, 0.2);
   }
   setSfx(on) {
     this.sfxOn = on;
-    if (this.sfx) this.sfx.gain.setTargetAtTime(on ? 0.9 : 0, this.t, 0.1);
+    if (this.sfx) this.sfx.gain.setTargetAtTime(on ? 0.72 : 0, this.t, 0.1);
+  }
+  setVoice(on) {
+    this.voiceOn = on;
+    if (!on) stopVoice();
   }
   duck(v) {
-    if (this.music && this.musicOn) this.music.gain.setTargetAtTime(0.32 * v, this.t, 0.15);
+    if (this.music && this.musicOn) this.music.gain.setTargetAtTime(0.22 * v, this.t, 0.18);
   }
 
   env(g, t, a, peak, hold, rel) {
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + a);
-    g.gain.setValueAtTime(peak, t + a + hold);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
+    g.gain.setValueAtTime(Math.max(0.0002, peak), t + a + hold);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel);
   }
 
-  tone(freq, { type = 'sine', t = this.t, a = 0.005, peak = 0.3, hold = 0.02, rel = 0.3, out = this.sfx, verb = 0.3, detune = 0, slide = 0 } = {}) {
+  tone(freq, { type = 'sine', t = this.t, a = 0.008, peak = 0.22, hold = 0.02, rel = 0.3, out = this.sfx, verb = 0.28, detune = 0, slide = 0 } = {}) {
     if (!this.ctx) return;
     const c = this.ctx;
     const o = c.createOscillator();
@@ -104,7 +113,7 @@ class Audio {
     o.stop(t + a + hold + rel + 0.05);
   }
 
-  noise({ t = this.t, dur = 0.2, peak = 0.3, filter = 'bandpass', freq = 1200, q = 1, freqEnd = 0, out = this.sfx, a = 0.005 } = {}) {
+  noise({ t = this.t, dur = 0.2, peak = 0.2, filter = 'bandpass', freq = 1000, q = 1, freqEnd = 0, out = this.sfx, a = 0.008 } = {}) {
     if (!this.ctx) return;
     const c = this.ctx;
     const s = c.createBufferSource();
@@ -121,187 +130,175 @@ class Audio {
     s.stop(t + dur + a + 0.05);
   }
 
-  /* ---------- effects ---------- */
+  /* ---------- warm musical effects ---------- */
 
   whistle(long = false) {
     if (!this.ctx) return;
     const c = this.ctx;
-    const blasts = long ? [[0, 1.1]] : [[0, 0.32], [0.45, 0.7]];
+    const blasts = long ? [[0, 0.85]] : [[0, 0.24], [0.34, 0.48]];
     for (const [off, dur] of blasts) {
       const t = this.t + off;
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.16, t + 0.06);
-      g.gain.setValueAtTime(0.16, t + dur);
+      g.gain.exponentialRampToValueAtTime(0.11, t + 0.06);
+      g.gain.setValueAtTime(0.11, t + dur);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
-      g.connect(this.sfx);
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1550;
+      g.connect(lp).connect(this.sfx);
       const v = c.createGain();
-      v.gain.value = 0.5;
-      g.connect(v).connect(this.verb);
+      v.gain.value = 0.4;
+      lp.connect(v).connect(this.verb);
       const lfo = c.createOscillator();
-      lfo.frequency.value = 5.5;
+      lfo.frequency.value = 5.0;
       const lg = c.createGain();
-      lg.gain.value = 6;
+      lg.gain.value = 5;
       lfo.connect(lg);
-      for (const f of [523.25, 659.25, 783.99]) {
+      /* Warm wooden toy train triad (triangle + sine, no harsh sawtooth) */
+      for (const f of [440, 554.37, 659.25]) {
         const o = c.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.setValueAtTime(f * 0.94, t);
-        o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f * 0.96, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.07);
         lg.connect(o.detune);
-        const bp = c.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = f * 2;
-        bp.Q.value = 2;
-        o.connect(bp).connect(g);
+        o.connect(g);
         o.start(t);
-        o.stop(t + dur + 0.35);
+        o.stop(t + dur + 0.32);
       }
       lfo.start(t);
-      lfo.stop(t + dur + 0.35);
-      this.noise({ t, dur: dur + 0.1, peak: 0.05, freq: 3000, q: 0.7, a: 0.05 });
+      lfo.stop(t + dur + 0.32);
+      this.noise({ t, dur: dur * 0.8, peak: 0.018, freq: 1800, q: 1.0, a: 0.05 });
     }
   }
 
+  /* Subtle cozy chuff — soft low-passed breath, only audible at low speeds */
   chuff(strength = 1) {
     if (!this.ctx) return;
-    this.noise({ dur: 0.16, peak: 0.08 * strength, filter: 'bandpass', freq: 700, freqEnd: 260, q: 0.8 });
-    this.noise({ dur: 0.06, peak: 0.03 * strength, filter: 'highpass', freq: 3500, q: 0.5 });
+    this.noise({ dur: 0.14, peak: 0.025 * strength, filter: 'lowpass', freq: 440, freqEnd: 200, q: 0.7 });
+  }
+
+  /* Soft wooden marimba pluck when changing lanes */
+  lane(dir) {
+    const base = dir < 0 ? 523.25 : 587.33;
+    this.tone(base, { type: 'sine', peak: 0.065, rel: 0.14, verb: 0.15 });
+    this.tone(base * 1.5, { type: 'sine', peak: 0.025, rel: 0.09, verb: 0.1, t: this.t + 0.02 });
   }
 
   carrot() {
     const now = performance.now();
-    if (now - this.chimeT > 1600) this.chime = 0;
+    if (now - this.chimeT > 1800) this.chime = 0;
     this.chimeT = now;
     const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-    const m = 76 + steps[Math.min(this.chime++, steps.length - 1)];
-    this.tone(NOTE(m), { type: 'triangle', peak: 0.22, rel: 0.35 });
-    this.tone(NOTE(m + 12), { type: 'sine', peak: 0.1, rel: 0.25, t: this.t + 0.03 });
+    const m = 74 + steps[Math.min(this.chime++, steps.length - 1)];
+    this.tone(NOTE(m), { type: 'sine', peak: 0.13, rel: 0.38, verb: 0.35 });
+    this.tone(NOTE(m + 12), { type: 'sine', peak: 0.05, rel: 0.24, verb: 0.25, t: this.t + 0.025 });
   }
 
   pop() {
-    this.noise({ dur: 0.08, peak: 0.35, filter: 'highpass', freq: 1500 });
-    this.tone(900, { type: 'sine', peak: 0.2, rel: 0.12, slide: 0.4 });
+    this.noise({ dur: 0.05, peak: 0.16, filter: 'bandpass', freq: 1400, q: 1.2 });
+    this.tone(720, { type: 'sine', peak: 0.12, rel: 0.11, slide: 0.45, verb: 0.2 });
   }
 
   bell() {
-    for (const [d, f] of [[0, 1568], [0.32, 1318.5]]) {
+    for (const [d, f] of [[0, 1174.66], [0.28, 987.77]]) {
       const t = this.t + d;
-      for (const [k, a] of [[1, 0.2], [2.76, 0.07], [5.4, 0.04]]) this.tone(f * k, { t, peak: a, rel: 1.2, verb: 0.5 });
+      this.tone(f, { t, type: 'sine', peak: 0.12, rel: 0.9, verb: 0.45 });
+      this.tone(f * 2.0, { t, type: 'sine', peak: 0.04, rel: 0.5, verb: 0.35 });
     }
   }
 
   boing() {
-    this.tone(220, { type: 'sine', peak: 0.3, hold: 0.05, rel: 0.25, slide: 2.4 });
+    this.tone(240, { type: 'sine', peak: 0.18, hold: 0.03, rel: 0.22, slide: 2.1, verb: 0.2 });
   }
 
   hop() {
-    this.tone(330, { type: 'triangle', peak: 0.15, rel: 0.15, slide: 1.8 });
+    this.tone(360, { type: 'sine', peak: 0.1, rel: 0.14, slide: 1.6, verb: 0.18 });
   }
 
   cheer() {
     const t = this.t;
-    [72, 76, 79, 84].forEach((m, i) => this.tone(NOTE(m), { type: 'triangle', t: t + i * 0.07, peak: 0.18, rel: 0.4 }));
-    this.noise({ t, dur: 0.6, peak: 0.06, freq: 2500, q: 0.4, a: 0.05 });
+    [72, 76, 79, 84].forEach((m, i) => this.tone(NOTE(m), { type: 'sine', t: t + i * 0.07, peak: 0.13, rel: 0.45, verb: 0.35 }));
   }
 
   click() {
-    this.tone(1200, { type: 'sine', peak: 0.12, rel: 0.05, verb: 0 });
+    this.tone(880, { type: 'sine', peak: 0.07, rel: 0.05, verb: 0.08 });
   }
   move() {
-    this.tone(700, { type: 'triangle', peak: 0.08, rel: 0.06, verb: 0 });
+    this.tone(620, { type: 'sine', peak: 0.055, rel: 0.055, verb: 0.08 });
   }
 
   moo() {
     const t = this.t;
-    this.tone(130, { type: 'sawtooth', t, a: 0.15, peak: 0.12, hold: 0.5, rel: 0.4, slide: 0.75, verb: 0.2 });
-    this.tone(196, { type: 'sine', t, a: 0.15, peak: 0.08, hold: 0.5, rel: 0.4, slide: 0.75 });
+    this.tone(145, { type: 'triangle', t, a: 0.12, peak: 0.1, hold: 0.35, rel: 0.35, slide: 0.78, verb: 0.2 });
   }
   baa() {
-    if (!this.ctx) return;
-    const c = this.ctx, t = this.t;
-    const o = c.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.value = 380;
-    const l = c.createOscillator();
-    l.frequency.value = 22;
-    const lg = c.createGain();
-    lg.gain.value = 40;
-    l.connect(lg).connect(o.frequency);
-    const g = c.createGain();
-    this.env(g, t, 0.05, 0.1, 0.4, 0.2);
-    const f = c.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 1200;
-    o.connect(f).connect(g).connect(this.sfx);
-    o.start(t); l.start(t);
-    o.stop(t + 0.8); l.stop(t + 0.8);
+    const t = this.t;
+    this.tone(360, { type: 'triangle', t, a: 0.05, peak: 0.08, hold: 0.28, rel: 0.22, slide: 0.92, verb: 0.2 });
   }
   neigh() {
-    this.tone(700, { type: 'sawtooth', a: 0.05, peak: 0.08, hold: 0.3, rel: 0.3, slide: 0.5 });
+    this.tone(620, { type: 'triangle', a: 0.05, peak: 0.07, hold: 0.22, rel: 0.25, slide: 0.58, verb: 0.2 });
   }
   animal(sound) {
-    ({ moo: () => this.moo(), baa: () => this.baa(), neigh: () => this.neigh() }[sound] || (() => this.boing()))();
+    ({ moo: () => this.moo(), baa: () => this.baa(), neigh: () => this.neigh() }[sound] || (() => this.hop()))();
   }
 
   whoosh() {
-    this.noise({ dur: 1.0, peak: 0.25, filter: 'bandpass', freq: 300, freqEnd: 3000, q: 1.2, a: 0.2 });
-    [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => this.tone(NOTE(m), { type: 'square', t: this.t + i * 0.05, peak: 0.05, rel: 0.2 }));
+    this.noise({ dur: 0.85, peak: 0.12, filter: 'bandpass', freq: 280, freqEnd: 1800, q: 1.1, a: 0.2 });
+    [60, 64, 67, 72, 76, 84].forEach((m, i) => this.tone(NOTE(m), { type: 'sine', t: this.t + i * 0.055, peak: 0.06, rel: 0.25, verb: 0.35 }));
   }
 
-  /* a satellite calling down: bleep-bloop-bleep */
+  /* Dreamy gentle space chime (only for satellites & space missions, never obstacles!) */
   satBeeps() {
     if (!this.ctx) return;
-    [1320, 1760, 1480, 2093, 1760].forEach((f, i) => this.tone(f, { t: this.t + i * 0.11, type: 'square', peak: 0.05, hold: 0.04, rel: 0.06, verb: 0.4 }));
-    this.tone(220, { type: 'sine', peak: 0.12, a: 0.3, hold: 0.4, rel: 0.6, slide: 2.5, verb: 0.5 });
+    [880, 1174.66, 1318.51].forEach((f, i) => this.tone(f, { t: this.t + i * 0.11, type: 'sine', peak: 0.065, hold: 0.03, rel: 0.35, verb: 0.5 }));
   }
 
   shutter() {
     if (!this.ctx) return;
-    this.noise({ dur: 0.04, peak: 0.5, filter: 'highpass', freq: 2500 });
-    this.noise({ t: this.t + 0.09, dur: 0.06, peak: 0.4, filter: 'bandpass', freq: 1800, q: 2 });
-    this.tone(2600, { t: this.t + 0.02, type: 'triangle', peak: 0.08, rel: 0.05, verb: 0 });
-    /* camera-flash whine */
-    this.tone(3000, { t: this.t + 0.15, peak: 0.04, a: 0.02, hold: 0.1, rel: 0.5, slide: 1.6, verb: 0.2 });
+    this.noise({ dur: 0.035, peak: 0.22, filter: 'bandpass', freq: 1800, q: 1.2 });
+    this.tone(1800, { t: this.t + 0.02, type: 'sine', peak: 0.06, rel: 0.06, verb: 0.1 });
   }
 
+  /* Gentle comical muted bump — never loud or harsh */
   oops() {
-    this.tone(NOTE(67), { type: 'triangle', peak: 0.15, rel: 0.2 });
-    this.tone(NOTE(63), { type: 'triangle', peak: 0.15, rel: 0.4, t: this.t + 0.18 });
+    this.tone(NOTE(62), { type: 'sine', peak: 0.11, rel: 0.18, slide: 0.85, verb: 0.15 });
+    this.tone(NOTE(58), { type: 'sine', peak: 0.10, rel: 0.28, slide: 0.82, t: this.t + 0.14, verb: 0.15 });
   }
 
   fanfare() {
     const t = this.t;
     const seq = [[67, 0], [72, 0.15], [76, 0.3], [79, 0.45], [76, 0.75], [79, 0.9], [84, 1.05]];
     for (const [m, d] of seq) {
-      this.tone(NOTE(m), { type: 'square', t: t + d, peak: 0.06, hold: 0.1, rel: 0.25 });
-      this.tone(NOTE(m), { type: 'triangle', t: t + d, peak: 0.15, hold: 0.1, rel: 0.35 });
+      this.tone(NOTE(m), { type: 'triangle', t: t + d, peak: 0.12, hold: 0.1, rel: 0.4, verb: 0.38 });
+      this.tone(NOTE(m + 12), { type: 'sine', t: t + d, peak: 0.045, hold: 0.08, rel: 0.35, verb: 0.35 });
     }
-    this.tone(NOTE(48), { type: 'triangle', t: t + 1.05, peak: 0.2, hold: 0.4, rel: 0.8 });
+    this.tone(NOTE(48), { type: 'sine', t: t + 1.05, peak: 0.15, hold: 0.4, rel: 0.8, verb: 0.25 });
   }
 
   star(i) {
-    this.tone(NOTE(79 + i * 5), { type: 'triangle', peak: 0.2, rel: 0.6 });
-    this.tone(NOTE(91 + i * 5), { type: 'sine', peak: 0.08, rel: 0.6, t: this.t + 0.04 });
+    this.tone(NOTE(76 + i * 5), { type: 'sine', peak: 0.15, rel: 0.6, verb: 0.4 });
+    this.tone(NOTE(88 + i * 5), { type: 'sine', peak: 0.06, rel: 0.5, t: this.t + 0.035, verb: 0.4 });
   }
 
   firework() {
-    this.noise({ dur: 0.5, peak: 0.12, filter: 'lowpass', freq: 600, q: 0.5 });
-    this.noise({ t: this.t + 0.05, dur: 1.0, peak: 0.05, filter: 'highpass', freq: 5000, q: 0.5 });
+    this.noise({ dur: 0.4, peak: 0.07, filter: 'lowpass', freq: 520, q: 0.6 });
+    this.tone(520, { type: 'sine', t: this.t + 0.04, peak: 0.05, rel: 0.35, slide: 1.5, verb: 0.45 });
   }
 
-  /* ---------- music ---------- */
+  /* ---------- lush relaxing procedural music ---------- */
 
   play(song) {
     this.stopMusic();
     if (!this.ctx) return;
-    const s = { key: 0, tempo: 110, voice: 'marimba', minor: false, pentatonic: false, ...song };
+    const s = { key: 0, tempo: 104, voice: 'marimba', minor: false, pentatonic: false, ...song };
+    /* Keep tempos relaxed and cheerful */
+    const tempo = Math.min(112, Math.max(92, s.tempo * 0.92));
     const r = rng(s.key * 31 + s.tempo);
     const scale = s.pentatonic ? PENTA : s.minor ? MINOR : MAJOR;
     const root = 60 + s.key - (s.key > 6 ? 12 : 0);
     const prog = s.minor ? [0, 5, 3, 4] : [0, 4, 5, 3];
-    const beat = 60 / s.tempo / 2; /* eighth notes */
-    /* compose 4 bars of melody, then vary */
+    const beat = 60 / tempo / 2;
     const deg = (d) => {
       const n = scale.length;
       const o = Math.floor(d / n);
@@ -310,46 +307,47 @@ class Audio {
     const motif = [];
     let d = 4;
     for (let i = 0; i < 16; i++) {
-      if (r() < 0.25) motif.push(null);
+      if (r() < 0.32) motif.push(null);
       else {
-        d += Math.round((r() - 0.5) * 3);
-        d = Math.max(0, Math.min(10, d));
+        d += Math.round((r() - 0.5) * 2.5);
+        d = Math.max(0, Math.min(9, d));
         motif.push(d);
       }
     }
-    const rhythm = [1, 0, 1, 1, 1, 0, 1, 0];
+    const rhythm = [1, 0, 1, 0, 1, 0, 1, 0];
     const seq = { step: 0, next: this.t + 0.1, timer: 0, s };
     const voice = (m, t, dur, peak) => {
       const f = NOTE(m);
       const out = this.music;
       switch (s.voice) {
         case 'steel':
-          this.tone(f, { t, type: 'sine', peak, rel: dur * 2.2, out, verb: 0.4 });
-          this.tone(f * 2.01, { t, type: 'sine', peak: peak * 0.4, rel: dur, out, verb: 0.2 });
+          this.tone(f, { t, type: 'sine', peak, rel: dur * 2.4, out, verb: 0.45 });
+          this.tone(f * 2.0, { t, type: 'sine', peak: peak * 0.28, rel: dur * 1.1, out, verb: 0.25 });
           break;
         case 'koto':
-          this.tone(f, { t, type: 'triangle', peak, rel: dur * 2.5, out, verb: 0.5, slide: 0.995 });
-          this.tone(f * 3, { t, type: 'sine', peak: peak * 0.2, rel: dur * 0.6, out });
+          this.tone(f, { t, type: 'triangle', peak: peak * 0.85, rel: dur * 2.6, out, verb: 0.5, slide: 0.996 });
+          this.tone(f * 2, { t, type: 'sine', peak: peak * 0.16, rel: dur * 0.8, out });
           break;
         case 'accordion':
-          this.tone(f, { t, type: 'sawtooth', peak: peak * 0.3, a: 0.03, hold: dur * 0.6, rel: 0.12, out, detune: 6, verb: 0.2 });
-          this.tone(f, { t, type: 'square', peak: peak * 0.18, a: 0.03, hold: dur * 0.6, rel: 0.12, out, detune: -6 });
+          /* Soft warm flute/clarinet tone instead of buzzy sawtooth/square */
+          this.tone(f, { t, type: 'triangle', peak: peak * 0.72, a: 0.04, hold: dur * 0.65, rel: 0.18, out, detune: 4, verb: 0.35 });
+          this.tone(f, { t, type: 'sine', peak: peak * 0.55, a: 0.04, hold: dur * 0.65, rel: 0.18, out, detune: -4, verb: 0.3 });
           break;
         case 'guitar':
-          this.tone(f, { t, type: 'triangle', peak, rel: dur * 3, out, verb: 0.4 });
-          this.tone(f * 2, { t, type: 'sawtooth', peak: peak * 0.07, rel: dur * 1.2, out });
+          this.tone(f, { t, type: 'triangle', peak: peak * 0.85, rel: dur * 3.0, out, verb: 0.42 });
+          this.tone(f * 2, { t, type: 'sine', peak: peak * 0.14, rel: dur * 1.2, out });
           break;
         case 'bell':
-          this.tone(f, { t, type: 'sine', peak: peak * 0.9, rel: dur * 4, out, verb: 0.8 });
-          this.tone(f * 2.76, { t, type: 'sine', peak: peak * 0.15, rel: dur * 2, out, verb: 0.8 });
+          this.tone(f, { t, type: 'sine', peak: peak * 0.85, rel: dur * 4.0, out, verb: 0.65 });
+          this.tone(f * 2.76, { t, type: 'sine', peak: peak * 0.1, rel: dur * 1.8, out, verb: 0.55 });
           break;
         case 'pluck':
-          this.tone(f, { t, type: 'sawtooth', peak: peak * 0.25, rel: dur * 1.4, out, verb: 0.5 });
-          this.tone(f, { t, type: 'sine', peak: peak * 0.7, rel: dur * 1.8, out });
+          this.tone(f, { t, type: 'triangle', peak: peak * 0.75, rel: dur * 1.9, out, verb: 0.45 });
+          this.tone(f * 2, { t, type: 'sine', peak: peak * 0.18, rel: dur * 0.9, out });
           break;
-        default: /* marimba */
-          this.tone(f, { t, type: 'sine', peak, rel: dur * 1.6, out, verb: 0.35 });
-          this.tone(f * 4, { t, type: 'sine', peak: peak * 0.12, rel: dur * 0.3, out });
+        default: /* warm marimba */
+          this.tone(f, { t, type: 'sine', peak, rel: dur * 1.8, out, verb: 0.38 });
+          this.tone(f * 4, { t, type: 'sine', peak: peak * 0.07, rel: dur * 0.25, out });
       }
     };
     const tick = () => {
@@ -360,36 +358,34 @@ class Audio {
         const chordDeg = prog[bar];
         const e = st % 8;
         const section = Math.floor(st / 32) % 4;
-        /* bass */
-        if (e === 0 || e === 4 || (e === 6 && r() < 0.5)) {
+        /* Warm soft bass */
+        if (e === 0 || e === 4) {
           const bm = root - 24 + deg(chordDeg + (e === 4 ? 4 : 0));
-          this.tone(NOTE(bm), { t, type: 'triangle', peak: 0.28, hold: beat * 0.8, rel: 0.12, out: this.music, verb: 0 });
+          this.tone(NOTE(bm), { t, type: 'sine', peak: 0.22, hold: beat * 1.1, rel: 0.22, out: this.music, verb: 0.08 });
         }
-        /* chords: off-beat chops */
-        if (e % 2 === 1 && section !== 3) {
+        /* Gentle warm chord pad on beat 2 & 4 */
+        if (e === 2 || e === 6) {
           for (const k of [0, 2, 4]) {
             const cm = root - 12 + deg(chordDeg + k);
-            this.tone(NOTE(cm), { t, type: 'triangle', peak: 0.035, hold: 0.04, rel: 0.12, out: this.music, verb: 0.1 });
+            this.tone(NOTE(cm), { t, type: 'sine', peak: 0.032, a: 0.02, hold: 0.06, rel: 0.26, out: this.music, verb: 0.22 });
           }
         }
-        /* melody */
-        if (section !== 1 || e % 2 === 0) {
-          const mi = (bar * 8 + e) % 16 + (bar >= 2 ? 0 : 0);
+        /* Airy unhurried melody */
+        if (section !== 1 || e % 4 === 0) {
+          const mi = (bar * 8 + e) % 16;
           const n = motif[mi];
           if (n !== null && rhythm[e] && !(section === 2 && bar === 3 && e > 3)) {
             const m = root + deg(n + (section === 2 ? 2 : 0));
-            voice(m, t, beat, 0.13);
+            voice(m, t, beat * 1.4, 0.12);
           }
         }
-        /* drums */
-        if (e === 0 || e === 4) this.tone(110, { t, type: 'sine', peak: 0.25, rel: 0.12, slide: 0.4, out: this.music, verb: 0 });
-        if (e === 2 || e === 6) this.noise({ t, dur: 0.1, peak: 0.07, filter: 'bandpass', freq: 1800, q: 0.7, out: this.music });
-        this.noise({ t, dur: 0.03, peak: e % 2 ? 0.02 : 0.035, filter: 'highpass', freq: 7000, q: 0.5, out: this.music });
+        /* Very soft warm heartbeat kick on beat 1 only — zero hissy hi-hats! */
+        if (e === 0) this.tone(95, { t, type: 'sine', peak: 0.12, rel: 0.14, slide: 0.45, out: this.music, verb: 0 });
         seq.step++;
         seq.next += beat;
       }
     };
-    seq.timer = setInterval(tick, 60);
+    seq.timer = setInterval(tick, 70);
     tick();
     this.seq = seq;
   }
@@ -402,12 +398,10 @@ class Audio {
 
 export const audio = new Audio();
 
-/* Spoken words for little ones who can't read yet. Every line the game
-   says was recorded with a real voice (game/voice, see voice.js); those
-   play through Web Audio, with the music dipped underneath. Anything
-   without a recording falls back to Android TTS through the app's bridge,
-   or the browser's own voice. */
-let clips = null, clipsP = null, cur = null, voiceGain = null, speakSeq = 0;
+/* Spoken words for little ones — calm, warm, and unhurried.
+   Respects audio.voiceOn and a cooldown for non-essential chatter so the
+   game never talks nonstop or interrupts itself. */
+let clips = null, clipsP = null, cur = null, voiceGain = null, speakSeq = 0, lastSpokeAt = 0;
 const vbuf = new Map();
 function vnorm(t) {
   return t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -423,7 +417,6 @@ function clipBuffer(id) {
   }
   return vbuf.get(id);
 }
-/* Warm the cache for lines that are about to be needed. */
 export function preloadSpeech(texts) {
   loadClips().then(() => {
     if (!audio.ctx) return;
@@ -433,14 +426,20 @@ export function preloadSpeech(texts) {
     }
   });
 }
-function stopVoice() {
+export function stopVoice() {
+  speakSeq++;
   if (cur) {
     try { cur.stop(); } catch (e) { /* */ }
     cur = null;
   }
   try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* */ }
 }
-export function speak(text, opts) {
+export function speak(text, opts = {}) {
+  if (!audio.voiceOn || !text) return;
+  const now = performance.now();
+  /* Optional ambient lines wait for a generous breather so the game stays calm */
+  if (opts.ambient && (cur || now - lastSpokeAt < (opts.cooldown || 14000))) return;
+  lastSpokeAt = now;
   const seq = ++speakSeq;
   if (!clips) {
     loadClips().then(() => { if (seq === speakSeq) speak(text, opts); });
@@ -448,14 +447,18 @@ export function speak(text, opts) {
   }
   const id = clips[vnorm(text)];
   if (id && audio.ctx) {
-    stopVoice();
+    if (cur) {
+      try { cur.stop(); } catch (e) { /* */ }
+      cur = null;
+    }
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* */ }
     clipBuffer(id).then((buf) => {
-      if (seq !== speakSeq) return;
+      if (seq !== speakSeq || !audio.voiceOn) return;
       if (!buf) return ttsSpeak(text, opts);
       const c = audio.ctx;
       if (!voiceGain) {
         voiceGain = c.createGain();
-        voiceGain.gain.value = 1.15;
+        voiceGain.gain.value = 1.0;
         voiceGain.connect(audio.master);
       }
       const src = c.createBufferSource();
@@ -463,7 +466,7 @@ export function speak(text, opts) {
       src.connect(voiceGain);
       src.start();
       cur = src;
-      audio.duck(0.4);
+      audio.duck(0.45);
       src.onended = () => {
         if (cur === src) {
           cur = null;
@@ -477,7 +480,8 @@ export function speak(text, opts) {
 }
 
 let voice = null;
-function ttsSpeak(text, { pitch = 1.25, rate = 0.95 } = {}) {
+function ttsSpeak(text, { pitch = 1.2, rate = 0.95 } = {}) {
+  if (!audio.voiceOn) return;
   try {
     if (window.BunnyNative && window.BunnyNative.speak) {
       window.BunnyNative.speak(text);

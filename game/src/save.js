@@ -22,7 +22,7 @@ function load() {
     data = {};
   }
   data.profiles = data.profiles || {};
-  data.settings = { music: true, sfx: true, ...(data.settings || {}) };
+  data.settings = { music: true, sfx: true, voice: true, ...(data.settings || {}) };
   return data;
 }
 

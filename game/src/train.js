@@ -14,6 +14,21 @@ export const TRIM_FOR = { red: 0xffd23f, blue: 0xffd23f, green: 0xffd23f, yellow
 const geo = {};
 const GG = (k, f) => geo[k] || (geo[k] = f());
 
+let _shMat = null;
+function contactShadowMat() {
+  if (_shMat) return _shMat;
+  const c = canvas(128, 128);
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 10, 64, 64, 62);
+  gr.addColorStop(0, 'rgba(18, 22, 38, 0.52)');
+  gr.addColorStop(0.6, 'rgba(18, 22, 38, 0.24)');
+  gr.addColorStop(1, 'rgba(18, 22, 38, 0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  _shMat = new THREE.MeshBasicMaterial({ map: canvasTexture(c, { srgb: false }), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  return _shMat;
+}
+
 function wheelFaceTex(color) {
   const c = canvas(256);
   const g = c.getContext('2d');
@@ -465,6 +480,17 @@ export class Train {
       this.vehicles.push(car);
       this.seats.push(...seatsHere);
       this.group.add(car);
+    }
+    /* Soft grounded contact-shadow oval beneath every car so the train feels
+       solidly planted on the rails from any camera angle */
+    const shMat = contactShadowMat();
+    for (const v of this.vehicles) {
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, v.userData.len + 1.4).rotateX(-Math.PI / 2), shMat);
+      sh.position.y = 0.08;
+      sh.userData.noShadow = true;
+      sh.userData.noBake = true;
+      sh.renderOrder = 1;
+      v.add(sh);
     }
     this.group.traverse((o) => {
       if (o.isMesh) o.castShadow = !o.userData.noShadow;
