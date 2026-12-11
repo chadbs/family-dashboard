@@ -14,7 +14,7 @@ android {
         applicationId "house.solanyk.bunnyexpress"
         minSdk 26
         targetSdk 34
-        versionCode 18
+        versionCode 20
         versionName "3.0"
     }
 

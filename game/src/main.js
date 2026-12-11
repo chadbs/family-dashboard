@@ -43,12 +43,25 @@ class App {
     const lowGPU = /Mali-[GT][0-7]\d\b|Adreno \(TM\) [1-5]\d\d\b/i.test(this.gpuName()) || /[?&]lite/.test(location.search);
     R.userData = { quality: lowGPU ? 'low' : 'high', tv: isTV, mobile: isTouch };
     GFX.lite = lowGPU;
-    this.minScale = isTV ? 0.85 : 0.75;
+    this.isTV = isTV;
     this.goodRuns = 0;
-    this.maxDpr = isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    this.scale = 1;
+    if (isTV) {
+      /* Android TV WebViews report 540 CSS lines at dpr=2 on a 1080p TV.
+         Measure in real screen lines so Shield TV renders crisp 900p–1080p
+         (never dropping below 720p) without the old 540p upscaled blockiness. */
+      const dpr = window.devicePixelRatio || 1;
+      const lines = Math.max(1, window.innerHeight * dpr);
+      this.maxDpr = Math.min(dpr, 2) * Math.min(1, 1080 / lines);
+      const top = Math.max(1, window.innerHeight * this.maxDpr);
+      this.minScale = Math.min(1, 720 / top);
+      this.scale = Math.min(1, 900 / top);
+    } else {
+      this.maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.minScale = isTouch ? 0.75 : 0.7;
+      this.scale = 1;
+    }
     this.camera = new THREE.PerspectiveCamera(56, 1, 2, 60000);
-    this.post = /[?&]post/.test(location.search) ? new Post(R, { samples: lowGPU ? 2 : 4 }) : null;
+    this.post = /[?&]post/.test(location.search) ? new Post(R, { samples: lowGPU || isTV ? 2 : 4 }) : null;
     if (this.post) this.post.on = !/[?&]nopost/.test(location.search);
     this.hud = new HUD();
     this.nav = new Nav();
@@ -606,7 +619,7 @@ class App {
     if (P.t < 10) return;
     const f = P.f.slice().sort((a, b) => a - b), n = f.length;
     const R = this.renderer, I = R.info.render;
-    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} post ${this.post?.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
+    const line = `[perf] fps ${(n / P.t).toFixed(1)} p95 ${f[Math.floor(n * 0.95)].toFixed(1)}ms worst ${f[n - 1].toFixed(0)}ms slow ${f.filter((x) => x > 25).length}/${n} js ${(P.u / n).toFixed(1)}ms gpu ${(P.r / n).toFixed(1)}ms scale ${this.scale.toFixed(2)} lines ${Math.round(this.viewH || 0)} post ${this.post?.on ? 1 : 0} calls ${I.calls} tris ${I.triangles} css ${innerWidth}x${innerHeight} dpr ${devicePixelRatio} q ${R.userData.quality}`;
     console.log(line);
     const el = document.getElementById('perfbox');
     if (el) el.textContent = line;
@@ -626,8 +639,8 @@ class App {
     else this.renderer.render(scene, camera);
   }
 
-  /* Gentle resolution safety net: keeps Shield TV at native 1080p unless
-     sustained frames drop below 48 fps, and never drops below crisp 0.85! */
+  /* Gentle resolution safety net: keeps Shield TV crisp (900p–1080p, never below 720p)
+     unless sustained frames drop below 48 fps, without see-sawing. */
   adapt(dt) {
     this.frames.push(dt);
     if (this.frames.length < 60) return;
@@ -640,13 +653,17 @@ class App {
         P.bloom = false;
         return;
       }
-      if (s > this.minScale) s = Math.max(this.minScale, s - 0.05);
-      else if (P && P.on && avg > 1 / 36) {
+      if (s > this.minScale) s = Math.max(this.minScale, s - 0.06);
+      else if (P && P.on && P.samples > 0) {
+        P.setSamples(0);
+        return;
+      } else if (P && P.on && avg > 1 / 36) {
         P.on = false;
         return;
       }
-    } else if (avg < 1 / 57 && s < 1 && ++this.goodRuns > 5) {
-      s = Math.min(1, s + 0.05);
+    } else if (avg < 1 / 58 && s < 1 && ++this.goodRuns > (this.isTV ? 8 : 4)) {
+      /* only creep back up after a good while, so it doesn't see-saw */
+      s = Math.min(1, s + 0.04);
       this.goodRuns = 0;
     }
     if (avg > 1 / 57) this.goodRuns = 0;

@@ -27,8 +27,15 @@ const STATICS = ['rocks', 'log', 'hay', 'cones', 'crates', 'mud'];
 const DIRS = ['left', 'middle', 'right'];
 const TRAIL_N = 1024, TRAIL_STEP = 0.5;
 /* trips longer than this take a rainbow tunnel shortcut that comes out
-   KEEP metres before the station, so no trip drags on */
-const LEG_MAX = 760, KEEP_BIG = 520, KEEP_LITTLE = 460;
+   KEEP metres before the station: about a minute of driving, never four */
+const LEG_MAX = 1450, KEEP_BIG = 1050, KEEP_LITTLE = 880;
+/* a critically damped spring step (stable at any frame time) */
+function smoothDamp(x, v, target, st, dt) {
+  const w = 2 / st, X = w * dt;
+  const k = 1 / (1 + X + 0.48 * X * X + 0.235 * X * X * X);
+  const ch = x - target, tmp = (v + w * ch) * dt;
+  return [target + (ch + tmp) * k, (v - w * tmp) * k];
+}
 const COLOR_WORDS = { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green', purple: 'Purple' };
 
 export class Game {
@@ -1090,10 +1097,21 @@ export class Game {
     }
     /* glide sideways onto the chosen track; the cars follow the engine */
     const latT = LANES[this.lane];
-    const prevLat = this.latCur;
-    this.latCur = damp(this.latCur, latT, 7.0, dt);
-    if (Math.abs(this.latCur - latT) < 0.01) this.latCur = latT;
-    this.roll = damp(this.roll, clamp((this.latCur - prevLat) / Math.max(dt, 1e-3) * 0.02, -0.15, 0.15), 8, dt);
+    /* Two critically damped springs in a row, not a plain ease-out: the
+       sideways speed eases in and eases out (an S-curve, about half a
+       second), with no jolt at either end, even when a new lane is picked
+       half way. */
+    if (this.latMid === undefined) {
+      this.latMid = this.latCur;
+      this.latMV = this.latV = 0;
+    }
+    [this.latMid, this.latMV] = smoothDamp(this.latMid, this.latMV, latT, 0.09, dt);
+    [this.latCur, this.latV] = smoothDamp(this.latCur, this.latV, this.latMid, 0.09, dt);
+    if (Math.abs(this.latCur - latT) < 0.002 && Math.abs(this.latV) < 0.01 && Math.abs(this.latMV) < 0.01) {
+      this.latCur = this.latMid = latT;
+      this.latV = this.latMV = 0;
+    }
+    this.roll = damp(this.roll, clamp(this.latV * 0.005, -0.12, 0.12), 10, dt);
     const ds = this.v * dt;
     const prevS = this.cur.s;
     let s = this.cur.s + ds;

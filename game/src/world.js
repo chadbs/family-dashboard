@@ -57,15 +57,26 @@ export async function buildWorld(level, renderer, onProgress) {
   terrain.carve(net.lanes, pads);
 
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const tIn = canvasTexture(innerC, { aniso: Math.min(8, maxAniso) });
-  const tOut = canvasTexture(outerC, { aniso: Math.min(4, maxAniso) });
+  const tvBox = /BunnyExpressTV|SHIELD|Android TV|AFT|BRAVIA|GoogleTV/i.test(navigator.userAgent) || /[?&]tv\b/.test(location.search);
+  /* Cap TV ground texture size (2048px inner / 1024px outer, 4x aniso) so
+     Tegra X1 spends far less texture bandwidth under the painted ground. */
+  const shrink = (c, max) => {
+    if (!tvBox || c.width <= max) return c;
+    const d = document.createElement('canvas');
+    d.width = d.height = max;
+    d.getContext('2d').drawImage(c, 0, 0, max, max);
+    return d;
+  };
+  const an = Math.min(tvBox ? 4 : 8, maxAniso);
+  const tIn = canvasTexture(shrink(innerC, 2048), { aniso: an });
+  const tOut = canvasTexture(shrink(outerC, 1024), { aniso: Math.min(4, an) });
   const sat = level.time === 'night' ? 1.04 : 1.12;
   /* Painted ground up close (?photo shows the plain satellite photo) */
   const paint = !level.snow && inner.online !== false && !/[?&]photo/.test(location.search);
-  /* Only stream zoom-19 NearTiles when viewing the raw photo (?photo) or snow;
-     otherwise painted ground covers driving height and skipping NearTiles
-     eliminates mid-drive 2048x2048 GPU mipmap upload hitches! */
-  const near = (!paint && inner.online !== false && !/[?&]nonear/.test(location.search)) ? new NearTiles(renderer, inner) : null;
+  /* Skip zoom-19 NearTiles under painted ground and on TV to eliminate
+     mid-drive 2048x2048 mipmap upload hitches (opt in with ?near). */
+  const wantNear = /[?&]near\b/.test(location.search) || (!paint && !tvBox && !/[?&]nonear/.test(location.search));
+  const near = inner.online !== false && wantNear ? new NearTiles(renderer, inner) : null;
   const mask = trackMask(inner, [net.main], LANE_W + 4.4);
   const dry = { giza: 1, monument: 1, galapagos: 0.35 }[level.id] || 0;
   const sand = level.id === 'monument' ? 0xd99a6c : 0xe4c28a;

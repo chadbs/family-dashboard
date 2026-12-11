@@ -19,6 +19,7 @@ export class Post {
     this.threshold = 0.82;
     this.vignette = 0.28;
     const hf = { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false };
+    this.samples = samples;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples, depthBuffer: true, stencilBuffer: false });
     this.mips = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, hf));
     this.ups = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, hf));
@@ -139,6 +140,15 @@ export class Post {
     }
     this.final.uniforms.uAspect.value = w / h;
     this.final.uniforms.uTexel.value.set(1 / w, 1 / h);
+  }
+
+  /* fewer anti-aliasing samples: a cheaper step than lowering resolution */
+  setSamples(n) {
+    if (n === this.samples) return;
+    this.samples = n;
+    const w = this.rt.width, h = this.rt.height;
+    this.rt.dispose();
+    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: n, depthBuffer: true, stencilBuffer: false });
   }
 
   pass(mat, target) {

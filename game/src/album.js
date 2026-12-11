@@ -14,20 +14,35 @@ export function photos() {
   }
 }
 
+/* Saving is done a moment later, when the game is idle, and in one go:
+   parsing and re-writing a few megabytes of pictures used to happen right
+   on the shutter press, and on a full storage it was retried photo by photo,
+   which froze the Shield for seconds. */
+const BUDGET = 1_600_000; /* characters, well inside any browser's quota */
 export function addPhoto(rec) {
-  let list = photos();
-  list.unshift(rec);
-  list = list.slice(0, MAX);
-  /* if storage is full, drop the oldest until it fits */
-  while (list.length) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(list));
-      return true;
-    } catch (e) {
-      list.pop();
+  const save = () => {
+    let list = photos();
+    list.unshift(rec);
+    list = list.slice(0, MAX);
+    let n = 0, keep = 0;
+    for (const p of list) {
+      n += (p.data ? p.data.length : 0) + 200;
+      if (n > BUDGET) break;
+      keep++;
     }
-  }
-  return false;
+    list = list.slice(0, Math.max(1, keep));
+    for (let tries = 0; tries < 4 && list.length; tries++) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(list));
+        return;
+      } catch (e) {
+        list = list.slice(0, Math.floor(list.length / 2));
+      }
+    }
+  };
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1));
+  setTimeout(() => idle(save, { timeout: 4000 }), 1500);
+  return true;
 }
 
 export class Album {

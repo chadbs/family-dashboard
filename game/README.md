@@ -139,7 +139,7 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
   hardware-MSAA backbuffer with `ACESFilmicToneMapping` (removing the heavy
   multi-pass 4x MSAA HalfFloat FBO pipeline that dragged Tegra X1 down to
   blocky upscaled resolution; opt in with `?post`). Adaptive scaling keeps
-  Shield TV crisp at native 1080p (`minScale 0.85`).
+  Shield TV crisp at 900p–1080p (never below 720p).
 - **Smooth sculpted world (zero blockiness):**
   - Gentle track carving with Laplacian bank smoothing eliminates stepped
     terrain edges.
@@ -154,9 +154,15 @@ Swiss Alps, the Galápagos and the northern lights over Tromsø.
   chunked, distant carrots are distance-culled (~95% fewer carrot triangles),
   rail shadow acne is eliminated, chunk shadows cull dynamically beyond 110 m,
   and the hidden Satellite Scout canvas no longer runs on TV or phones.
+- **Sharp real-lines TV resolution & less map data (2.7–3.0):** measures TV
+  resolution in real screen lines (900p to 1080p, never below 720p) instead
+  of stretched 540p, caps TV ground photo textures at 2048 px (far land
+  1024 px) with 4× filtering, glides lane changes on a smooth double-spring
+  S-curve, and saves space photos asynchronously without freezing gameplay.
 - **Diagnostics:** every 10 seconds in a level the game logs one `[perf]`
-  line (frame rate, slow frames, time per frame, draw calls, resolution).
-  In a browser, add `?fps` to see it live (`?tv` or `?touch` preview TV/phone
+  line (frame rate, slow frames, time per frame, resolution lines, draw
+  calls, triangles). On the Shield, read it with `adb logcat -s BunnyExpress`;
+  in a browser, add `?fps` to see it live (`?tv` or `?touch` preview TV/phone
   layouts).
 
 ## How it's made

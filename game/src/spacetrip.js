@@ -100,6 +100,43 @@ export class SpaceTrip {
     g.hud.toast('Rocket launch!', '🚀');
     document.body.classList.add('inspace');
     for (const p of m.members) if (p.obj.userData.rig) p.obj.userData.rig.mood = 'wave';
+    this.targets = [];
+    setTimeout(() => { if (this.active && this.phase !== 'orbit') this.buildTargets(); }, 400);
+  }
+
+  /* The friends' picnics are made during the countdown and their shaders
+     and pictures prepared then, so the jump into orbit doesn't stall. */
+  buildTargets() {
+    const g = this.g;
+    const m = this.m;
+    const st = this.st;
+    const main = g.main;
+    const others = KINDS.filter((k) => k !== m.kind);
+    this.targets = [];
+    const add = (ds, lat, kind) => {
+      const s = main.wrap(st.stopS + ds);
+      const t = this.frame(s, lat, new THREE.Vector3());
+      this.targets.push(makeTarget(g, t, kind, this.dirAt(s, new THREE.Vector3()), 3 + this.targets.length * 7));
+      this.targets[this.targets.length - 1].s = ds;
+      this.targets[this.targets.length - 1].lat = lat;
+    };
+    add(470, 46, others[0]);
+    add(250, -46, others[1]);
+    /* and our own train, parked at the station */
+    const tr = makeTarget(g, g.midPos.clone(), 'train', this.dirAt(st.stopS, new THREE.Vector3()));
+    tr.s = 0;
+    tr.lat = 0;
+    this.targets.push(tr);
+    const R = g.app.renderer;
+    for (const T of this.targets) {
+      T.group.traverse((o) => {
+        const mt = o.material;
+        if (mt && mt.map && R.initTexture) R.initTexture(mt.map);
+      });
+      try {
+        if (R.compileAsync) R.compileAsync(T.group, g.cam, g.scene).catch(() => {});
+      } catch (e) { /* */ }
+    }
   }
 
   rocketWorld(out) {
@@ -203,24 +240,8 @@ export class SpaceTrip {
     this.phase = 'orbit';
     this.t = 0;
     /* fly back along the line towards the train, friends on the way */
-    const st = this.st;
-    const main = g.main;
-    const others = KINDS.filter((k) => k !== m.kind);
-    this.targets = [];
-    const add = (ds, lat, kind) => {
-      const s = main.wrap(st.stopS + ds);
-      const t = this.frame(s, lat, new THREE.Vector3());
-      this.targets.push(makeTarget(g, t, kind, this.dirAt(s, new THREE.Vector3()), 3 + this.targets.length * 7));
-      this.targets[this.targets.length - 1].s = ds;
-      this.targets[this.targets.length - 1].lat = lat;
-    };
-    add(470, 46, others[0]);
-    add(250, -46, others[1]);
-    /* and our own train, parked at the station */
-    const tr = makeTarget(g, g.midPos.clone(), 'train', this.dirAt(st.stopS, new THREE.Vector3()));
-    tr.s = 0;
-    tr.lat = 0;
-    this.targets.push(tr);
+    if (!this.targets || !this.targets.length) this.buildTargets();
+    for (const T of this.targets) g.scene.add(T.group);
     this.ti = 0;
     this.ds = 640; /* camera position along the line, relative to the station */
     this.lat = 0;
@@ -338,13 +359,29 @@ export class SpaceTrip {
     if (pic) {
       const L = g.level;
       const who = T.kind === 'train' ? 'Our train' : `The ${T.kind} family`;
-      $('polImg').src = pic.big;
+      /* the picture is shown as the canvas itself: no JPEG to make first */
+      const img = $('polImg');
+      const old = img.parentNode.querySelector('canvas');
+      if (old) old.remove();
+      pic.big.className = 'polCv';
+      img.style.display = 'none';
+      img.after(pic.big);
       $('polText').innerHTML = `📸 ${who}<small>taken from space by the ${FACE[this.m.kind]} ${this.m.kind} family</small>`;
       const pol = $('polaroid');
       pol.classList.remove('in');
       void pol.offsetWidth;
       pol.classList.add('in');
-      addPhoto({ who: g.prof.id, level: L.id, name: `${who} · ${L.name}`, flag: L.flag, sat: `${this.m.kind} family's rocket`, icon: '🚀', data: pic.small, at: Date.now() });
+      const rec = { who: g.prof.id, level: L.id, name: `${who} · ${L.name}`, flag: L.flag, sat: `${this.m.kind} family's rocket`, icon: '🚀', at: Date.now() };
+      setTimeout(() => {
+        const small = canvas(320);
+        small.getContext('2d').drawImage(pic.big, 0, 0, 320, 320);
+        small.toBlob((b) => {
+          if (!b) return;
+          const fr = new FileReader();
+          fr.onload = () => { rec.data = fr.result; addPhoto(rec); };
+          fr.readAsDataURL(b);
+        }, 'image/jpeg', 0.8);
+      }, 900);
     }
     this.ti++;
     this.renderChecklist();
@@ -452,9 +489,7 @@ export class SpaceTrip {
       const x = big.getContext('2d');
       x.drawImage(el, (W - side) / 2, (H - side) / 2, side, side, 0, 0, 560, 560);
       frameIt(x, 560, g, T, this.m.kind);
-      const small = canvas(320);
-      small.getContext('2d').drawImage(big, 0, 0, 320, 320);
-      out = { big: big.toDataURL('image/jpeg', 0.88), small: small.toDataURL('image/jpeg', 0.8) };
+      out = { big };
     } catch (e) {
       out = null;
     }
@@ -504,7 +539,6 @@ function makeTarget(g, pos, kind, dir, seed = 1) {
   sprite.scale.setScalar(26);
   sprite.position.y = 30;
   group.add(sprite);
-  g.scene.add(group);
   return { group, members, ring, sprite, kind, pos: pos.clone(), dir: dir.clone(), latP: 0 };
 }
 

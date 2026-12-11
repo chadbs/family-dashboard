@@ -272,7 +272,7 @@ body.little .lever .lb.down { opacity: .4; }
 #flash.on { animation: flash .7s ease-out; }
 @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
 .polaroid { position: fixed; left: 50%; top: 50%; width: min(46vh, 60vw); padding: calc(var(--u) * 1.4) calc(var(--u) * 1.4) calc(var(--u) * 1.2); background: #fff; border-radius: calc(var(--u) * .6); box-shadow: 0 20px 60px rgba(0,0,0,.5); z-index: 44; text-align: center; color: var(--ink); font-weight: 700; font-size: calc(var(--u) * 2.6); pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(-20deg); }
-.polaroid img { width: 100%; aspect-ratio: 1; display: block; border-radius: calc(var(--u) * .3); }
+.polaroid img, .polaroid canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: calc(var(--u) * .3); }
 .polaroid small { display: block; font-size: calc(var(--u) * 1.7); font-weight: 500; opacity: .65; }
 .polaroid.in { animation: polIn 3.4s var(--spring) forwards; }
 @keyframes polIn {
