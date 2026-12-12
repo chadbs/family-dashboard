@@ -418,3 +418,19 @@ func _build() -> void:
 	wag.add_child(cargo_slot)
 	cars.append(wag)
 	car_offsets.append(5.1)
+
+## Jump to (t, d) standing still (used when a trip has to start over).
+func teleport(nt: int, nd: float) -> void:
+	t = nt
+	d = nd
+	speed = 0.0
+	target_speed = 0.0
+	trail.clear()
+	trail_acc = 0.0
+	var tk0: Tracks.Trk = tracks.tr[t]
+	var k := 70.0
+	while k > 0.0:
+		trail.append(tk0.pos(d - k))
+		k -= TRAIL_STEP
+	trail.append(tk0.pos(d))
+	_place()

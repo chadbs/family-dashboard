@@ -108,6 +108,7 @@ static func _tune(m: BaseMaterial3D, retex: Dictionary, cull_leaves: bool) -> Ba
 		t.roughness = 1.0
 	t.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	t.metallic = 0.0
+	natural(t)
 	t.roughness = maxf(t.roughness, 0.7)
 	_tuned[tk] = t
 	return t
@@ -132,7 +133,22 @@ static func fix_materials(n: Node) -> void:
 				if not _fixed.has(id):
 					var d := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 					d.metallic = 0.0
+					natural(d)
 					d.metallic_specular = 0.35
 					d.roughness = maxf(d.roughness, 0.7)
 					_fixed[id] = d
 				mi.set_surface_override_material(s, _fixed[id])
+
+## Kenney's nature kit ships odd base colours (cyan leaves, peach dirt).
+## Swap them for natural ones by material name.
+const NATURE := {
+	"leafsdark": Color(0.2, 0.42, 0.24), "leafsfall": Color(0.92, 0.56, 0.2), "leafs": Color(0.32, 0.58, 0.28),
+	"woodbarkdark": Color(0.36, 0.25, 0.18), "woodbark": Color(0.48, 0.33, 0.22), "wood": Color(0.62, 0.45, 0.3),
+	"dirt": Color(0.6, 0.6, 0.6), "grass": Color(0.42, 0.66, 0.3), "stone": Color(0.62, 0.62, 0.64),
+	"stonedark": Color(0.45, 0.45, 0.48), "snow": Color(0.95, 0.96, 1.0), "sand": Color(0.95, 0.86, 0.62),
+}
+
+static func natural(m: BaseMaterial3D) -> void:
+	var nm := m.resource_name.to_lower()
+	if NATURE.has(nm):
+		m.albedo_color = NATURE[nm]

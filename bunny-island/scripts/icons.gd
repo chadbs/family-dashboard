@@ -6,7 +6,7 @@ extends Control
 
 const OUT := Color(0.18, 0.12, 0.2)
 const IDS := ["home", "farm", "beach", "grandma", "icecream", "rocket", "carrot", "milk", "log",
-	"bunny", "turtle", "giraffe", "star", "camera", "gift", "heart", "question", "whistle"]
+	"bunny", "turtle", "giraffe", "star", "camera", "gift", "heart", "question", "whistle", "plane"]
 
 static var _tex := {}
 static var _holder: Node
@@ -221,6 +221,14 @@ func _draw_id(which: String) -> void:
 			draw_arc(Vector2(128, 100), 34, PI, TAU + 0.6, 20, OUT, 18)
 			draw_line(Vector2(150, 126), Vector2(128, 150), OUT, 18)
 			draw_circle(Vector2(128, 190), 12, OUT)
+		"plane":
+			_ellipse(Vector2(128, 140), 100, 30, Color(1.0, 0.5, 0.45))
+			_poly(PackedVector2Array([Vector2(110, 140), Vector2(70, 60), Vector2(100, 60), Vector2(160, 140)]), Color(1, 0.96, 0.88))
+			_poly(PackedVector2Array([Vector2(110, 140), Vector2(70, 220), Vector2(100, 220), Vector2(160, 140)]), Color(1, 0.96, 0.88))
+			_poly(PackedVector2Array([Vector2(36, 140), Vector2(20, 96), Vector2(46, 96), Vector2(64, 132)]), Color(0.3, 0.6, 1.0))
+			_circ(Vector2(186, 132), 12, Color(0.6, 0.85, 1.0), 6)
+			_circ(Vector2(150, 132), 10, Color(0.6, 0.85, 1.0), 6)
+			draw_line(Vector2(232, 104), Vector2(232, 176), OUT, 10)
 		"whistle":
 			_ellipse(Vector2(140, 150), 70, 54, Color(1, 0.82, 0.3))
 			_rect(Rect2(40, 108, 90, 34), Color(1, 0.82, 0.3))

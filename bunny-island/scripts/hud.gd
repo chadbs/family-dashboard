@@ -36,6 +36,7 @@ var confetti: CPUParticles2D
 var menu: Control
 var menu_items: Array[Button] = []
 var menu_title: Label
+var splash: TextureRect
 var t := 0.0
 
 const W := 1920.0
@@ -140,6 +141,62 @@ func _build_card() -> void:
 	hb.add_child(card_target)
 	card.visible = false
 	root.add_child(card)
+	# hearts and the passengers' patience, under the card
+	trip_box = PanelContainer.new()
+	trip_box.add_theme_stylebox_override("panel", _style(Color(1, 1, 1, 0.9), 30))
+	trip_box.position = Vector2(40, 230)
+	var vb := VBoxContainer.new()
+	trip_box.add_child(vb)
+	hearts_row = HBoxContainer.new()
+	vb.add_child(hearts_row)
+	var pr := HBoxContainer.new()
+	vb.add_child(pr)
+	mood = _icon("bunny", 64)
+	pr.add_child(mood)
+	patience_bar = ProgressBar.new()
+	patience_bar.custom_minimum_size = Vector2(300, 30)
+	patience_bar.show_percentage = false
+	patience_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.9, 0.9, 0.95)
+	bg.set_corner_radius_all(15)
+	patience_fill = StyleBoxFlat.new()
+	patience_fill.bg_color = Color(0.4, 0.85, 0.45)
+	patience_fill.set_corner_radius_all(15)
+	patience_bar.add_theme_stylebox_override("background", bg)
+	patience_bar.add_theme_stylebox_override("fill", patience_fill)
+	pr.add_child(patience_bar)
+	trip_box.visible = false
+	root.add_child(trip_box)
+
+var trip_box: PanelContainer
+var hearts_row: HBoxContainer
+var mood: Icons
+var patience_bar: ProgressBar
+var patience_fill: StyleBoxFlat
+
+func show_trip(on: bool) -> void:
+	trip_box.visible = on
+
+func set_hearts(n: int, mx: int) -> void:
+	for c in hearts_row.get_children():
+		c.queue_free()
+	for i in mx:
+		var h := _icon("heart", 60)
+		h.modulate = Color(1, 1, 1) if i < n else Color(0.3, 0.3, 0.35, 0.35)
+		hearts_row.add_child(h)
+
+func set_patience(frac: float, rider: String) -> void:
+	patience_bar.value = frac * 100.0
+	patience_fill.bg_color = Color(0.95, 0.35, 0.3).lerp(Color(0.4, 0.85, 0.45), clampf(frac * 1.6 - 0.2, 0.0, 1.0))
+	mood.set_icon(rider)
+	mood.rotation = sin(t * 18.0) * 0.15 if frac < 0.25 else 0.0
+
+func ouch() -> void:
+	trip_box.pivot_offset = trip_box.size * 0.5
+	trip_box.scale = Vector2(1.3, 1.3)
+	var tw := create_tween()
+	tw.tween_property(trip_box, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 ## rider: icon id of who/what; target: where to go now; waiting_at: when we
 ## still have to fetch them, the station they wait at (shown small).
@@ -428,6 +485,14 @@ func _build_menu() -> void:
 	dim.color = Color(0.1, 0.15, 0.3, 0.45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(dim)
+	splash = TextureRect.new()
+	splash.texture = load("res://art/title_splash.jpg")
+	splash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	splash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	splash.visible = false
+	menu.add_child(splash)
+	menu.move_child(splash, 0)
 	menu_title = _label("Bunny Island", 130, Color(1, 0.45, 0.6))
 	menu_title.add_theme_constant_override("outline_size", 28)
 	menu_title.position = Vector2(0, 90)
@@ -435,11 +500,12 @@ func _build_menu() -> void:
 	menu.add_child(menu_title)
 
 ## items: Array of [label, icon]. Returns nothing; the game reads focus.
-func open_menu(title: String, items: Array, horizontal := false) -> void:
+func open_menu(title: String, items: Array, horizontal := false, with_splash := false) -> void:
 	for b in menu_items:
 		b.queue_free()
 	menu_items.clear()
 	menu_title.text = title
+	splash.visible = with_splash
 	menu.visible = true
 	var n := items.size()
 	for i in n:
@@ -453,16 +519,37 @@ func open_menu(title: String, items: Array, horizontal := false) -> void:
 		b.add_theme_stylebox_override("hover", _style(Color(1, 1, 1, 0.92), 40))
 		b.add_theme_stylebox_override("pressed", _style(Color(1, 0.9, 0.5), 40))
 		b.add_theme_stylebox_override("focus", _style(Color(1, 0.88, 0.45), 40, Color(1, 0.45, 0.6), 12))
-		if items[i].size() > 1 and items[i][1] != "":
+		if horizontal and items[i].size() > 1:
+			# a big portrait card: picture on top, name underneath
+			b.text = ""
+			var pic: Control
+			var src: String = items[i][1]
+			if src.begins_with("res://"):
+				var tr := TextureRect.new()
+				tr.texture = load(src)
+				tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				pic = tr
+			else:
+				pic = _icon(src, 280)
+			pic.position = Vector2(30, 24)
+			pic.size = Vector2(320, 290)
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(pic)
+			var nl := _label(items[i][0], 52)
+			nl.position = Vector2(0, 318)
+			nl.size = Vector2(380, 70)
+			b.add_child(nl)
+		elif items[i].size() > 1 and items[i][1] != "":
 			var ic := _icon(items[i][1], 200 if horizontal else 80)
-			b.icon = Icons.tex(items[i][1])
+			b.icon = load(items[i][1]) if String(items[i][1]).begins_with("res://") else Icons.tex(items[i][1])
 			b.expand_icon = true
 			b.add_theme_constant_override("icon_max_width", 200 if horizontal else 80)
 			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if horizontal else VERTICAL_ALIGNMENT_CENTER
 			ic.queue_free()
 		if horizontal:
-			b.custom_minimum_size = Vector2(420, 420)
-			b.position = Vector2(W * 0.5 - n * 230 + i * 460 + 20, 380)
+			b.custom_minimum_size = Vector2(380, 400)
+			b.position = Vector2(W * 0.5 - n * 215 + i * 430 + 25, 560)
 		else:
 			b.custom_minimum_size = Vector2(760, 110)
 			b.position = Vector2(W * 0.5 - 380, 330 + i * 130)

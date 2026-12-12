@@ -30,6 +30,7 @@ var cam: CamRig
 var hud: Hud
 var sfx: Sfx
 var carrots: Carrots
+var plane_trip: PlaneTrip
 
 var state := "title"              # title, drive, busy, paused
 var paused_from := ""
@@ -44,7 +45,16 @@ var turbo_cd := 0.0
 var here := "home"                # the station we were last stopped at
 var ok_flag := false
 var split_seen = null
-var obstacle: Animal = null
+var switch_best := -1
+var obstacle: Node3D = null
+var obstacle_kind := "animal"
+var trip_on := false
+var trip_bumps := 0
+var hearts := 4
+var max_hearts := 4
+var patience := 60.0
+var patience_max := 60.0
+const SLOW_OK := 7.0
 var obstacle_rem := 0.0
 var obstacle_warned := false
 var next_obstacle := 45.0
@@ -69,6 +79,8 @@ func _ready() -> void:
 	add_child(places)
 	places.build(world)
 	world.populate()
+	plane_trip = PlaneTrip.new()
+	plane_trip.setup(self)
 	carrots = Carrots.new()
 	add_child(carrots)
 	carrots.build(world.tracks)
@@ -92,7 +104,7 @@ func _ready() -> void:
 	print("[bunny] world built in %d ms" % (Time.get_ticks_msec() - t0))
 	_update_stars()
 	var args := OS.get_cmdline_user_args()
-	if "--play" in args or _has_arg("--shot="):
+	if "--play" in args or (_has_arg("--shot=") and not "--title" in args):
 		for a in args:
 			if a.begins_with("--player="):
 				G.player = a.substr(9)
@@ -165,7 +177,7 @@ func _on_toot() -> void:
 func open_title() -> void:
 	state = "title"
 	hud.hide_job()
-	hud.open_menu("Bunny Island", [["Sophie", "bunny"], ["Addison", "turtle"], ["Grown-up", "giraffe"]], true)
+	hud.open_menu("Bunny Island", [["Sophie", "res://art/hero_sophie.jpg"], ["Addison", "res://art/hero_addie.jpg"], ["Grown-up", "giraffe"]], true, true)
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_pick_player.bind(["little", "big", "grown"][i]))
 	var pick := ["little", "big", "grown"].find(G.player)
@@ -272,10 +284,10 @@ func new_job() -> void:
 		if st.id != "rocket":
 			others.append(st.id)
 	var kind := "trip"
-	if job_count % 4 == 0:
-		kind = "rocket"
-	elif job_count % 3 == 0:
-		kind = "cargo"
+	var seq := ["trip", "trip", "cargo", "plane", "trip", "rocket", "cargo", "trip", "plane", "trip", "rocket"]
+	kind = seq[(job_count - 1) % seq.size()]
+	if "--plane" in OS.get_cmdline_user_args():
+		kind = "plane"
 	job = { "type": kind }
 	match kind:
 		"trip":
@@ -292,6 +304,13 @@ func new_job() -> void:
 			job.merge({ "species": sp, "from": from, "to": "rocket", "phase": "pickup", "rider": sp })
 			_spawn_family(sp, from, "rocket")
 			G.say("Space mission! The %s family wants to go to space!" % sp, true)
+		"plane":
+			var from: String = here if here != "rocket" else "home"
+			job.merge({ "species": "bunny", "from": from, "to": "rocket", "phase": "pickup", "rider": "bunny" })
+			_spawn_family("bunny", from, "rocket")
+			if bubble:
+				bubble.texture = Icons.tex("b:plane")
+			G.say("Airplane mission! Let's fly to Colorado to see Grandma, Grandpa and the cousins!", true)
 		"cargo":
 			var keys := CARGO.keys()
 			var c: String = keys[randi() % keys.size()]
@@ -315,10 +334,14 @@ func _show_job() -> void:
 		places.set_target("")
 		return
 	var tgt: Dictionary = places.by_id[target_id()]
-	hud.show_job(job.rider, tgt.icon, job.phase == "pickup")
+	var ticon: String = tgt.icon
+	if job.type == "plane" and job.phase == "deliver":
+		ticon = "plane"
+	hud.show_job(job.rider, ticon, job.phase == "pickup")
 	places.set_target(tgt.id)
 
 func _clear_job() -> void:
+	_end_trip()
 	for r in riders:
 		if is_instance_valid(r):
 			r.queue_free()
@@ -381,7 +404,7 @@ func _process(dt: float) -> void:
 		hud.hide_chooser()
 		return
 	var want: float = SPEEDS[speed_level] if not G.little() else 9.0
-	if G.grown():
+	if G.grown() and speed_level > 0:
 		want *= 1.25
 	if turbo_t > 0.0:
 		turbo_t -= dt
@@ -399,7 +422,8 @@ func _process(dt: float) -> void:
 				station_sequence(st)
 				return
 	_obstacle_update(dt)
-	if obstacle:
+	_trip_tick(dt)
+	if obstacle and not challenge():
 		want = minf(want, sqrt(2.0 * 2.2 * maxf(obstacle_rem - 13.0, 0.0)))
 	train.target_speed = want
 	_switch_update()
@@ -434,6 +458,9 @@ func _switch_update() -> void:
 		hud.hide_chooser()
 		cam.lift = 0.0
 		if dist < 4.0:
+			if split_seen == s and switch_best != -1 and int(s.branch) != switch_best and challenge():
+				G.say("Whoops! Let's go around again!", true)
+			switch_best = -1
 			split_seen = null
 		return
 	var best := false
@@ -458,6 +485,7 @@ func _switch_update() -> void:
 	var hint := 0
 	if has_hint and not G.grown():
 		hint = side if best else -side
+	switch_best = int(best) if has_hint else -1
 	hud.show_chooser(left_icon, right_icon, selected, hint)
 	cam.lift = 5.0
 
@@ -498,43 +526,81 @@ func _choose(side: int) -> void:
 func _obstacle_update(dt: float) -> void:
 	if obstacle:
 		obstacle_rem -= train.speed * dt
-		if obstacle_rem < 45.0 and not obstacle_warned:
+		var animal := obstacle_kind == "animal"
+		if obstacle_rem < 55.0 and not obstacle_warned:
 			obstacle_warned = true
-			G.say("A %s is walking on the tracks! Watch out!" % obstacle.kind, true)
-			hud.show_prompt("whistle")
+			if animal:
+				G.say("A %s is walking on the tracks! Watch out!" % (obstacle as Animal).kind, true)
+				hud.show_prompt("whistle")
+			else:
+				G.say("Rocks on the track! Slow down!" if obstacle_kind == "rock" else "A log on the track! Slow down!", true)
+				hud.show_prompt("turtle", "⬇")
+		if not animal and obstacle_rem < 30.0 and train.speed <= SLOW_OK:
+			hud.show_prompt("turtle", "👍")
+		if obstacle_rem <= 3.0:
+			if animal:
+				_bump()
+			elif train.speed > SLOW_OK and challenge():
+				_bump()
+			else:
+				_nudge_obstacle()
 		return
 	next_obstacle -= dt
 	if next_obstacle > 0.0:
 		return
-	next_obstacle = randf_range(55.0, 95.0)
+	var busy_trip: bool = challenge() and not job.is_empty() and job.phase == "deliver"
+	next_obstacle = randf_range(16.0, 26.0) if busy_trip else randf_range(45.0, 80.0)
 	var tid := target_id()
-	if tid != "" and _dist_to_stop(places.by_id[tid]) < 260.0:
+	if tid != "" and _dist_to_stop(places.by_id[tid]) < 200.0:
 		return
 	var tracks := world.tracks
 	var s = tracks.next_split(train.t, train.d)
-	if s != null and fposmod(s.d - train.d, tracks.tr[0].length) < 160.0:
+	if s != null and fposmod(s.d - train.d, tracks.tr[0].length) < 150.0:
 		return
-	for e in tracks.ahead(train.t, train.d, 140.0):
+	for e in tracks.ahead(train.t, train.d, 130.0):
 		if e.kind == "station":
 			return
-	var np := tracks.advance(train.t, train.d, 95.0)
+	var ahead_m := 110.0
+	var np := tracks.advance(train.t, train.d, ahead_m)
 	if tracks.tr[np[0]].flag(np[1]) != 0:
 		return
 	var p := tracks.pos(np[0], np[1])
-	var a := Animal.new()
-	a.kind = ["sheep", "cow", "sheep"][randi() % 3]
-	a.home = p
-	a.roam = 0.0
-	places.add_child(a)
-	a.global_position = p
 	var dv := tracks.dir(np[0], np[1])
-	a.rotation.y = atan2(dv.x, dv.z) + PI * 0.5
-	obstacle = a
-	obstacle_rem = 95.0
+	var roll := randf()
+	if roll < 0.5 or not challenge():
+		var a := Animal.new()
+		a.kind = ["sheep", "cow", "sheep"][randi() % 3]
+		a.home = p
+		a.roam = 0.0
+		places.add_child(a)
+		a.global_position = p
+		a.rotation.y = atan2(dv.x, dv.z) + PI * 0.5
+		obstacle = a
+		obstacle_kind = "animal"
+	else:
+		var holder := Node3D.new()
+		places.add_child(holder)
+		holder.global_position = p
+		if roll < 0.75:
+			var rocks := ["res://models/nature/rock_largeA.glb", "res://models/nature/rock_largeC.glb", "res://models/nature/stone_largeB.glb"]
+			for k in 3:
+				Kit.spawn(rocks[k], holder, p + Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.5, 1.5)), randf() * TAU, randf_range(1.6, 2.4))
+			obstacle_kind = "rock"
+		else:
+			Kit.spawn("res://models/nature/log_large.glb", holder, p, atan2(dv.x, dv.z) + PI * 0.5, 3.0)
+			obstacle_kind = "log"
+		obstacle = holder
+	obstacle_rem = ahead_m
 	obstacle_warned = false
 
+func challenge() -> bool:
+	return not G.little()
+
+## Toot cleared an animal off the line.
 func _shoo_obstacle() -> void:
-	var a := obstacle
+	if obstacle_kind != "animal":
+		return
+	var a := obstacle as Animal
 	obstacle = null
 	hud.hide_prompt()
 	var side := train.engine.global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0)
@@ -546,6 +612,133 @@ func _shoo_obstacle() -> void:
 	a.target = to
 	sfx.play("boing")
 	places.animals.append(a)
+
+## Going slowly, the train gently pushes rocks or a log off the line.
+func _nudge_obstacle() -> void:
+	var o := obstacle
+	obstacle = null
+	hud.hide_prompt()
+	sfx.play("pop", 0.0, 0.7)
+	var side := train.engine.global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0)
+	var tw := create_tween()
+	tw.tween_property(o, "global_position", o.global_position + side * 6.0 + Vector3.DOWN * 0.5, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(6.0)
+	tw.tween_callback(o.queue_free)
+
+func _fly_off(o: Node3D, start: Vector3, side: Vector3, a: float) -> void:
+	if is_instance_valid(o):
+		o.global_position = start + side * 14.0 * a + Vector3.UP * sin(a * PI) * 6.0
+		o.rotation.z = a * 6.0
+
+func _settle_animal(o: Node3D) -> void:
+	if is_instance_valid(o):
+		(o as Animal).home = o.global_position
+		(o as Animal).roam = 4.0
+		o.rotation.z = 0.0
+		places.animals.append(o)
+
+## Crash! Lose a heart; everything goes flying.
+func _bump() -> void:
+	var o := obstacle
+	obstacle = null
+	hud.hide_prompt()
+	sfx.play("boing", 2.0, 0.6)
+	sfx.play("plop", 0.0, 0.5)
+	cam.shake = 1.2
+	train.speed = 1.5
+	trip_bumps += 1
+	var side := train.engine.global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0)
+	var tw := create_tween()
+	tw.tween_method(_fly_off.bind(o, o.global_position, side), 0.0, 1.0, 0.9)
+	if o is Animal:
+		tw.tween_callback(_settle_animal.bind(o))
+	else:
+		tw.tween_interval(5.0)
+		tw.tween_callback(o.queue_free)
+	if not trip_on:
+		G.say("Bump! Careful!", true)
+		return
+	hearts -= 1
+	hud.set_hearts(hearts, max_hearts)
+	hud.ouch()
+	for r in riders:
+		if is_instance_valid(r):
+			(r as Critter).cheer(0.6)
+	if hearts <= 0:
+		_fail("Oh no! Out of hearts! Let’s try again!")
+	else:
+		G.say("Bump! Careful!", true)
+
+# ------------------------------------------------------------------ trips: hearts, patience, trying again
+
+func _start_trip() -> void:
+	trip_on = challenge()
+	trip_bumps = 0
+	if not trip_on:
+		hud.show_trip(false)
+		return
+	max_hearts = 3 if G.grown() else 4
+	hearts = max_hearts
+	var r := world.tracks.route(train.t, train.d, places.by_id[job.to])
+	var dist: float = r[0] if r[0] < INF else 600.0
+	var cruise: float = SPEEDS[1] * (1.25 if G.grown() else 1.0)
+	patience_max = dist / cruise * (1.5 if G.grown() else 2.0) + 30.0
+	patience = patience_max
+	hud.set_hearts(hearts, max_hearts)
+	hud.set_patience(1.0, job.rider)
+	hud.show_trip(true)
+
+func _trip_tick(dt: float) -> void:
+	if not trip_on or job.is_empty() or job.phase != "deliver":
+		return
+	patience -= dt
+	hud.set_patience(patience / patience_max, job.rider)
+	if patience <= 0.0:
+		_fail("Oh no! They got tired of waiting! Let's try again!")
+
+func _end_trip() -> void:
+	trip_on = false
+	hud.show_trip(false)
+
+## The trip didn't work out: back to where the family waits, and go again.
+func _fail(line: String) -> void:
+	if state != "drive":
+		return
+	state = "busy"
+	_end_trip()
+	hud.hide_chooser()
+	hud.hide_prompt()
+	if obstacle:
+		obstacle.queue_free()
+		obstacle = null
+	G.say(line, true)
+	sfx.play("boing", 0.0, 0.5)
+	train.target_speed = 0.0
+	await get_tree().create_timer(2.6, false).timeout
+	hud.fade(1.0, 0.6)
+	await get_tree().create_timer(0.7, false).timeout
+	var st: Dictionary = places.by_id[job.from]
+	for i in riders.size():
+		var c: Critter = riders[i]
+		if is_instance_valid(c):
+			c.reparent(self)
+			c.global_position = st.spots[1 + i % 3]
+			c.face(st.pos)
+			c.rotation.y = c.face_yaw
+	for it in cargo_items:
+		if is_instance_valid(it):
+			it.queue_free()
+	cargo_items.clear()
+	for s in world.tracks.splits:
+		s.branch = false
+	train.teleport(st.track, st.d + STOP_AHEAD)
+	cam.snap()
+	job.phase = "pickup"
+	_show_job()
+	hud.fade(0.0, 0.6)
+	await get_tree().create_timer(0.8, false).timeout
+	state = "drive"
+	station_sequence(st)
 
 # ------------------------------------------------------------------ satellites
 
@@ -594,7 +787,7 @@ func station_sequence(st: Dictionary) -> void:
 		return
 	var at_pickup: bool = job.phase == "pickup" and job.from == st.id
 	var at_drop: bool = job.phase == "deliver" and job.to == st.id
-	if at_pickup or (at_drop and job.type != "rocket"):
+	if at_pickup or (at_drop and job.type != "rocket" and job.type != "plane"):
 		_station_cam(st)
 	if at_pickup:
 		if job.type == "cargo":
@@ -602,11 +795,18 @@ func station_sequence(st: Dictionary) -> void:
 		else:
 			await _board(st)
 		job.phase = "deliver"
+		_start_trip()
 		_show_job()
-		G.say("All aboard! Next stop, %s!" % places.by_id[job.to].name, true)
+		if job.type == "plane":
+			G.say("All aboard! Next stop, the airport!", true)
+		else:
+			G.say("All aboard! Next stop, %s!" % places.by_id[job.to].name, true)
 		await get_tree().create_timer(1.6, false).timeout
 	elif at_drop:
-		if job.type == "rocket":
+		_end_trip()
+		if job.type == "plane":
+			await plane_trip.run(st)
+		elif job.type == "rocket":
 			await _rocket_trip(st)
 		elif job.type == "cargo":
 			await _unload_cargo(st)
@@ -782,6 +982,9 @@ func _unload_cargo(st: Dictionary) -> void:
 
 func _reward(_st: Dictionary) -> void:
 	G.save.stars = int(G.save.stars) + 1
+	if challenge() and trip_bumps == 0 and job.get("type", "") != "":
+		G.save.stars = int(G.save.stars) + 1
+		G.say("Three stars! You are a super star engineer!", true)
 	G.write_save()
 	sfx.play("tada")
 	hud.celebrate("star")

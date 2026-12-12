@@ -146,7 +146,7 @@ static func carve(samples: Array) -> void:
 ## Blend weights for the ground shader: r sand, g rock, b dirt, a snow.
 static func ground_color(x: float, z: float, h: float, ny: float, track: float) -> Color:
 	var n := _n2.get_noise_2d(x * 1.7, z * 1.7)
-	var sand := 1.0 - smoothstep(1.3 + n * 0.6, 2.4 + n * 0.6, h)
+	var sand := 1.0 - smoothstep(0.5 + n * 0.4, 1.4 + n * 0.4, h)
 	var rock := smoothstep(0.86, 0.68, ny)
 	rock = maxf(rock, smoothstep(34.0, 46.0, h) * 0.8)
 	var snow := smoothstep(50.0 + n * 6.0, 56.0 + n * 6.0, h)
