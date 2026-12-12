@@ -522,7 +522,10 @@
     }
 
     const left = UI.h("div", {}, renderCleaningCard(now), renderDinnerSection(now));
-    const right = UI.h("div", {}, renderAttentionSection(now), renderGoodToKnowSection(now));
+    /* Reminders and notes for whoever holds this phone (or the whole
+       house on the wall). Nothing shows when there is nothing to say. */
+    const forYou = typeof Family !== "undefined" ? Family.todayCard(now) : null;
+    const right = UI.h("div", {}, forYou, renderAttentionSection(now), renderGoodToKnowSection(now));
 
     root.appendChild(UI.h("div", { class: "two-col" }, left, right));
   }

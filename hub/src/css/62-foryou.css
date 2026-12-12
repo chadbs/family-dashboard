@@ -1,0 +1,148 @@
+/* ============================================================
+   For You — reminders, notes, the week ahead.
+   ============================================================ */
+
+/* Eight tabs on a phone: a touch smaller so every label fits. */
+@media (max-width: 440px) {
+  .tabbar button { font-size: 0.62rem; letter-spacing: 0; gap: 2px; }
+  .tabbar button svg { width: 20px; height: 20px; }
+}
+.tabbar button { position: relative; }
+.tabbar button.has-badge::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 7px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tulip);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+@media (min-width: 900px) {
+  .tabbar button.has-badge::after { top: 50%; left: auto; right: 12px; margin-top: -4px; }
+}
+
+.fy-pick { display: flex; flex-direction: column; gap: 10px; }
+.fy-pick-title { font-family: var(--serif); font-size: 1.3rem; line-height: 1.2; }
+.fy-pick p { margin: 0; }
+
+.fy-push { display: flex; flex-direction: column; gap: 12px; }
+.fy-push-line { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; line-height: 1.45; }
+.fy-push-line svg { width: 19px; height: 19px; flex-shrink: 0; margin-top: 1px; color: var(--delft); }
+.fy-push-amber { background: var(--amber-soft); border-color: transparent; }
+.fy-push-amber .fy-push-line svg { color: var(--amber); }
+.fy-push-leaf .fy-push-line svg { color: var(--leaf); }
+.fy-push .btn-row > .btn { flex: 0 0 auto; min-width: 0; }
+
+.fy-filter { max-width: 26rem; }
+
+.fy-when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Reminder rows: a tick (one-off) or a repeat mark, then the text. */
+.fy-row { padding: 6px 12px 6px 10px; gap: 6px; }
+.fy-open {
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fy-tick,
+.fy-rep {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+}
+.fy-tick { cursor: pointer; }
+.fy-tick svg {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border: 2px solid var(--line-2);
+  border-radius: 8px;
+  color: transparent;
+  transition: all 0.14s ease;
+}
+.fy-tick:hover svg { border-color: var(--leaf); color: var(--leaf); }
+.fy-rep svg { width: 18px; height: 18px; }
+.fy-past .row-sub { color: var(--tulip); }
+
+/* Notes */
+.fy-compose { display: flex; flex-direction: column; gap: 8px; }
+.fy-to-row { display: flex; align-items: center; gap: 8px; }
+.fy-to { width: auto; min-height: 38px; padding: 6px 10px; }
+.fy-none { margin: 0; padding: 0 16px 16px; }
+.fy-note { align-items: flex-start; }
+.fy-dot { width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; flex-shrink: 0; background: transparent; }
+.fy-unseen .fy-dot { background: var(--tulip); }
+.fy-unseen .row-title { font-weight: 650; }
+
+/* The week */
+.fy-week { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
+@container (max-width: 22rem) {
+  .fy-item { grid-template-columns: 20px 3.7rem minmax(0, 1fr); }
+  .fy-item .chip { display: none; }
+}
+.fy-day { display: flex; flex-direction: column; gap: 4px; }
+.fy-day + .fy-day { border-top: 1px solid var(--line); padding-top: 12px; }
+.fy-day-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.fy-item {
+  display: grid;
+  grid-template-columns: 22px 4.6rem 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 0.93rem;
+}
+.fy-item-ic { display: grid; place-items: center; color: var(--ink-3); }
+.fy-item-ic svg { width: 17px; height: 17px; }
+.fy-item-time { color: var(--ink-2); font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fy-item-title { min-width: 0; overflow-wrap: anywhere; }
+.fy-event .fy-item-ic { color: var(--delft); }
+.fy-mine .fy-item-ic, .fy-mine .fy-item-title { color: var(--delft-ink); font-weight: 600; }
+:root[data-theme="dark"] .fy-mine .fy-item-title,
+:root:not([data-theme="light"]) .fy-mine .fy-item-title { color: var(--delft); }
+.fy-trash .fy-item-ic { color: var(--leaf); }
+.fy-birthday .fy-item-ic { color: var(--amber); }
+.fy-note-mini .fy-item-ic { color: var(--tulip); }
+
+.fy-switch { text-align: center; margin: 0; }
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--delft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* "I'm at the store" */
+.fy-trip-start { justify-content: center; gap: 8px; border-style: dashed; }
+.fy-trip { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fy-trip.is-on { background: var(--leaf-soft); border-color: transparent; }
+.fy-trip-line { display: flex; gap: 12px; align-items: center; }
+.fy-trip-line svg { width: 22px; height: 22px; color: var(--leaf); flex-shrink: 0; }
+.fy-trip-title { font-weight: 650; }
+.fy-stores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fy-stores .btn { min-height: 54px; }
+.fy-trip-mini { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.fy-trip-mini .fy-item-ic { color: var(--leaf); }
+.fy-trip-mini .fy-item-title { font-weight: 600; }

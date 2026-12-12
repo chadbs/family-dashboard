@@ -5,10 +5,12 @@
 
 const TABS = [
   { route: "today", label: "Today", icon: "sun" },
+  { route: "foryou", label: "For You", icon: "bell" },
   { route: "meals", label: "Meals", icon: "pot" },
   { route: "recipes", label: "Recipes", icon: "book" },
   { route: "house", label: "House", icon: "home" },
   { route: "rewards", label: "Stars", icon: "star" },
+  { route: "budget", label: "Budget", icon: "wallet" },
   { route: "bible", label: "Bible", icon: "cross" },
 ];
 
@@ -96,6 +98,8 @@ async function boot() {
   if (typeof Assistant !== "undefined") Assistant.mount();
   Router.mount(document.getElementById("main"));
   Store.on(Router.refresh);
+  /* The dot on For You when a note is waiting. */
+  if (typeof Family !== "undefined") Store.on(Family.badge);
 
   /* The wall opens /display and gets the always-on view; everything else
      gets the phone app. Same page, same data. */
@@ -105,8 +109,18 @@ async function boot() {
     document.documentElement.classList.add("display-root");
     Display.start();
   } else {
-    Router.go("today");
+    /* A tapped notification opens /#foryou; any tab name works. */
+    const asked = (location.hash || "").replace(/^#/, "");
+    if (asked && typeof Family !== "undefined" && Family.open(asked)) {
+      history.replaceState(null, "", location.pathname + location.search);
+    } else {
+      Router.go("today");
+    }
   }
+  window.addEventListener("hashchange", function () {
+    const r = (location.hash || "").replace(/^#/, "");
+    if (r && typeof Family !== "undefined") Family.open(r);
+  });
 
   watchMidnight();
 
@@ -124,6 +138,10 @@ async function boot() {
      and artifact copies still tidy after themselves. */
   if (Store.mode !== "server") prune();
   Router.refresh();
+
+  /* Notifications: register the worker and refresh this phone's
+     subscription. Only the hosted app can push. */
+  if (typeof Push !== "undefined") Push.start();
 
   /* The backyard sensor, once we know whether this copy of the page can
      reach it. Refreshed while the app is open, paused when it is not. */

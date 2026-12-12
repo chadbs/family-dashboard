@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#2d9cdb">
+  <title>Bunny &amp; Turtle World</title>
+  <link rel="icon" href="./assets/art/hero_addie.jpg">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Loading -->
+  <section id="loading" class="screen on">
+    <div class="load-box">
+      <div class="load-emoji">🐰 🚂 🐢 🚀</div>
+      <h2>Getting Bunny &amp; Turtle World Ready…</h2>
+      <div class="load-bar"><div class="load-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- Title Screen -->
+  <section id="title" class="screen">
+    <div class="splash-bg"></div>
+    <div class="title-wrap">
+      <div class="brand">
+        <span class="brand-tag">✨ 3D ADVENTURE</span>
+        <h1>Bunny &amp; Turtle World</h1>
+        <p class="subtitle">Michigan • Florida • Arizona • Outer Space</p>
+      </div>
+      <div class="hero-row">
+        <button id="pickAddie" class="hero-card addie">
+          <img src="./assets/art/hero_addie.jpg" alt="Addie Bunny">
+          <div class="h-name">Addie</div>
+          <div class="h-role">Big Explorer (Age 4)</div>
+          <div class="h-stars" id="addieStars">⭐ 0</div>
+        </button>
+        <button id="pickSophie" class="hero-card sophie">
+          <img src="./assets/art/hero_sophie.jpg" alt="Sophie Turtle">
+          <div class="h-name">Sophie</div>
+          <div class="h-role">Little Explorer (Age 2)</div>
+          <div class="h-stars" id="sophieStars">⭐ 0</div>
+        </button>
+      </div>
+      <div class="audio-row">
+        <button id="btnMusic" class="pill">🎵 Music</button>
+        <button id="btnSfx" class="pill">🔊 Sounds</button>
+        <button id="btnVoice" class="pill">🗣️ Voice</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- World Hub -->
+  <section id="worlds" class="screen">
+    <div class="hub-top">
+      <button id="btnBackTitle" class="pill">◀ Players</button>
+      <div id="worldWho" class="badge">🐰 Addie</div>
+      <div id="worldStars" class="badge gold">⭐ 0</div>
+      <button id="btnAlbum" class="pill">📸 Space &amp; Spyglass Photos</button>
+    </div>
+    <h2 class="hub-title">Where should we explore?</h2>
+    <div id="worldGrid" class="world-grid"></div>
+  </section>
+
+  <!-- Photo Album -->
+  <section id="album" class="screen">
+    <div class="hub-top">
+      <button id="btnCloseAlbum" class="pill">◀ Back to Worlds</button>
+      <div class="badge">📸 Explorer Photo Album</div>
+    </div>
+    <div id="albumGrid" class="album-grid"></div>
+  </section>
+
+  <!-- 3D Gameplay HUD -->
+  <section id="hud" class="screen">
+    <div class="hud-top">
+      <button id="btnHudWorlds" class="pill">🌍 Worlds</button>
+      <div id="hudMission" class="mission-pill">🐰 Let's explore!</div>
+      <div id="hudStars" class="badge gold">⭐ 0</div>
+      <button id="btnHudSpy" class="pill">🛰️ Spyglass</button>
+      <button id="btnHudLaunch" class="pill coral">🚀 Launch!</button>
+    </div>
+
+    <div class="hud-controls">
+      <div class="touch-steer">
+        <button id="tLeft" class="pad-btn">⬅</button>
+        <button id="tGo" class="pad-btn go">▲</button>
+        <button id="tRight" class="pad-btn">➡</button>
+      </div>
+      <div class="act-group">
+        <button id="btnBoost" class="act-btn boost">⚡</button>
+        <button id="btnAct" class="act-btn main">📯 HOP!</button>
+      </div>
+    </div>
+    <div class="tv-hint">⬅➡ Steer • ⬆ Go • OK Hop &amp; Toot • Back Worlds</div>
+  </section>
+
+  <!-- Satellite Spyglass Overlay -->
+  <div id="spyOverlay" class="overlay">
+    <div class="spy-card">
+      <h2 id="spyTitle">🛰️ Satellite Spyglass</h2>
+      <p id="spySub">Spot your friend on the satellite map!</p>
+      <canvas id="spyCanvas" width="512" height="512"></canvas>
+      <div class="spy-btns">
+        <button id="btnSpySnap" class="big-btn">📸 LOCK ON!</button>
+        <button id="btnSpySkip" class="pill">Skip to 3D ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rocket Launch & Orbit Overlay -->
+  <div id="rocketOverlay" class="overlay transparent">
+    <div class="rk-top">
+      <h2 id="rkTitle">🚀 Rocket Launchpad</h2>
+    </div>
+    <div id="rkBig" class="rk-big"></div>
+    <div id="rkControls" class="rk-controls"></div>
+  </div>
+
+  <!-- Mission Complete Celebration -->
+  <section id="win" class="screen">
+    <div class="win-card">
+      <div class="win-emoji">🎉 ⭐ 🐰 🐢 ⭐ 🎉</div>
+      <h2 id="winMsg">Hooray! Mission Complete!</h2>
+      <div id="winStars" class="win-stars">⭐ 3 Total Stars</div>
+      <div class="win-btns">
+        <button id="btnWinNext" class="big-btn">🛰️ Next Mission!</button>
+        <button id="btnWinWorlds" class="pill">🌍 Pick a World</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="importmap">
+    { "imports": { "three": "../game/vendor/three.module.js" } }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

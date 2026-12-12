@@ -81,6 +81,35 @@ editing the app and shipping it are the same act.
 | `GET /api/prices` | Meijer vs ALDI prices from `public/prices.json` (the nightly sweep; every push carries the latest) |
 | `POST /api/import` | `{url}` → the recipe on that page (schema.org Recipe block: name, photo, ingredients, steps, time, servings, author). Follows a Pinterest pin to its blog when it can. |
 | `GET /manifest.webmanifest` | so phones install it as an app |
+| `GET /sw.js`, `/icon-*.png` | the service worker (shows notifications, caches nothing) and home-screen icons |
+| `GET /api/push/key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` | a phone signs up for notifications as Chad or Kenzie |
+| `POST /api/push/test` · `GET /api/push/status` | a test buzz; devices per person and the last scheduler tick |
+| `POST /api/budget` · `GET /api/budget/meta` | the Household Ledger summary for the Budget tab (see `BUDGET-HANDOFF.md`) |
+| `GET /api/calendar` | the next three weeks of the family Google calendar (cached 30 min) |
+| `POST /api/trip` · `POST /api/trip/end` | "I'm at the store": pings the other phone; for two hours, items added to the grocery list by hand ping the shopper |
+
+## Reminders, notes and notifications (`family.ts`)
+
+Reminders (`colls.reminders`) and notes (`colls.notes`) are ordinary hub
+items, so every screen shows them. What `family.ts` adds is the buzz:
+
+- Each phone picks who it is (For You tab, stored on the phone) and, once
+  added to the Home Screen, turns on notifications. That makes a Web Push
+  subscription the server keeps under `["push","subs",…]`.
+- Every reminder's next time is worked out in **America/Detroit** (DST
+  included) and kept in a KV index `["push","due",ms,id]`. A Deno cron every
+  minute reads only what is already due. The wall's 20-second polling also
+  nudges a tick, so reminders still go out if cron is unavailable.
+- A new note pushes to its recipient(s) immediately.
+- Push is plain WebCrypto (`webpush.ts`: VAPID + RFC 8291 aes128gcm),
+  checked byte for byte against the RFC's worked example
+  (`deno test -A --unstable-kv cloud/`).
+- **VAPID keys**: with no env vars set, the server makes a key pair once and
+  keeps it in KV — nothing to configure. To pin your own instead, set
+  `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (base64url) in Deno Deploy;
+  phones notice the new key and re-subscribe by themselves. Never commit
+  keys.
+- iPhone: push only reaches a page **added to the Home Screen** (iOS 16.4+).
 
 ## Getting Kenzie's Pinterest recipes in
 
@@ -160,6 +189,9 @@ repo.
 |---|---|
 | `GROK_WEBHOOK_URL` | Where `/api/assistant` POSTs `{requestId, text, kind, askedAt, appUrl}`. Must be `http` or `https`. |
 | `GROK_WEBHOOK_KEY` | Sent as `Authorization: Bearer <key>`. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional. Web Push keys; without them the server keeps its own pair in KV. |
+| `VAPID_SUBJECT` | Optional. Contact for push services; defaults to the app's URL. |
+| `CALENDAR_ICAL_URL` | Optional. Overrides the calendar link read from `public/config.js`. |
 
 ## Our usuals (`docs.picks`)
 
