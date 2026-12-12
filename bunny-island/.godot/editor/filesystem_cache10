@@ -1,5 +1,6 @@
 031fd14c4f62f09d974deed29042f09b
-::res://::1797110791
+::res://::1797111431
+DESIGN.md::TextFile::-1::1797111431::0::1::::<><><>0<>0<><>::
 export_presets.cfg::TextFile::-1::1797110791::0::1::::<><><>0<>0<><>::
 main.tscn::PackedScene::-1::1797107676::0::1::::<><><>0<>0<><>::res://scripts/main.gd
 ::res://android/::1797110790
@@ -8,7 +9,7 @@ banner.png::CompressedTexture2D::3902427136098134329::1797110504::1797110542::1:
 Fredoka.woff2::FontFile::339855056402459313::1797107664::1797108176::1::::<><><>0<>0<>14787b5c3a5de69365d936e63dc93074<>res://.godot/imported/Fredoka.woff2-b711b448d4e4033cc152f9c9ce684483.fontdata::
 icon.png::CompressedTexture2D::2361782399476273536::1797110504::1797110542::1::::<><><>0<>0<>2dc301731aa3d75deadf8977c8c4b1cf<>res://.godot/imported/icon.png-b6a7fb2db36edd3d95dc42f1dc8c1c5d.ctex::
 OFL.txt::TextFile::-1::1797107664::0::1::::<><><>0<>0<><>::
-::res://build/::1797110795
+::res://build/::1797111446
 ::res://scripts/::1797110434
 animal.gd::GDScript::2340190282776779989::1797109501::0::1::::Animal<>Node3D<><>0<>0<><>::
 cam.gd::GDScript::5560738179014451205::1797108923::0::1::::CamRig<>Camera3D<><>0<>0<><>::
@@ -27,7 +28,7 @@ tracks.gd::GDScript::8810658738505590271::1797108184::0::1::::Tracks<>Node3D<><>
 train.gd::GDScript::2768015391696732018::1797110373::0::1::::Train<>Node3D<><>0<>0<><>::
 water.gdshader::Shader::2291078351641565949::1797108072::0::1::::<><><>0<>0<><>::
 world.gd::GDScript::2884951821595729450::1797109130::0::1::::World<>Node3D<><>0<>0<><>::
-::res://tools/::1797110787
+::res://tools/::1797111446
 make_art.gd::GDScript::6690949059532509221::1797110502::0::1::::<>SceneTree<><>0<>0<><>::
 ::res://voice/::1797110291
 0b94ebfe40e2.mp3::AudioStreamMP3::8083164178293404135::1796355820::1797110290::1::::<><><>0<>0<>1499c36a925d2fde7ffa78bd025cc523<>res://.godot/imported/0b94ebfe40e2.mp3-16cf3b53f604aa6c70a5cbc5e2c6cd19.mp3str::
