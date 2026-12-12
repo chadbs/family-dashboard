@@ -134,7 +134,7 @@ static func carve(samples: Array) -> void:
 				continue
 			var d := sqrt(best)
 			var h := heights[idx(i, j)]
-			corridor[idx(i, j)] = smoothstep(9.0, 3.0, d)
+			corridor[idx(i, j)] = smoothstep(6.0, 2.6, d)
 			if bflag == 1 and h > by + 5.0:
 				continue   # inside the mountain: leave it, the train goes through
 			if bflag == 2 and h < by - 3.0:

@@ -912,6 +912,7 @@ func _rocket_trip(st: Dictionary) -> void:
 		var spot: Vector3 = st.spots[1 + i % 3]
 		var foot := pad + (spot - pad).normalized() * 6.0
 		foot.y = pad.y + 1.1
+		c.visible = true
 		c.hop_path([foot, spot], 0.45, 1.6)
 		c.arrived.connect(func(): c.cheer(3.0), CONNECT_ONE_SHOT)
 		await get_tree().create_timer(0.3, false).timeout
@@ -923,6 +924,7 @@ func _rocket_trip(st: Dictionary) -> void:
 	_fade_out_later(leaving, 3.0)
 
 func _into_rocket(c: Critter, seat: Node3D) -> void:
+	c.visible = false   # inside the rocket
 	c.reparent(seat)
 	c.face_yaw = 0.0
 	c.wave(2.0)

@@ -59,7 +59,7 @@ func setup(tk: Tracks, start_t: int, start_d: float) -> void:
 	trail.append(tk0.pos(d))
 	_place()
 
-func _build() -> void:
+func _build_old() -> void:
 	var p: Array = PAINTS[paint]
 	var main_c: Color = p[0]
 	var trim: Color = p[1]
@@ -306,12 +306,12 @@ func _orient(node: Node3D, front: Vector3, rear: Vector3, extra_y := 0.0) -> voi
 
 func _place() -> void:
 	var head := tracks.pos(t, d)
-	_orient(engine, head, trail_point(6.0), sin(bob) * 0.015)
-	var edge := 6.4
+	_orient(engine, head, trail_point(ENGINE_LEN), sin(bob) * 0.012)
+	var edge := ENGINE_LEN + 0.15
 	for i in cars.size():
 		var L := car_offsets[i]
-		_orient(cars[i], trail_point(edge + 0.4), trail_point(edge + L - 0.4))
-		edge += L + 0.5
+		_orient(cars[i], trail_point(edge + 0.3), trail_point(edge + L - 0.3))
+		edge += L + 0.15
 
 func forward() -> Vector3:
 	return -engine.global_transform.basis.z
@@ -321,3 +321,100 @@ func in_tunnel() -> bool:
 
 func set_night(n: float) -> void:
 	head_light.light_energy = n * 2.0
+
+# ------------------------------------------------------------------ the Kenney train
+
+const KS := 1.9                     # Kenney train kit -> our track scale
+const LOCOS := ["res://models/train/train-locomotive-c.glb", "res://models/train/train-locomotive-a.glb", "res://models/train/train-locomotive-b.glb"]
+const ENGINE_LEN := 5.0
+
+func _collect_wheels(n: Node) -> void:
+	for c in n.find_children("wheel*", "MeshInstance3D", true, false):
+		wheels.append(c)
+
+func _kenney(path: String, parent: Node3D) -> Node3D:
+	var n: Node3D = Kit.scene(path).instantiate()
+	parent.add_child(n)
+	n.rotation.y = PI          # the kit faces +Z, our train faces -Z
+	n.scale = Vector3.ONE * KS
+	_collect_wheels(n)
+	Kit.fix_materials(n)
+	return n
+
+func _build() -> void:
+	var p: int = paint % LOCOS.size()
+	# ---- engine
+	engine = Node3D.new()
+	add_child(engine)
+	_kenney(LOCOS[p], engine)
+	# a bunny engineer peeking out of the cab
+	driver = Node3D.new()
+	driver.position = Vector3(0, 1.55, 1.25)
+	engine.add_child(driver)
+	var eng := Critter.make("bunny", 0.42, "white", Color(0.25, 0.5, 1.0), 7)
+	driver.add_child(eng)
+	smoke = _puffs(Color(1, 1, 1, 0.85), 1.8, 1.8)
+	smoke.position = Vector3(0, 3.6, -1.75)
+	engine.add_child(smoke)
+	steam = _puffs(Color(1, 1, 1, 0.8), 0.7, 0.6)
+	steam.position = Vector3(0, 0.6, -2.2)
+	steam.emitting = false
+	engine.add_child(steam)
+	head_light = OmniLight3D.new()
+	head_light.position = Vector3(0, 1.8, -3.0)
+	head_light.light_color = Color(1, 0.9, 0.6)
+	head_light.omni_range = 14.0
+	head_light.light_energy = 0.0
+	engine.add_child(head_light)
+	bell = Node3D.new()
+	engine.add_child(bell)
+	# ---- coal tender, topped with carrots (it's carrot-powered)
+	var tender := Node3D.new()
+	add_child(tender)
+	_kenney("res://models/train/train-carriage-coal.glb", tender)
+	var tm := MB.new()
+	var r := RandomNumberGenerator.new()
+	r.seed = 4
+	for i in 14:
+		var cp := Vector3(r.randf_range(-0.6, 0.6), 2.25, r.randf_range(-1.6, 1.6))
+		tm.cone(cp, 0.18, 0.8, Color(1.0, 0.5, 0.12), 7, Vector3(r.randf_range(1.2, 1.9), r.randf() * TAU, 0))
+		tm.ball(cp + Vector3(0, 0.12, 0), Vector3(0.22, 0.28, 0.22), Color(0.3, 0.75, 0.3), 5)
+	tender.add_child(tm.node())
+	cars.append(tender)
+	car_offsets.append(5.1)
+	# ---- two open flatbed cars with benches, where the families ride
+	for c in 2:
+		var car := Node3D.new()
+		add_child(car)
+		_kenney("res://models/train/train-carriage-flatbed-wood.glb", car)
+		var bm := MB.new()
+		var wood := Color(0.62, 0.4, 0.26)
+		for z in [-1.5, 0.1, 1.7]:
+			bm.box(Vector3(0, 1.0, z), Vector3(1.9, 0.12, 0.7), wood)
+			bm.box(Vector3(0, 1.35, z + 0.36), Vector3(1.9, 0.6, 0.1), wood)
+		for z in [-2.35, 2.35]:
+			for sx in [-0.95, 0.95]:
+				bm.cyl(Vector3(sx, 2.2, z), 0.05, 2.4, Color(1, 1, 1), 6)
+		var awning: Color = [Color(1, 0.4, 0.45), Color(0.35, 0.65, 1)][c]
+		for k in 6:
+			bm.box(Vector3(-1.0 + k * 0.4, 3.42, 0), Vector3(0.4, 0.1, 5.0), Color(1, 1, 1) if k % 2 == 0 else awning)
+		car.add_child(bm.node())
+		for z in [-1.5, 0.1, 1.7]:
+			for sx in [-0.45, 0.45]:
+				var seat := Node3D.new()
+				seat.position = Vector3(sx, 1.05, z)
+				car.add_child(seat)
+				seats.append(seat)
+		cars.append(car)
+		car_offsets.append(5.1)
+	# ---- open hopper for cargo
+	var wag := Node3D.new()
+	add_child(wag)
+	var wk := _kenney("res://models/train/train-carriage-dirt.glb", wag)
+	for c in wk.find_children("cargo", "MeshInstance3D", true, false):
+		c.visible = false
+	cargo_slot = Node3D.new()
+	cargo_slot.position = Vector3(0, 1.2, 0)
+	wag.add_child(cargo_slot)
+	cars.append(wag)
+	car_offsets.append(5.1)

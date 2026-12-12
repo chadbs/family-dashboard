@@ -55,10 +55,12 @@ func _environment() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 0.55
+	env.ambient_light_sky_contribution = 0.75
+	env.ambient_light_color = Color(1.0, 0.95, 0.88)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.15
 	env.glow_enabled = true
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.04
@@ -77,8 +79,8 @@ func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-38), 0)
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = 1.6
+	sun.light_color = Color(1.0, 0.93, 0.8)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 120.0

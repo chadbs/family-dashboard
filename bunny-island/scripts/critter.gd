@@ -57,111 +57,66 @@ func _part(parent: Node3D, key: String, builder: Callable, pos := Vector3.ZERO) 
 	parent.add_child(mi)
 	return mi
 
+const BASE := {"bunny": 0.62, "turtle": 0.95, "giraffe": 0.72}
+const HEAD_PARTS := ["Head", "Cheek", "Blush", "Eye", "Spark", "Ear", "Nose", "Gog", "Oss", "Muzzle", "Smile", "Mouth"]
+
+## Gemini's characters, regrouped so the head turns and the ears wiggle.
 func _build(fur_name: String, accent: Color) -> void:
 	body = Node3D.new()
 	add_child(body)
-	scale = Vector3.ONE * size
-	var black := Color(0.12, 0.1, 0.12)
-	match species:
-		"bunny":
-			var fur: Color = FUR.get(fur_name, FUR.white)
-			var belly := fur.lerp(Color(1, 1, 1), 0.6)
-			var k := "bunny_" + fur_name
-			_part(body, k + "_b", func(m: MB):
-				m.ball(Vector3(0, 0.5, 0), Vector3(0.82, 0.9, 0.78), fur, 12)
-				m.ball(Vector3(0, 0.45, -0.22), Vector3(0.55, 0.62, 0.4), belly, 10)
-				m.ball(Vector3(0, 0.38, 0.38), Vector3(0.3, 0.3, 0.3), Color(1, 1, 1), 8)        # tail puff
-				for sx in [-0.22, 0.22]:
-					m.ball(Vector3(sx, 0.08, -0.12), Vector3(0.26, 0.16, 0.42), fur, 8)           # feet
-					m.ball(Vector3(sx * 1.3, 0.55, -0.26), Vector3(0.16, 0.3, 0.16), fur, 7)      # arms
-			)
-			# little scarf in the family colour
-			_part(body, "scarf_%s" % accent.to_html(), func(m: MB):
-				m.add("torus", MB.T(Vector3(0, 0.9, 0), Vector3(0.62, 0.5, 0.62)), accent, 12)
-				m.ball(Vector3(0.12, 0.82, -0.28), Vector3(0.14, 0.28, 0.08), accent, 6)
-			)
-			head = Node3D.new()
-			head.position = Vector3(0, 1.18, 0)
-			body.add_child(head)
-			_part(head, k + "_h", func(m: MB):
-				m.ball(Vector3(0, 0, 0), Vector3(0.72, 0.64, 0.66), fur, 12)
-				m.ball(Vector3(-0.17, -0.1, -0.26), Vector3(0.22, 0.18, 0.18), belly, 8)
-				m.ball(Vector3(0.17, -0.1, -0.26), Vector3(0.22, 0.18, 0.18), belly, 8)
-				m.ball(Vector3(0, -0.02, -0.33), Vector3(0.1, 0.07, 0.07), Color(1.0, 0.5, 0.62), 6)   # nose
-				m.ball(Vector3(-0.24, -0.08, -0.24), Vector3(0.1, 0.06, 0.04), Color(1.0, 0.6, 0.7), 6)  # cheeks
-				m.ball(Vector3(0.24, -0.08, -0.24), Vector3(0.1, 0.06, 0.04), Color(1.0, 0.6, 0.7), 6)
-			)
-			for sx in [-1.0, 1.0]:
-				var ear := Node3D.new()
-				ear.position = Vector3(sx * 0.15, 0.25, 0.02)
-				ear.rotation.z = -sx * 0.15
-				head.add_child(ear)
-				_part(ear, k + "_ear", func(m: MB):
-					m.ball(Vector3(0, 0.33, 0), Vector3(0.18, 0.7, 0.12), fur, 8)
-					m.ball(Vector3(0, 0.33, -0.04), Vector3(0.1, 0.55, 0.06), Color(1.0, 0.72, 0.8), 7)
-				)
-				ears.append(ear)
-			_eyes(Vector3(0.13, 0.05, -0.29), 0.11)
-		"turtle":
-			var shell := Color(0.32, 0.66, 0.36)
-			var skin := Color(0.62, 0.86, 0.5)
-			_part(body, "turtle_b_%s" % accent.to_html(), func(m: MB):
-				m.ball(Vector3(0, 0.55, 0.05), Vector3(1.2, 0.8, 1.35), shell, 12)
-				m.add("torus", MB.T(Vector3(0, 0.36, 0.05), Vector3(1.22, 0.7, 1.38)), Color(0.95, 0.85, 0.45), 14)
-				for i in 6:
-					var a := TAU * i / 6.0
-					m.ball(Vector3(cos(a) * 0.3, 0.84, 0.05 + sin(a) * 0.36), Vector3(0.3, 0.12, 0.3), shell.darkened(0.25), 6)
-				m.ball(Vector3(0, 0.92, 0.05), Vector3(0.32, 0.12, 0.32), accent, 6)
-				for p in [Vector3(-0.42, 0.18, -0.38), Vector3(0.42, 0.18, -0.38), Vector3(-0.42, 0.18, 0.45), Vector3(0.42, 0.18, 0.45)]:
-					m.ball(p, Vector3(0.28, 0.34, 0.3), skin, 8)
-				m.ball(Vector3(0, 0.3, 0.72), Vector3(0.14, 0.12, 0.25), skin, 6)
-			)
-			head = Node3D.new()
-			head.position = Vector3(0, 0.62, -0.72)
-			body.add_child(head)
-			_part(head, "turtle_h", func(m: MB):
-				m.ball(Vector3(0, 0.0, 0.12), Vector3(0.36, 0.36, 0.5), skin, 8)
-				m.ball(Vector3(0, 0.12, -0.12), Vector3(0.58, 0.54, 0.56), skin, 12)
-				m.ball(Vector3(0, -0.02, -0.38), Vector3(0.22, 0.06, 0.06), Color(0.3, 0.45, 0.25), 6)
-				m.ball(Vector3(-0.2, 0.0, -0.34), Vector3(0.1, 0.06, 0.04), Color(1.0, 0.6, 0.6), 6)
-				m.ball(Vector3(0.2, 0.0, -0.34), Vector3(0.1, 0.06, 0.04), Color(1.0, 0.6, 0.6), 6)
-			)
-			_eyes(Vector3(0.13, 0.2, -0.36), 0.1)
-		"giraffe":
-			var coat := Color(1.0, 0.82, 0.4)
-			var spot := Color(0.78, 0.5, 0.26)
-			_part(body, "giraffe_b", func(m: MB):
-				m.ball(Vector3(0, 1.0, 0.1), Vector3(0.8, 0.7, 1.15), coat, 12)
-				for p in [Vector3(-0.25, 0.4, -0.28), Vector3(0.25, 0.4, -0.28), Vector3(-0.25, 0.4, 0.45), Vector3(0.25, 0.4, 0.45)]:
-					m.rod(p + Vector3(0, 0.4, 0), p - Vector3(0, 0.4, 0), 0.09, coat, 7)
-					m.ball(p - Vector3(0, 0.42, 0), Vector3(0.18, 0.12, 0.2), Color(0.45, 0.3, 0.2), 6)
-				m.rod(Vector3(0, 1.15, -0.3), Vector3(0, 2.0, -0.55), 0.14, coat, 8)
-				for p in [Vector3(0.3, 1.15, 0.0), Vector3(-0.3, 1.05, 0.3), Vector3(0.2, 1.3, 0.35), Vector3(-0.32, 1.2, -0.2), Vector3(0.12, 1.55, -0.42), Vector3(-0.1, 1.8, -0.5)]:
-					m.ball(p, Vector3(0.2, 0.18, 0.2), spot, 6)
-				m.rod(Vector3(0, 1.1, 0.62), Vector3(0, 0.75, 0.75), 0.04, coat, 4)
-			)
-			head = Node3D.new()
-			head.position = Vector3(0, 2.15, -0.62)
-			body.add_child(head)
-			_part(head, "giraffe_h", func(m: MB):
-				m.ball(Vector3(0, 0, 0), Vector3(0.42, 0.4, 0.52), coat, 10)
-				m.ball(Vector3(0, -0.06, -0.24), Vector3(0.32, 0.26, 0.3), Color(1.0, 0.9, 0.62), 8)
-				for sx in [-0.1, 0.1]:
-					m.rod(Vector3(sx, 0.15, 0.05), Vector3(sx, 0.38, 0.08), 0.035, spot, 5)
-					m.ball(Vector3(sx, 0.4, 0.08), Vector3(0.09, 0.09, 0.09), spot, 6)
-					m.ball(Vector3(sx * 2.4, 0.12, 0.08), Vector3(0.2, 0.08, 0.1), coat, 6)
-			)
-			_eyes(Vector3(0.13, 0.06, -0.18), 0.08)
-	# accent: a bow for bigger ones, nothing for babies
-	face_yaw = 0.0
+	scale = Vector3.ONE * size * float(BASE.get(species, 1.0))
+	var model: Node3D = Kit.scene("res://models/gemini/%s.glb" % species).instantiate()
+	Kit.fix_materials(model)
+	model.rotation.y = PI      # Gemini's models face +Z; ours face -Z
+	body.add_child(model)
+	var parts := model.find_children("*", "MeshInstance3D", true, false)
+	var head_node: Node3D = null
+	for p in parts:
+		if p.name == "Head":
+			head_node = p
+	head = Node3D.new()
+	model.add_child(head)
+	if head_node:
+		head.position = head_node.position - Vector3(0, 0.2, 0)
+	var fur: Color = FUR.get(fur_name, FUR.white)
+	var ear_pivots := {}
+	for p in parts:
+		var nm: String = p.name
+		var is_head := false
+		for h in HEAD_PARTS:
+			if nm.begins_with(h):
+				is_head = true
+		var lp: Vector3 = p.position
+		p.owner = null
+		if nm.begins_with("Ear"):
+			var side := "L" if nm.contains("-1") else "R"
+			if not ear_pivots.has(side):
+				var piv := Node3D.new()
+				head.add_child(piv)
+				piv.position = lp - Vector3(0, 0.3, 0) - head.position
+				ear_pivots[side] = piv
+				ears.append(piv)
+			var ep: Node3D = ear_pivots[side]
+			p.reparent(ep, false)
+			p.position = lp - head.position - ep.position
+		elif is_head:
+			p.reparent(head, false)
+			p.position = lp - head.position
+		if nm.begins_with("Eye"):
+			eyes.append(p)
+			p.set_meta("sy", p.scale.y)
+		# recolour: fur for bunnies, the scarf in the family colour
+		if species == "bunny" and (nm in ["Body", "Head"] or nm.begins_with("Arm") or nm.begins_with("Foot") or nm.begins_with("EarOut") or nm.begins_with("Cheek")):
+			_tint(p, fur)
+		if nm.begins_with("Scarf"):
+			_tint(p, accent)
 
-func _eyes(p: Vector3, r: float) -> void:
-	var eye_builder := func(m: MB):
-		m.ball(Vector3.ZERO, Vector3(r, r * 1.2, r * 0.7), Color(0.1, 0.08, 0.12), 8)
-		m.ball(Vector3(r * 0.25, r * 0.3, -r * 0.3), Vector3(r * 0.4, r * 0.4, r * 0.2), Color(1, 1, 1), 5)
-	for sx: float in [-1.0, 1.0]:
-		var e := _part(head, "eye%.2f" % r, eye_builder, Vector3(p.x * sx, p.y, p.z))
-		eyes.append(e)
+func _tint(mi: MeshInstance3D, c: Color) -> void:
+	var m := mi.get_active_material(0)
+	if m is BaseMaterial3D:
+		var d := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+		d.albedo_color = c
+		mi.material_override = d
 
 # ------------------------------------------------------------------ actions
 
@@ -206,7 +161,7 @@ func _process(dt: float) -> void:
 		if blink_t < -0.12:
 			blink_t = randf_range(1.8, 4.5)
 	for e in eyes:
-		e.scale.y = blink
+		e.scale.y = blink * float(e.get_meta("sy", 1.0))
 	var ear_w := sin(t * 2.3 + phase) * 0.06
 	for i in ears.size():
 		ears[i].rotation.x = ear_w * (1 if i == 0 else -1) + (0.25 if state == "hop" else 0.0)
@@ -264,7 +219,7 @@ static func family(sp: String, seed_i: int) -> Array:
 		if sp == "giraffe":
 			sz = 0.9 if i == 0 else 0.62
 		if sp == "turtle":
-			sz = 1.2 if i == 0 else 0.8
+			sz = 0.85 if i == 0 else 0.6
 		var fur: String = furs[r.randi() % furs.size()]
 		out.append(make(sp, sz, fur, accent, seed_i * 3 + i))
 	return out

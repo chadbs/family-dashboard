@@ -148,7 +148,28 @@ func set_target(id: String) -> void:
 func _ground(x: float, z: float) -> float:
 	return Terrain.height(x, z)
 
-func _house(m: MB, p: Vector3, yaw: float, body: Color, roof: Color, s := 1.0) -> void:
+var _house_n := 0
+var _variant_mats := {}
+
+## A Kenney suburban house (21 shapes x 3 colour schemes), facing -Z of yaw.
+func _house(_m: MB, p: Vector3, yaw: float, _body: Color, _roof: Color, s := 1.0) -> void:
+	_house_n += 1
+	var types := "abcdefghijklmnopqrstu"
+	var path := "res://models/town/building-type-%s.glb" % types[(_house_n * 7) % types.length()]
+	var n := Kit.spawn(path, self, p, yaw + PI, 4.6 * s)
+	var v: String = ["a", "b", "c"][_house_n % 3]
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var key: String = str(mi.mesh.get_instance_id()) + v
+		if not _variant_mats.has(key):
+			var src := (mi as MeshInstance3D).get_active_material(0)
+			if src is BaseMaterial3D:
+				var d := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
+				d.albedo_texture = Kit.texture("res://models/town/Textures/variation-%s.png" % v)
+				_variant_mats[key] = d
+		if _variant_mats.has(key):
+			mi.material_override = _variant_mats[key]
+
+func _house_old(m: MB, p: Vector3, yaw: float, body: Color, roof: Color, s := 1.0) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var w := 5.0 * s
 	var h := 3.6 * s
@@ -325,14 +346,8 @@ func _grandma() -> void:
 	p.y = _ground(p.x, p.z)
 	var yaw := atan2(inside.x, inside.z) + PI
 	var b := Basis(Vector3.UP, yaw)
-	m.box(p + Vector3.UP * 1.0, Vector3(8, 2.0, 7), Color(0.75, 0.72, 0.68), Vector3(0, yaw, 0))
-	m.box(p + Vector3.UP * 3.0, Vector3(7.6, 2.4, 6.6), Color(1.0, 0.95, 0.85), Vector3(0, yaw, 0))
-	m.add("prism", Transform3D(b * Basis.from_scale(Vector3(9.0, 3.6, 8.0)), p + Vector3.UP * 6.0), Color(0.62, 0.42, 0.62))
-	m.ball(p + b * Vector3(0, 1.4, -3.4), Vector3(1.6, 2.6, 0.4), Color(0.45, 0.65, 0.95), 10)
-	m.ball(p + b * Vector3(-2.3, 3.0, -3.3), Vector3(1.3, 1.3, 0.3), Color(1, 0.9, 0.5), 10)
-	m.ball(p + b * Vector3(2.3, 3.0, -3.3), Vector3(1.3, 1.3, 0.3), Color(1, 0.9, 0.5), 10)
-	var chim := p + b * Vector3(2.0, 7.0, 1.0)
-	m.box(chim, Vector3(1.0, 2.2, 1.0), Color(0.7, 0.45, 0.4), Vector3(0, yaw, 0))
+	Kit.spawn("res://models/gemini/cottage.glb", self, p, yaw + PI, 1.7)
+	var chim := p + b * Vector3(1.6, 8.4, 0.8)
 	# garden
 	for i in 16:
 		var q := p + b * Vector3(-5.0 + (i % 8) * 1.4, 0, -6.0 - (i / 8) * 1.4)
@@ -452,34 +467,12 @@ func _rocket() -> void:
 
 static func make_rocket() -> Node3D:
 	var root := Node3D.new()
-	var m := MB.new()
-	var white := Color(0.97, 0.97, 1.0)
-	var red := Color(0.95, 0.25, 0.3)
-	m.cyl(Vector3.UP * 4.0, 1.6, 6.0, white, 16)
-	m.ball(Vector3.UP * 1.2, Vector3(3.2, 1.6, 3.2), white, 14)
-	m.cyl(Vector3.UP * 3.0, 1.66, 0.4, red, 16)
-	m.cyl(Vector3.UP * 5.6, 1.66, 0.25, Color(0.3, 0.6, 1), 16)
-	for i in 4:
-		var a := TAU * i / 4.0
-		var d := Vector3(cos(a), 0, sin(a))
-		m.box(d * 1.9 + Vector3.UP * 1.6, Vector3(1.4, 2.6, 0.25), red, Vector3(0, -a, 0))
-	m.cone(Vector3.UP * 0.2, 1.0, 1.0, Color(0.4, 0.4, 0.45), 12, Vector3(PI, 0, 0))
-	m.cyl(Vector3.UP * 7.1, 1.7, 0.3, red, 16)
-	root.add_child(m.node())
-	var dome := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.6
-	sm.height = 3.2
-	sm.radial_segments = 18
-	sm.rings = 9
-	dome.mesh = sm
-	dome.material_override = MB.glass_material()
-	dome.position = Vector3.UP * 7.6
-	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(dome)
+	var r: Node3D = Kit.scene("res://models/gemini/rocket.glb").instantiate()
+	r.scale = Vector3.ONE * 1.5
+	root.add_child(r)
 	var seat := Node3D.new()
 	seat.name = "Seat"
-	seat.position = Vector3.UP * 7.2
+	seat.position = Vector3.UP * 6.5
 	root.add_child(seat)
 	return root
 
@@ -560,11 +553,9 @@ func build_gift(i: int, pop := true) -> Vector3:
 			var st: Dictionary = by_id.beach
 			at = st.pos + st.right * 34.0 + st.fwd * 26.0
 			at.y = maxf(_ground(at.x, at.z), 0.0)
-			for k in 6:
-				m.cyl(Vector3.UP * (1.5 + k * 3.0), 2.2 - k * 0.15, 3.0, Color(1, 0.3, 0.3) if k % 2 == 0 else Color(1, 1, 1), 14)
-			m.cyl(Vector3.UP * 19.5, 1.6, 2.6, Color(1, 0.95, 0.7), 12)
-			m.cone(Vector3.UP * 21.8, 2.0, 2.0, Color(0.3, 0.35, 0.5), 12)
-			m.cyl(Vector3.UP * 0.4, 3.4, 0.8, Color(0.7, 0.7, 0.72), 10)
+			var lh: Node3D = Kit.scene("res://models/gemini/lighthouse.glb").instantiate()
+			lh.scale = Vector3.ONE * 1.9
+			node.add_child(lh)
 			var beam := MB.new()
 			beam.box(Vector3(0, 0, 6), Vector3(0.6, 0.6, 12), Color(1, 0.95, 0.6))
 			var bn := beam.node(MB.glow_material(), false)

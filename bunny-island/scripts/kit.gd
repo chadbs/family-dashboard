@@ -22,6 +22,7 @@ static func spawn(path: String, parent: Node, pos: Vector3, yaw := 0.0, s := 1.0
 	var n: Node3D = ps.instantiate()
 	parent.add_child(n)
 	n.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), pos)
+	fix_materials(n)
 	if not shadows:
 		for mi in n.find_children("*", "GeometryInstance3D", true, false):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -106,6 +107,8 @@ static func _tune(m: BaseMaterial3D, retex: Dictionary, cull_leaves: bool) -> Ba
 		t.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		t.roughness = 1.0
 	t.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	t.metallic = 0.0
+	t.roughness = maxf(t.roughness, 0.7)
 	_tuned[tk] = t
 	return t
 
@@ -113,3 +116,23 @@ static func _tune(m: BaseMaterial3D, retex: Dictionary, cull_leaves: bool) -> Ba
 static func bounds(path: String) -> AABB:
 	var m := merged(path)
 	return m.get_aabb()
+
+static var _fixed := {}
+## Art-pack materials come in a little metallic, which turns them grey-blue
+## under our sky. Make every material in a model matte and fully coloured.
+static func fix_materials(n: Node) -> void:
+	for gi in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := gi as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s)
+			if m is BaseMaterial3D and mi.get_surface_override_material(s) == null and mi.material_override == null:
+				var id := m.get_instance_id()
+				if not _fixed.has(id):
+					var d := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+					d.metallic = 0.0
+					d.metallic_specular = 0.35
+					d.roughness = maxf(d.roughness, 0.7)
+					_fixed[id] = d
+				mi.set_surface_override_material(s, _fixed[id])
