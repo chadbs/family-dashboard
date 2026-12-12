@@ -119,15 +119,15 @@ static func tree_mesh(kind: String) -> ArrayMesh:
 	match kind:
 		"round":
 			m.cyl(Vector3(0, 1.4, 0), 0.32, 2.8, bark, 7)
-			m.ball(Vector3(0, 4.2, 0), Vector3(4.2, 3.8, 4.2), Color(0.36, 0.68, 0.28), 10)
-			m.ball(Vector3(1.2, 3.4, 0.6), Vector3(2.6, 2.4, 2.6), Color(0.42, 0.74, 0.30), 8)
-			m.ball(Vector3(-1.0, 3.6, -0.7), Vector3(2.8, 2.6, 2.8), Color(0.32, 0.62, 0.26), 8)
-			m.ball(Vector3(0.2, 5.5, 0.1), Vector3(2.4, 2.0, 2.4), Color(0.46, 0.78, 0.34), 8)
+			m.ball(Vector3(0, 4.2, 0), Vector3(4.2, 3.8, 4.2), Color(0.36, 0.68, 0.28), 9)
+			m.ball(Vector3(1.2, 3.4, 0.6), Vector3(2.6, 2.4, 2.6), Color(0.42, 0.74, 0.30), 6)
+			m.ball(Vector3(-1.0, 3.6, -0.7), Vector3(2.8, 2.6, 2.8), Color(0.32, 0.62, 0.26), 6)
+			m.ball(Vector3(0.2, 5.5, 0.1), Vector3(2.4, 2.0, 2.4), Color(0.46, 0.78, 0.34), 7)
 		"pine":
 			m.cyl(Vector3(0, 1.0, 0), 0.3, 2.0, bark, 6)
-			m.cone(Vector3(0, 3.0, 0), 2.3, 3.4, Color(0.18, 0.48, 0.32), 9)
-			m.cone(Vector3(0, 4.7, 0), 1.85, 3.0, Color(0.22, 0.54, 0.35), 9)
-			m.cone(Vector3(0, 6.3, 0), 1.3, 2.6, Color(0.26, 0.6, 0.38), 9)
+			m.cone(Vector3(0, 3.0, 0), 2.3, 3.4, Color(0.18, 0.48, 0.32), 7)
+			m.cone(Vector3(0, 4.7, 0), 1.85, 3.0, Color(0.22, 0.54, 0.35), 7)
+			m.cone(Vector3(0, 6.3, 0), 1.3, 2.6, Color(0.26, 0.6, 0.38), 7)
 		"palm":
 			var top := Vector3(0.9, 6.6, 0)
 			for k in 6:
@@ -142,11 +142,11 @@ static func tree_mesh(kind: String) -> ArrayMesh:
 			m.ball(top + Vector3(0.3, -0.45, -0.25), Vector3(0.5, 0.5, 0.5), Color(0.45, 0.32, 0.18), 6)
 		"cherry":
 			m.cyl(Vector3(0, 1.3, 0), 0.3, 2.6, Color(0.45, 0.3, 0.26), 7)
-			m.ball(Vector3(0, 4.0, 0), Vector3(4.4, 3.4, 4.4), Color(1.0, 0.72, 0.84), 10)
-			m.ball(Vector3(1.3, 3.3, 0.4), Vector3(2.6, 2.2, 2.6), Color(1.0, 0.8, 0.9), 8)
-			m.ball(Vector3(-1.1, 3.5, -0.6), Vector3(2.8, 2.4, 2.8), Color(0.98, 0.66, 0.8), 8)
+			m.ball(Vector3(0, 4.0, 0), Vector3(4.4, 3.4, 4.4), Color(1.0, 0.72, 0.84), 9)
+			m.ball(Vector3(1.3, 3.3, 0.4), Vector3(2.6, 2.2, 2.6), Color(1.0, 0.8, 0.9), 6)
+			m.ball(Vector3(-1.1, 3.5, -0.6), Vector3(2.8, 2.4, 2.8), Color(0.98, 0.66, 0.8), 6)
 		"bush":
-			m.ball(Vector3(0, 0.6, 0), Vector3(2.0, 1.4, 2.0), Color(0.34, 0.64, 0.28), 8)
+			m.ball(Vector3(0, 0.6, 0), Vector3(2.0, 1.4, 2.0), Color(0.34, 0.64, 0.28), 6)
 			m.ball(Vector3(0.7, 0.5, 0.3), Vector3(1.3, 1.0, 1.3), Color(0.4, 0.7, 0.3), 7)
 			m.ball(Vector3(-0.3, 0.9, 0.5), Vector3(0.35, 0.35, 0.35), Color(1, 0.4, 0.5), 6)
 			m.ball(Vector3(0.5, 0.95, -0.4), Vector3(0.35, 0.35, 0.35), Color(1, 0.4, 0.5), 6)
@@ -219,7 +219,7 @@ func _trees() -> void:
 			s *= 1.2
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.15), s)), Vector3(x, h - 0.2, z))
 		var tint := Color.from_hsv(rng.randf_range(-0.03, 0.04), rng.randf_range(0.0, 0.12), rng.randf_range(0.88, 1.0))
-		var key := "%s:%d:%d" % [kind, floori(x / 110.0), floori(z / 110.0)]
+		var key := kind
 		if not groups.has(key):
 			groups[key] = [[], []]
 		groups[key][0].append(xf)
@@ -227,19 +227,18 @@ func _trees() -> void:
 		placed += 1
 	for key in groups:
 		var kind: String = key.split(":")[0]
-		_multimesh(meshes[kind], groups[key][0], groups[key][1], true, "Trees_" + key)
+		_chunked(meshes[kind], groups[key][0], groups[key][1], 80.0, 340.0, true, "Trees_" + key)
 
 func _flowers() -> void:
+	# kept tiny: thousands of these are drawn, so every triangle counts
 	var fm := MB.new()
-	fm.cyl(Vector3(0, 0.25, 0), 0.04, 0.5, Color(0.3, 0.6, 0.25), 4)
-	for k in 5:
-		var a := TAU * k / 5.0
-		fm.ball(Vector3(cos(a) * 0.16, 0.55, sin(a) * 0.16), Vector3(0.2, 0.08, 0.2), Color(1, 1, 1), 5)
-	fm.ball(Vector3(0, 0.57, 0), Vector3(0.14, 0.1, 0.14), Color(1.0, 0.85, 0.2), 5)
+	fm.cone(Vector3(0, 0.25, 0), 0.05, 0.5, Color(0.3, 0.6, 0.25), 3)
+	fm.cyl(Vector3(0, 0.55, 0), 0.24, 0.07, Color(1, 1, 1), 6)
+	fm.cyl(Vector3(0, 0.58, 0), 0.09, 0.07, Color(1.0, 0.85, 0.2), 4)
 	var gm := MB.new()
-	for k in 5:
-		var a := TAU * k / 5.0 + 0.3
-		gm.cone(Vector3(cos(a) * 0.15, 0.3, sin(a) * 0.15), 0.07, 0.65, Color(0.38, 0.7, 0.3), 4, Vector3(sin(a) * 0.3, 0, cos(a) * 0.3))
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.3
+		gm.cone(Vector3(cos(a) * 0.12, 0.3, sin(a) * 0.12), 0.08, 0.65, Color(0.36, 0.66, 0.28), 3, Vector3(sin(a) * 0.3, 0, cos(a) * 0.3))
 	var palette := [Color(1, 0.45, 0.55), Color(1, 0.95, 0.5), Color(0.75, 0.55, 1), Color(1, 1, 1), Color(1, 0.6, 0.3), Color(0.5, 0.75, 1)]
 	var fx := []
 	var fc := []
@@ -263,8 +262,26 @@ func _flowers() -> void:
 				fc.append(palette[rng.randi() % palette.size()])
 		elif gx.size() < 3500:
 			gx.append(xf)
-	_multimesh(fm.mesh(), fx, fc, false, "Flowers")
-	_multimesh(gm.mesh(), gx, [], false, "Grass")
+	_chunked(fm.mesh(), fx, fc, 50.0, 95.0, false, "Flowers")
+	_chunked(gm.mesh(), gx, [], 50.0, 80.0, false, "Grass")
+
+## Split instances into square chunks so far-away and off-screen ones are
+## skipped, each chunk fading out past vis_end metres.
+func _chunked(mesh: Mesh, xfs: Array, cols: Array, size: float, vis_end: float, shadows: bool, nm: String) -> void:
+	var groups := {}
+	for i in xfs.size():
+		var o: Vector3 = xfs[i].origin
+		var key := Vector2i(floori(o.x / size), floori(o.z / size))
+		if not groups.has(key):
+			groups[key] = [[], []]
+		groups[key][0].append(xfs[i])
+		if not cols.is_empty():
+			groups[key][1].append(cols[i])
+	for key in groups:
+		var mi := _multimesh(mesh, groups[key][0], groups[key][1], shadows, "%s_%d_%d" % [nm, key.x, key.y])
+		mi.visibility_range_end = vis_end
+		mi.visibility_range_end_margin = 10.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 func _rocks() -> void:
 	var rm := MB.new()

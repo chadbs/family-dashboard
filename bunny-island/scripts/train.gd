@@ -215,6 +215,7 @@ func _puffs(col: Color, size: float, life: float) -> CPUParticles3D:
 	sm.rings = 4
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1, 1, 1)
@@ -269,7 +270,6 @@ func _process(delta: float) -> void:
 		var ph := -wheel_rot + (0.0 if i == 0 else PI * 0.5)
 		rods[i].position = Vector3(rods[i].position.x, 0.62 + sin(ph) * 0.3, 0.5 + cos(ph) * 0.3)
 	smoke.emitting = speed > 0.3 or toot_t > 0.0
-	smoke.amount_ratio = clampf(0.25 + speed / 14.0, 0.25, 1.0)
 	toot_t = maxf(0.0, toot_t - delta)
 	bell.rotation.z = sin(Time.get_ticks_msec() * 0.012) * 0.5 * clampf(toot_t, 0.0, 1.0)
 	bob += delta * (2.0 + speed)

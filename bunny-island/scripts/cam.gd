@@ -14,7 +14,7 @@ var shake := 0.0
 var _pos := Vector3.ZERO
 var _look := Vector3.ZERO
 var _lift := 0.0
-var _init := false
+var _ready_snap := false
 
 const NAMES := ["chase", "high", "driver", "side"]
 
@@ -27,7 +27,7 @@ func cycle() -> void:
 	mode = (mode + 1) % 4
 
 func snap() -> void:
-	_init = false
+	_ready_snap = false
 
 func _process(dt: float) -> void:
 	if train == null:
@@ -53,8 +53,8 @@ func _process(dt: float) -> void:
 		match mode:
 			0:
 				var spd := clampf(train.speed / 14.0, 0.0, 1.0)
-				wp = train.trail_point(15.0 + spd * 4.0) + up * (6.5 + _lift)
-				wl = base + f * (10.0 + spd * 6.0) + up * (1.2 + _lift * 0.2)
+				wp = train.trail_point(32.0 + spd * 4.0) + up * (9.0 + _lift)
+				wl = base + f * (12.0 + spd * 6.0) + up * (0.5 + _lift * 0.2)
 			1:
 				wp = train.trail_point(22.0) + up * (34.0 + _lift)
 				wl = base + f * 14.0
@@ -63,12 +63,12 @@ func _process(dt: float) -> void:
 				wl = base + f * 30.0 + up * 2.6
 				rate = 12.0
 			3:
-				wp = base + r * 14.0 + up * 4.0 - f * 3.0
+				wp = base + r * 13.0 + up * 6.0 - f * 6.0
 				wl = base + up * 1.5
-	if not _init:
+	if not _ready_snap:
 		_pos = wp
 		_look = wl
-		_init = true
+		_ready_snap = true
 	_pos = _pos.lerp(wp, 1.0 - exp(-dt * rate))
 	_look = _look.lerp(wl, 1.0 - exp(-dt * (rate + 2.0)))
 	var p := _pos

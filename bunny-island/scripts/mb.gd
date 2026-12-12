@@ -19,6 +19,7 @@ static func material() -> StandardMaterial3D:
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
 		_mat.vertex_color_use_as_albedo = true
+		_mat.vertex_color_is_srgb = true
 		_mat.roughness = 0.8
 		_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 		_mat.rim_enabled = true
@@ -30,6 +31,7 @@ static func glow_material() -> StandardMaterial3D:
 	if _mat_glow == null:
 		_mat_glow = StandardMaterial3D.new()
 		_mat_glow.vertex_color_use_as_albedo = true
+		_mat_glow.vertex_color_is_srgb = true
 		_mat_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat_glow.emission_enabled = true
 		_mat_glow.emission = Color(1, 0.85, 0.5)

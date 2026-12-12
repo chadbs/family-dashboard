@@ -21,6 +21,9 @@ func _ready() -> void:
 	add_child(cam)
 	cam.train = train
 	cam.current = true
+	var pf := preload("res://scripts/perf.gd").new()
+	add_child(pf)
+	pf.apply(world)
 	_shots()
 
 func _shots() -> void:

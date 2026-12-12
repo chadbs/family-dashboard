@@ -148,8 +148,8 @@ static func ground_color(x: float, z: float, h: float, ny: float, track: float) 
 	var n2 := _n.get_noise_2d(x * 3.0 + 50.0, z * 3.0)
 	var sand := Color(0.97, 0.88, 0.66)
 	var wet := Color(0.86, 0.76, 0.56)
-	var grass := Color(0.42, 0.74, 0.30).lerp(Color(0.62, 0.82, 0.32), 0.5 + 0.5 * n)
-	grass = grass.lerp(Color(0.82, 0.86, 0.38), clampf(n2 * 1.4 - 0.25, 0.0, 0.5))
+	var grass := Color(0.36, 0.64, 0.26).lerp(Color(0.5, 0.74, 0.3), 0.5 + 0.5 * n)
+	grass = grass.lerp(Color(0.7, 0.8, 0.36), clampf(n2 * 1.4 - 0.25, 0.0, 0.4))
 	var rock := Color(0.58, 0.54, 0.52).lerp(Color(0.68, 0.62, 0.58), 0.5 + 0.5 * n)
 	var snow := Color(0.97, 0.98, 1.0)
 	var col: Color
@@ -231,6 +231,7 @@ static func ground_material() -> StandardMaterial3D:
 	if _ground_mat == null:
 		_ground_mat = StandardMaterial3D.new()
 		_ground_mat.vertex_color_use_as_albedo = true
+		_ground_mat.vertex_color_is_srgb = true
 		_ground_mat.roughness = 0.95
 	return _ground_mat
 
