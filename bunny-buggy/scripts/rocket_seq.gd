@@ -19,7 +19,7 @@ var rocket: Node3D
 var ground: Node3D
 var earth: MeshInstance3D
 var parachute: MeshInstance3D
-var exhaust: GPUParticles3D
+var exhaust: CPUParticles3D
 var cam: Camera3D
 var sky_env: Environment
 
@@ -37,7 +37,7 @@ func start(start_paint := 0) -> void:
 	sky_env.background_mode = Environment.BG_COLOR
 	sky_env.background_color = Color(0.24, 0.64, 0.96)
 	sky_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	sky_env.glow_enabled = true
+	sky_env.glow_enabled = not OS.has_feature("web")
 	sky_env.glow_intensity = 0.7
 	sky_env.glow_bloom = 0.28
 	var we := WorldEnvironment.new()
@@ -101,36 +101,32 @@ func start(start_paint := 0) -> void:
 	parachute.mesh = ps; parachute.position.y = 9.5; parachute.visible = false
 	rocket.add_child(parachute)
 
-	# Fiery volumetric rocket exhaust GPUParticles3D!
-	exhaust = GPUParticles3D.new()
-	exhaust.amount = 90
-	exhaust.lifetime = 0.75
+	# Fiery volumetric rocket exhaust CPUParticles3D!
+	exhaust = CPUParticles3D.new()
+	exhaust.amount = 48
+	exhaust.lifetime = 0.72
 	exhaust.emitting = false
-	var epm := ParticleProcessMaterial.new()
-	epm.direction = Vector3(0, -1, 0)
-	epm.spread = 24.0
-	epm.initial_velocity_min = 10.0
-	epm.initial_velocity_max = 18.0
-	epm.gravity = Vector3(0, -2.0, 0)
-	epm.scale_min = 0.8
-	epm.scale_max = 2.4
+	exhaust.direction = Vector3(0, -1, 0)
+	exhaust.spread = 24.0
+	exhaust.initial_velocity_min = 10.0
+	exhaust.initial_velocity_max = 18.0
+	exhaust.gravity = Vector3(0, -2.0, 0)
+	exhaust.scale_amount_min = 0.8
+	exhaust.scale_amount_max = 2.2
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1.0, 0.96, 0.55, 1.0))
 	grad.add_point(0.35, Color(1.0, 0.45, 0.10, 0.92))
 	grad.set_color(1, Color(0.95, 0.95, 0.95, 0.0))
-	var gt := GradientTexture1D.new()
-	gt.gradient = grad
-	epm.color_ramp = gt
-	exhaust.process_material = epm
+	exhaust.color_ramp = grad
 	var puff := SphereMesh.new()
 	puff.radius = 0.65; puff.height = 1.3; puff.radial_segments = 10; puff.rings = 6
 	var puff_m := StandardMaterial3D.new()
 	puff_m.vertex_color_use_as_albedo = true
 	puff_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff_m.emission_enabled = true; puff_m.emission = Color(1.0, 0.55, 0.15); puff_m.emission_energy_multiplier = 2.8
+	puff_m.emission_enabled = true; puff_m.emission = Color(1.0, 0.55, 0.15); puff_m.emission_energy_multiplier = 2.6
 	puff_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	puff.material = puff_m
-	exhaust.draw_pass_1 = puff
+	exhaust.mesh = puff
 	exhaust.position = Vector3(0, 0.2, 0)
 	rocket.add_child(exhaust)
 

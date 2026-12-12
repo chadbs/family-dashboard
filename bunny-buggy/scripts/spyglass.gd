@@ -142,14 +142,10 @@ func open(wdef: Dictionary, mdef: Dictionary) -> void:
 func _make_fallback_sat() -> void:
 	sat_img = Image.create(512, 512, false, Image.FORMAT_RGB8)
 	var wid: String = world_def.id
-	var c0 := Color(0.16, 0.52, 0.42)
-	var c1 := Color(0.08, 0.32, 0.58)
-	if wid == "arizona": c0 = Color(0.76, 0.40, 0.24); c1 = Color(0.46, 0.20, 0.14)
-	elif wid == "space": c0 = Color(0.14, 0.24, 0.54); c1 = Color(0.05, 0.08, 0.24)
-	for y in 512:
-		for x in 512:
-			var d := Vector2(float(x) / 512.0 - 0.5, float(y) / 512.0 - 0.5).length()
-			sat_img.set_pixel(x, y, c0.lerp(c1, clampf(d * 1.6, 0.0, 1.0)))
+	var c0 := Color(0.14, 0.44, 0.46)
+	if wid == "arizona": c0 = Color(0.64, 0.32, 0.20)
+	elif wid == "space": c0 = Color(0.10, 0.16, 0.42)
+	sat_img.fill(c0)
 	sat_tex = ImageTexture.create_from_image(sat_img)
 	sat_rect.texture = sat_tex
 

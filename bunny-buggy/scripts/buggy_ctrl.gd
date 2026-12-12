@@ -40,10 +40,10 @@ var crumbs: Array[MeshInstance3D] = []
 var targets: Array = []
 var followers: Array[Node3D] = []
 var trail: Array[Vector3] = []
-var flame_l: GPUParticles3D
-var flame_r: GPUParticles3D
-var dust_p: GPUParticles3D
-var confetti_p: GPUParticles3D
+var flame_l: CPUParticles3D
+var flame_r: CPUParticles3D
+var dust_p: CPUParticles3D
+var confetti_p: CPUParticles3D
 var _ramp_cd := 0.0
 
 func setup(wb: WorldBuilder, wdef: Dictionary, mdef: Dictionary) -> void:
@@ -113,58 +113,52 @@ func setup(wb: WorldBuilder, wdef: Dictionary, mdef: Dictionary) -> void:
 	_emit_hud()
 	G.say(str(mission.title))
 
-func _make_flame_particles() -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.amount = 28
-	p.lifetime = 0.28
+func _make_flame_particles() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 20
+	p.lifetime = 0.26
 	p.emitting = false
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, 0.15, -1)
-	pm.spread = 16.0
-	pm.initial_velocity_min = 6.0
-	pm.initial_velocity_max = 12.0
-	pm.gravity = Vector3.ZERO
-	pm.scale_min = 0.22
-	pm.scale_max = 0.55
+	p.direction = Vector3(0, 0.15, -1)
+	p.spread = 16.0
+	p.initial_velocity_min = 6.0
+	p.initial_velocity_max = 11.5
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 0.25
+	p.scale_amount_max = 0.55
 	var grad := Gradient.new()
 	grad.set_color(0, Color(0.25, 0.92, 1.0, 1.0))
 	grad.add_point(0.35, Color(1.0, 0.85, 0.20, 0.95))
 	grad.set_color(1, Color(1.0, 0.30, 0.08, 0.0))
-	var gt := GradientTexture1D.new()
-	gt.gradient = grad
-	pm.color_ramp = gt
-	p.process_material = pm
+	p.color_ramp = grad
 	var sm := SphereMesh.new()
-	sm.radius = 0.32; sm.height = 0.64; sm.radial_segments = 8; sm.rings = 4
+	sm.radius = 0.30; sm.height = 0.60; sm.radial_segments = 8; sm.rings = 4
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.emission_enabled = true
 	mat.emission = Color(1.0, 0.72, 0.22)
-	mat.emission_energy_multiplier = 2.6
+	mat.emission_energy_multiplier = 2.4
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.material = mat
-	p.draw_pass_1 = sm
+	p.mesh = sm
 	return p
 
-func _make_dust_particles() -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.amount = 24
-	p.lifetime = 0.45
+func _make_dust_particles() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 18
+	p.lifetime = 0.42
 	p.emitting = false
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(1.1, 0.1, 0.3)
-	pm.direction = Vector3(0, 0.6, -1)
-	pm.spread = 28.0
-	pm.initial_velocity_min = 2.0
-	pm.initial_velocity_max = 4.5
-	pm.gravity = Vector3(0, -4.0, 0)
-	pm.scale_min = 0.25
-	pm.scale_max = 0.65
-	p.process_material = pm
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(1.1, 0.1, 0.3)
+	p.direction = Vector3(0, 0.6, -1)
+	p.spread = 28.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, -4.0, 0)
+	p.scale_amount_min = 0.25
+	p.scale_amount_max = 0.60
 	var sm := SphereMesh.new()
-	sm.radius = 0.35; sm.height = 0.7; sm.radial_segments = 8; sm.rings = 4
+	sm.radius = 0.34; sm.height = 0.68; sm.radial_segments = 8; sm.rings = 4
 	var mat := StandardMaterial3D.new()
 	var col := Color(0.95, 0.84, 0.62, 0.55)
 	if str(world_def.id) == "arizona": col = Color(0.92, 0.56, 0.36, 0.58)
@@ -172,27 +166,25 @@ func _make_dust_particles() -> GPUParticles3D:
 	mat.albedo_color = col
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.material = mat
-	p.draw_pass_1 = sm
+	p.mesh = sm
 	return p
 
-func _make_confetti_particles() -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.amount = 52
-	p.lifetime = 1.4
+func _make_confetti_particles() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 36
+	p.lifetime = 1.35
 	p.one_shot = true
 	p.explosiveness = 0.92
 	p.emitting = false
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, 1, 0)
-	pm.spread = 68.0
-	pm.initial_velocity_min = 7.5
-	pm.initial_velocity_max = 15.0
-	pm.gravity = Vector3(0, -14.0, 0)
-	pm.scale_min = 0.25
-	pm.scale_max = 0.55
-	pm.hue_variation_min = -1.0
-	pm.hue_variation_max = 1.0
-	p.process_material = pm
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 68.0
+	p.initial_velocity_min = 7.5
+	p.initial_velocity_max = 14.5
+	p.gravity = Vector3(0, -14.0, 0)
+	p.scale_amount_min = 0.25
+	p.scale_amount_max = 0.52
+	p.hue_variation_min = -1.0
+	p.hue_variation_max = 1.0
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.42, 0.42, 0.08)
 	var mat := StandardMaterial3D.new()
@@ -202,7 +194,7 @@ func _make_confetti_particles() -> GPUParticles3D:
 	mat.emission = Color(1.0, 0.85, 0.4)
 	mat.emission_energy_multiplier = 0.9
 	bm.material = mat
-	p.draw_pass_1 = bm
+	p.mesh = bm
 	return p
 
 func burst_confetti(at: Vector3) -> void:

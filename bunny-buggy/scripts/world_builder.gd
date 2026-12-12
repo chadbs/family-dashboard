@@ -8,8 +8,8 @@ extends Node3D
 
 const WORLD_SIZE := 240.0
 const HALF := 120.0
-const GRID := 96
 
+var grid_n := 96
 var world_def: Dictionary = {}
 var height_grid := PackedFloat32Array()
 var ramps: Array = []       # { pos: Vector3, dir: Vector3 }
@@ -79,21 +79,26 @@ func raw_height(x: float, z: float) -> float:
 func height_at(x: float, z: float) -> float:
 	if height_grid.is_empty():
 		return raw_height(x, z)
-	var step := WORLD_SIZE / float(GRID - 1)
-	var fx := clampf((x + HALF) / step, 0.0, float(GRID - 2))
-	var fz := clampf((z + HALF) / step, 0.0, float(GRID - 2))
+	var step := WORLD_SIZE / float(grid_n - 1)
+	var fx := clampf((x + HALF) / step, 0.0, float(grid_n - 2))
+	var fz := clampf((z + HALF) / step, 0.0, float(grid_n - 2))
 	var ix := int(fx)
 	var iz := int(fz)
 	var ax := fx - ix
 	var az := fz - iz
-	var h00 := height_grid[iz * GRID + ix]
-	var h10 := height_grid[iz * GRID + ix + 1]
-	var h01 := height_grid[(iz + 1) * GRID + ix]
-	var h11 := height_grid[(iz + 1) * GRID + ix + 1]
+	var h00 := height_grid[iz * grid_n + ix]
+	var h10 := height_grid[iz * grid_n + ix + 1]
+	var h01 := height_grid[(iz + 1) * grid_n + ix]
+	var h11 := height_grid[(iz + 1) * grid_n + ix + 1]
 	return lerpf(lerpf(h00, h10, ax), lerpf(h01, h11, ax), az)
 
 func build(wdef: Dictionary) -> void:
 	world_def = wdef
+	var is_web := OS.has_feature("web")
+	grid_n = 64 if is_web else 96
+	if is_web and get_viewport():
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().scaling_3d_scale = 0.72
 	_build_environment()
 	_build_terrain_and_water()
 	_build_landmarks_and_props()
@@ -101,9 +106,13 @@ func build(wdef: Dictionary) -> void:
 
 func _build_environment() -> void:
 	var wid: String = world_def.id
+	var is_web := OS.has_feature("web")
+	var is_compat := is_web or RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.radiance_size = Sky.RADIANCE_SIZE_64 if is_web else Sky.RADIANCE_SIZE_128
 	if wid == "arizona":
 		var pm := PanoramaSkyMaterial.new()
 		pm.panorama = load("res://assets/textures/sky_sunset.jpg")
@@ -116,98 +125,107 @@ func _build_environment() -> void:
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://shaders/sky_day.gdshader")
 		if wid == "michigan":
-			sm.set_shader_parameter("zenith_col", Color(0.14, 0.52, 0.94))
-			sm.set_shader_parameter("horizon_col", Color(0.76, 0.93, 1.0))
+			sm.set_shader_parameter("zenith_col", Color(0.08, 0.34, 0.78))
+			sm.set_shader_parameter("horizon_col", Color(0.42, 0.74, 0.94))
 		else:
-			sm.set_shader_parameter("zenith_col", Color(0.08, 0.56, 0.98))
-			sm.set_shader_parameter("horizon_col", Color(0.72, 0.96, 0.98))
+			sm.set_shader_parameter("zenith_col", Color(0.05, 0.38, 0.86))
+			sm.set_shader_parameter("horizon_col", Color(0.38, 0.78, 0.92))
 		sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72 if wid != "space" else 0.65
+	env.ambient_light_energy = 0.24 if is_compat else 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
-	# ACES Filmic + HDR Glow/Bloom (the signature Beach Buggy 2 sheen!)
+	# ACES Filmic + balanced exposure (rich saturated Beach Buggy 2 colors on both WebGL2 & Vulkan!)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.06
-	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_strength = 0.85
-	env.glow_bloom = 0.22
-	env.glow_hdr_threshold = 1.05
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.16
-	env.adjustment_contrast = 1.04
+	env.tonemap_exposure = 0.72 if is_compat else 0.98
+	env.glow_enabled = not is_web
+	env.glow_intensity = 0.45
+	env.glow_strength = 0.75
+	env.glow_bloom = 0.18
+	env.glow_hdr_threshold = 1.15
+	env.adjustment_enabled = not is_web
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.05
 
-	# Warm aerial depth haze
+	# Subtle warm aerial depth haze
 	env.fog_enabled = true
-	env.fog_density = 0.0028 if wid != "space" else 0.0014
+	env.fog_density = 0.0018 if wid != "space" else 0.0006
 	if wid == "arizona":
-		env.fog_light_color = Color(1.0, 0.78, 0.58)
+		env.fog_light_color = Color(0.88, 0.56, 0.36)
 	elif wid == "space":
-		env.fog_light_color = Color(0.12, 0.18, 0.42)
+		env.fog_light_color = Color(0.06, 0.10, 0.24)
 	else:
-		env.fog_light_color = Color(0.72, 0.92, 1.0)
+		env.fog_light_color = Color(0.46, 0.76, 0.94)
 
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	# Crisp directional sun casting 2048px soft shadows
+	# Crisp directional sun casting 2048px soft shadows on Shield TV (fast 1-cascade shadows on WebGL2)
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.04
 	_sun.shadow_normal_bias = 1.4
-	_sun.directional_shadow_max_distance = 130.0
+	if is_web:
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		_sun.directional_shadow_max_distance = 75.0
+	else:
+		_sun.directional_shadow_max_distance = 130.0
 	if wid == "arizona":
-		_sun.light_color = Color(1.0, 0.86, 0.64)
-		_sun.light_energy = 2.05
+		_sun.light_color = Color(1.0, 0.80, 0.56)
+		_sun.light_energy = 0.82 if is_compat else 1.35
 		_sun.rotation_degrees = Vector3(-34, -48, 0)
 	elif wid == "space":
-		_sun.light_color = Color(0.98, 0.98, 1.0)
-		_sun.light_energy = 1.95
+		_sun.light_color = Color(0.96, 0.97, 1.0)
+		_sun.light_energy = 0.78 if is_compat else 1.25
 		_sun.rotation_degrees = Vector3(-42, 35, 0)
 	else:
-		_sun.light_color = Color(1.0, 0.96, 0.86)
-		_sun.light_energy = 2.10
+		_sun.light_color = Color(1.0, 0.94, 0.82)
+		_sun.light_energy = 0.86 if is_compat else 1.38
 		_sun.rotation_degrees = Vector3(-48, 36, 0)
 	add_child(_sun)
 
 func _build_terrain_and_water() -> void:
 	var wid: String = world_def.id
-	var step := WORLD_SIZE / float(GRID - 1)
-	height_grid.resize(GRID * GRID)
-	for j in GRID:
-		for i in GRID:
+	var step := WORLD_SIZE / float(grid_n - 1)
+	height_grid.resize(grid_n * grid_n)
+	for j in grid_n:
+		for i in grid_n:
 			var x := -HALF + i * step
 			var z := -HALF + j * step
-			height_grid[j * GRID + i] = raw_height(x, z)
+			height_grid[j * grid_n + i] = raw_height(x, z)
 
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
+	var T := PackedFloat32Array()
 	var C := PackedColorArray()
 	var I := PackedInt32Array()
-	V.resize(GRID * GRID)
-	N.resize(GRID * GRID)
-	C.resize(GRID * GRID)
+	V.resize(grid_n * grid_n)
+	N.resize(grid_n * grid_n)
+	T.resize(grid_n * grid_n * 4)
+	C.resize(grid_n * grid_n)
 
-	var himg := Image.create(GRID, GRID, false, Image.FORMAT_RF)
+	var himg := Image.create(grid_n, grid_n, false, Image.FORMAT_L8)
 
-	for j in GRID:
-		for i in GRID:
-			var idx := j * GRID + i
+	for j in grid_n:
+		for i in grid_n:
+			var idx := j * grid_n + i
 			var x := -HALF + i * step
 			var z := -HALF + j * step
 			var h := height_grid[idx]
-			himg.set_pixel(i, j, Color(h, 0, 0))
+			var hn := clampf((h + 12.0) / 32.0, 0.0, 1.0)
+			himg.set_pixel(i, j, Color(hn, hn, hn))
 			V[idx] = Vector3(x, h, z)
 
-			var hl := height_grid[j * GRID + maxi(i - 1, 0)]
-			var hr := height_grid[j * GRID + mini(i + 1, GRID - 1)]
-			var hd := height_grid[maxi(j - 1, 0) * GRID + i]
-			var hu := height_grid[mini(j + 1, GRID - 1) * GRID + i]
+			var hl := height_grid[j * grid_n + maxi(i - 1, 0)]
+			var hr := height_grid[j * grid_n + mini(i + 1, grid_n - 1)]
+			var hd := height_grid[maxi(j - 1, 0) * grid_n + i]
+			var hu := height_grid[mini(j + 1, grid_n - 1) * grid_n + i]
 			var nrm := Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
 			N[idx] = nrm
+			var tan_v := (Vector3.RIGHT - nrm * nrm.x).normalized()
+			T[idx * 4] = tan_v.x; T[idx * 4 + 1] = tan_v.y; T[idx * 4 + 2] = tan_v.z; T[idx * 4 + 3] = 1.0
 
 			# Compute 4-channel PBR splat weights (r=sand/moon, g=grass, b=road, a=rock/cliff)
 			var r := Vector2(x, z).length()
@@ -236,16 +254,17 @@ func _build_terrain_and_water() -> void:
 				wa = steep * 0.85
 			C[idx] = Color(wr, wg, wb, wa)
 
-	for j in GRID - 1:
-		for i in GRID - 1:
-			var a := j * GRID + i
-			I.append(a); I.append(a + 1); I.append(a + GRID)
-			I.append(a + 1); I.append(a + GRID + 1); I.append(a + GRID)
+	for j in grid_n - 1:
+		for i in grid_n - 1:
+			var a := j * grid_n + i
+			I.append(a); I.append(a + 1); I.append(a + grid_n)
+			I.append(a + 1); I.append(a + grid_n + 1); I.append(a + grid_n)
 
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V
 	arr[Mesh.ARRAY_NORMAL] = N
+	arr[Mesh.ARRAY_TANGENT] = T
 	arr[Mesh.ARRAY_COLOR] = C
 	arr[Mesh.ARRAY_INDEX] = I
 	var mesh := ArrayMesh.new()
@@ -317,7 +336,7 @@ func _build_landmarks_and_props() -> void:
 	var wid: String = world_def.id
 	var hp: Vector2 = world_def.missions[0].home
 	if wid != "space":
-		_place_glb("cottage", hp.x, hp.y - 7.5, 1.45, 0.0)
+		_place_glb("cottage", hp.x - 10.5, hp.y - 5.5, 1.45, 0.35)
 
 	if wid == "florida":
 		# Space Coast Rocket Launchpad + glowing pad ring!
@@ -441,28 +460,28 @@ func _build_landmarks_and_props() -> void:
 		add_child(pad_rocket)
 
 		# Giant glowing Earth in the sky
-		var eimg := Image.create(256, 128, false, Image.FORMAT_RGB8)
-		eimg.fill(Color(0.10, 0.44, 0.88))
-		for y in 128:
-			for x in 256:
-				var n := _fbm(float(x) * 0.045, float(y) * 0.055)
+		var eimg := Image.create(128, 64, false, Image.FORMAT_RGB8)
+		eimg.fill(Color(0.08, 0.36, 0.80))
+		for y in 64:
+			for x in 128:
+				var n := _fbm(float(x) * 0.09, float(y) * 0.11)
 				if n > 0.56:
-					eimg.set_pixel(x, y, Color(0.26, 0.74, 0.34))
-				var cl := _fbm(float(x) * 0.08 + 20.0, float(y) * 0.14)
+					eimg.set_pixel(x, y, Color(0.22, 0.66, 0.30))
+				var cl := _fbm(float(x) * 0.16 + 20.0, float(y) * 0.28)
 				if cl > 0.68:
-					eimg.set_pixel(x, y, eimg.get_pixel(x, y).lerp(Color.WHITE, 0.65))
+					eimg.set_pixel(x, y, eimg.get_pixel(x, y).lerp(Color.WHITE, 0.60))
 		var emat := StandardMaterial3D.new()
 		emat.albedo_texture = ImageTexture.create_from_image(eimg)
-		emat.roughness = 0.55
+		emat.roughness = 0.60
 		emat.emission_enabled = true
-		emat.emission = Color(0.12, 0.36, 0.78)
-		emat.emission_energy_multiplier = 0.45
+		emat.emission = Color(0.10, 0.28, 0.64)
+		emat.emission_energy_multiplier = 0.32
 		var es := SphereMesh.new()
-		es.radius = 28.0; es.height = 56.0; es.radial_segments = 32; es.rings = 18
+		es.radius = 24.0; es.height = 48.0; es.radial_segments = 32; es.rings = 18
 		es.material = emat
 		space_earth = MeshInstance3D.new()
 		space_earth.mesh = es
-		space_earth.position = Vector3(-16.0, 38.0, -108.0)
+		space_earth.position = Vector3(-18.0, 29.0, -108.0)
 		add_child(space_earth)
 
 		# Orbiting ISS silhouette

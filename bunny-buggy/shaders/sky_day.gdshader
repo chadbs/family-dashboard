@@ -43,7 +43,7 @@ void sky() {
 	}
 
 	if (y > 0.03) {
-		vec2 cuv = d.xz / (y + 0.24) * 1.15 + vec2(TIME * 0.012, TIME * 0.005);
+		vec2 cuv = d.xz / (y + 0.24) * 1.15 + vec2(0.35, 0.18);
 		float n = fbm(cuv);
 		float cloud = smoothstep(0.49, 0.72, n) * smoothstep(0.03, 0.22, y) * smoothstep(0.95, 0.45, y);
 		vec3 ccol = mix(vec3(0.84, 0.91, 0.98), vec3(1.0, 0.99, 0.96), smoothstep(0.52, 0.76, n));

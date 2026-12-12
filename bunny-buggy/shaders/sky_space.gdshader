@@ -23,7 +23,7 @@ void sky() {
 	vec3 cell = floor(d * 145.0);
 	float h = hash31(cell);
 	if (h > 0.986) {
-		float tw = 0.65 + 0.35 * sin(TIME * 3.5 + h * 90.0);
+		float tw = 0.72 + 0.28 * sin(h * 90.0);
 		vec3 sc = mix(vec3(0.8, 0.92, 1.0), vec3(1.0, 0.92, 0.68), fract(h * 19.0));
 		col += sc * tw * 1.4;
 	}

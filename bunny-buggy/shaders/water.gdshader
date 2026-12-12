@@ -25,7 +25,7 @@ void vertex() {
 
 void fragment() {
 	vec2 huv = clamp((v_world.xz - vec2(world_min)) / world_size, vec2(0.0), vec2(1.0));
-	float ground_h = texture(height_map, huv).r;
+	float ground_h = texture(height_map, huv).r * 32.0 - 12.0;
 	float depth = max(water_y - ground_h, 0.0);
 
 	// Dual scrolling wave ripples for glossy normal distortion
