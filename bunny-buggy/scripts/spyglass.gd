@@ -115,6 +115,8 @@ void fragment() {
 	btn_skip.custom_minimum_size = Vector2(210, 66)
 	btn_skip.add_theme_font_size_override("font_size", 24)
 	btn_skip.pressed.connect(func():
+		btn_skip.text = "LOADING..."
+		await get_tree().process_frame
 		visible = false
 		locked.emit(mission)
 	)
@@ -132,6 +134,7 @@ func open(wdef: Dictionary, mdef: Dictionary) -> void:
 	is_locked = false
 	lock_t = 0.0
 
+	btn_skip.text = "FLY NOW >" if str(mdef.get("kind", "")) == "flight" else "DRIVE NOW >"
 	title_lbl.text = "SATELLITE SPYGLASS  -  %s" % str(wdef.name).to_upper()
 	sub_lbl.text = "Tap or press OK to spot %s!" % str(mdef.label) if G.is_sophie() else "Move the spyglass onto %s, then press OK!" % str(mdef.label)
 	_make_fallback_sat()

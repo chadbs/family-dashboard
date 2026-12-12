@@ -754,9 +754,10 @@ async function staticDistFile(
     return new Response("Not found", { status: 404 });
   }
   const ext = rel.split(".").pop()!.toLowerCase();
+  const noCache = ext === "html" || ext === "js" || ext === "pck";
   const headers: Record<string, string> = {
     "content-type": GAME_TYPES[ext] || "application/octet-stream",
-    "cache-control": ext === "html" ? "no-cache" : "public, max-age=3600",
+    "cache-control": noCache ? "no-cache, no-store, must-revalidate" : "public, max-age=3600",
     "vary": "accept-encoding",
   };
   if (ext === "apk" || ext === "wasm" || ext === "pck") {

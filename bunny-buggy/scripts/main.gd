@@ -11,6 +11,7 @@ var stage_root: Node3D
 var world_builder: WorldBuilder
 var buggy: BuggyCtrl
 var rocket_seq: RocketSeq
+var airplane_seq: AirplaneSeq
 
 var ui: CanvasLayer
 var scr_title: Control
@@ -92,6 +93,7 @@ func _clear_stage() -> void:
 	world_builder = null
 	buggy = null
 	rocket_seq = null
+	airplane_seq = null
 
 func _show_only(ctrl: Control) -> void:
 	for s in [scr_title, scr_worlds, scr_hud, scr_win]:
@@ -135,9 +137,9 @@ func _build_title_screen() -> void:
 	vb.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "FLORIDA  •  MICHIGAN  •  ARIZONA  •  OUTER SPACE"
+	sub.text = "FLORIDA  •  MICHIGAN  •  ARIZONA  •  COLORADO  •  OUTER SPACE"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 26)
+	sub.add_theme_font_size_override("font_size", 24)
 	sub.add_theme_color_override("font_color", Color(1.0, 0.96, 0.80))
 	vb.add_child(sub)
 
@@ -303,11 +305,11 @@ func _build_worlds_screen() -> void:
 
 	var grid := GridContainer.new()
 	grid.name = "WorldGrid"
-	grid.columns = 2
+	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 22)
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 20)
 	vb.add_child(grid)
 
 func show_worlds() -> void:
@@ -357,15 +359,16 @@ func show_worlds() -> void:
 		cv.add_child(row)
 
 		var nl := Label.new()
-		nl.text = "%s  -  %s" % [str(w.name), str(w.subtitle)]
-		nl.add_theme_font_size_override("font_size", 26)
+		nl.text = "%s - %s" % [str(w.name), str(w.subtitle)]
+		nl.add_theme_font_size_override("font_size", 20)
 		nl.add_theme_color_override("font_color", Color(0.12, 0.15, 0.30))
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.clip_text = true
 		row.add_child(nl)
 
 		var badge := Label.new()
-		badge.text = "%d/%d DONE" % [done_n, w.missions.size()]
-		badge.add_theme_font_size_override("font_size", 22)
+		badge.text = "%d/%d" % [done_n, w.missions.size()]
+		badge.add_theme_font_size_override("font_size", 19)
 		badge.add_theme_color_override("font_color", Color(0.75, 0.45, 0.0))
 		row.add_child(badge)
 
@@ -430,10 +433,15 @@ func _build_hud_screen() -> void:
 
 	btn_hud_launch = Button.new()
 	btn_hud_launch.text = "LAUNCH!"
-	btn_hud_launch.custom_minimum_size = Vector2(155, 56)
+	btn_hud_launch.custom_minimum_size = Vector2(165, 56)
 	btn_hud_launch.add_theme_font_size_override("font_size", 22)
 	_apply_btn_style(btn_hud_launch, Color(0.96, 0.34, 0.30), Color.WHITE)
-	btn_hud_launch.pressed.connect(start_rocket)
+	btn_hud_launch.pressed.connect(func():
+		if str(cur_world.get("id", "")) == "colorado":
+			start_airplane()
+		else:
+			start_rocket()
+	)
 	top.add_child(btn_hud_launch)
 
 	# Bottom touch/action controls
@@ -573,6 +581,9 @@ func open_spyglass(wdef: Dictionary, mdef: Dictionary) -> void:
 	spyglass.open(wdef, mdef)
 
 func _on_spyglass_locked(mdef: Dictionary) -> void:
+	if str(mdef.kind) == "flight":
+		start_airplane()
+		return
 	start_mission_3d(cur_world, mdef)
 
 func start_mission_3d(wdef: Dictionary, mdef: Dictionary) -> void:
@@ -585,7 +596,9 @@ func start_mission_3d(wdef: Dictionary, mdef: Dictionary) -> void:
 	var is_sophie := G.is_sophie()
 	touch_box.visible = not is_sophie
 	btn_boost.visible = not is_sophie
-	btn_hud_launch.visible = (str(wdef.id) == "florida" or str(wdef.id) == "space")
+	var wid := str(wdef.id)
+	btn_hud_launch.visible = (wid == "florida" or wid == "space" or wid == "colorado")
+	btn_hud_launch.text = "FLY PLANE!" if wid == "colorado" else "LAUNCH!"
 	btn_act.text = "HOP!" if not is_sophie else "PARTY HOP!"
 
 	world_builder = WorldBuilder.new()
@@ -599,11 +612,32 @@ func start_mission_3d(wdef: Dictionary, mdef: Dictionary) -> void:
 		hud_stars.text = "STARS: %d" % st
 	)
 	buggy.launch_requested.connect(start_rocket)
+	buggy.flight_requested.connect(start_airplane)
 	buggy.mission_done.connect(func(msg: String):
 		G.mark_done(str(mdef.id))
 		show_win(msg, false)
 	)
 	buggy.setup(world_builder, wdef, mdef)
+
+func start_airplane() -> void:
+	_clear_stage()
+	spyglass.visible = false
+	mode = "airplane"
+	_show_only(null)
+	G.play_music("colorado")
+
+	airplane_seq = AirplaneSeq.new()
+	stage_root.add_child(airplane_seq)
+	airplane_seq.finished.connect(func(explore_colorado: bool):
+		G.mark_done("co_flight")
+		if explore_colorado:
+			cur_world = G.world_by_id("colorado")
+			cur_mission_idx = 1 # Jump right into playing tag with your Cousins in Colorado!
+			start_mission_3d(cur_world, cur_world.missions[cur_mission_idx])
+		else:
+			show_worlds()
+	)
+	airplane_seq.start(int(G.save.get("plane_paint", 0)))
 
 func start_rocket() -> void:
 	_clear_stage()

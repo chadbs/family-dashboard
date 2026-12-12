@@ -10,6 +10,7 @@ var save := {
 	"stars": { "addie": 0, "sophie": 0 },
 	"done": { "addie": {}, "sophie": {} },
 	"rocket_paint": 0,
+	"plane_paint": 0,
 	"music": true,
 	"sfx": true,
 	"voice": true,
@@ -81,6 +82,23 @@ const WORLDS := [
 		],
 	},
 	{
+		"id": "colorado",
+		"name": "Colorado",
+		"subtitle": "Fly to Grandma, Grandpa & Cousins!",
+		"tag": "AIRPLANE",
+		"card": "res://assets/art/card_colorado.jpg",
+		"sat": { "lat": 39.606, "lon": -106.355, "zoom": 12 },
+		"water_y": -0.15,
+		"gravity": 30.0,
+		"vehicle": "buggy",
+		"sky": "day",
+		"missions": [
+			{ "id": "co_flight",  "kind": "flight", "tag": "AIRPLANE", "model": "airplane", "label": "Grandma, Grandpa & Cousins", "title": "Fly to Colorado to See Grandma, Grandpa & Cousins!", "home": Vector2(0, 10), "target": Vector2(26, -34) },
+			{ "id": "co_cousins", "kind": "parade", "tag": "COUSINS",  "model": "bunny", "label": "Colorado Cousins", "title": "Play Tag with Your Cousins in the Meadow!", "home": Vector2(0, 10), "spots": [Vector2(-30, 18), Vector2(28, 22), Vector2(10, -28)] },
+			{ "id": "co_grandma", "kind": "prize",  "tag": "CABIN",    "model": "prize_crate", "label": "Grandma & Grandpa's Surprise", "title": "Open Grandma & Grandpa's Cabin Surprise!", "home": Vector2(0, 10), "target": Vector2(-18, -22) },
+		],
+	},
+	{
 		"id": "space",
 		"name": "Space",
 		"subtitle": "Rocket Launch, Orbit & Moon",
@@ -105,6 +123,7 @@ const SONGS := {
 	"florida":  { "step": 0.25, "notes": [60, 64, 67, 69, 72, 69, 67, 64, 65, 69, 72, 74, 72, 69, 67, 64] },
 	"michigan": { "step": 0.27, "notes": [62, 66, 69, 74, 71, 69, 66, 69, 67, 71, 74, 71, 69, 66, 64, 62] },
 	"arizona":  { "step": 0.29, "notes": [64, 67, 71, 74, 71, 67, 69, 71, 67, 64, 62, 67, 69, 67, 64, 62] },
+	"colorado": { "step": 0.26, "notes": [65, 69, 72, 77, 74, 72, 69, 72, 67, 70, 74, 72, 69, 67, 65, 60] },
 	"space":    { "step": 0.32, "notes": [72, 76, 79, 84, 79, 76, 74, 79, 76, 81, 84, 81, 79, 76, 74, 72] },
 }
 

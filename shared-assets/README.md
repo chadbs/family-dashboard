@@ -10,6 +10,7 @@ All generated Pixar-style illustrations, seamless hand-painted Beach Buggy 2-sty
 | `card_florida.jpg` | Florida Space Coast & Turtle Beach world card |
 | `card_michigan.jpg` | Lake Michigan Lighthouse & Sleeping Bear Dunes world card |
 | `card_arizona.jpg` | Arizona Red Rock Sunset & Giraffe Oasis world card |
+| `card_colorado.jpg` | Colorado Rocky Mountains Airplane & Grandma/Grandpa Cabin world card |
 | `card_space.jpg` | Rocket Launch & Lunar Moon Crater world card |
 | `hero_addie.jpg` | Addie (Age 4) white bunny explorer portrait |
 | `hero_sophie.jpg` | Sophie (Age 2) baby sea turtle explorer portrait |
@@ -31,11 +32,11 @@ All albedo textures below have been made seamlessly tileable (offset-blended) an
 - `sky_sunset.jpg` (1024x512 horizontal-wrap equirectangular panorama for `PanoramaSkyMaterial`)
 
 ## 3. Game-Ready UI Art (`bunny-buggy/assets/art/`)
-Web/APK-optimized versions of all 8 Pixar illustrations (`title_splash.jpg`, `tv_banner.png`, `card_florida.jpg`, `card_michigan.jpg`, `card_arizona.jpg`, `card_space.jpg`, `hero_addie.jpg`, `hero_sophie.jpg`).
+Web/APK-optimized versions of all 9 world/hero illustrations (`title_splash.jpg`, `tv_banner.png`, `card_florida.jpg`, `card_michigan.jpg`, `card_arizona.jpg`, `card_colorado.jpg`, `card_space.jpg`, `hero_addie.jpg`, `hero_sophie.jpg`).
 
 ## 4. Sculpted Blender 4.0 3D Models (`bunny-buggy/assets/models/`)
-18 `.glb` models with PBR materials:
-- Vehicles: `buggy.glb` (separate `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` pivots), `rover.glb`, `moon_rover.glb`, `rocket.glb`
+20 merged, low-draw-call `.glb` models with PBR materials:
+- Vehicles: `buggy.glb` (separate `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` pivots), `airplane.glb` (separate spinning `Propeller` pivot), `rover.glb`, `moon_rover.glb`, `rocket.glb`
 - Characters & Animals: `bunny.glb`, `turtle.glb`, `giraffe.glb`, `flamingo.glb`
-- Landmarks & Props: `lighthouse.glb`, `cottage.glb`, `ramp.glb`, `prize_crate.glb`, `crystal.glb`
+- Landmarks & Props: `cabin.glb` (Colorado snow-roofed log cabin), `lighthouse.glb`, `cottage.glb`, `ramp.glb`, `prize_crate.glb`, `crystal.glb`
 - Foliage: `tree_palm.glb`, `tree_pine.glb`, `tree_maple.glb`, `tree_cherry.glb`, `cactus.glb`

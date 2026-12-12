@@ -16,6 +16,8 @@ var ramps: Array = []       # { pos: Vector3, dir: Vector3 }
 var boost_pads: Array = []  # { pos: Vector3, mesh: Node3D }
 var coins: Array = []       # { pos: Vector3, node: Node3D, active: bool, respawn: float }
 var pad_rocket: Node3D = null
+var pad_plane: Node3D = null
+var plane_prop: Node3D = null
 var lighthouse_beam: Node3D = null
 var space_earth: Node3D = null
 var space_iss: Node3D = null
@@ -64,6 +66,12 @@ func raw_height(x: float, z: float) -> float:
 		var rim := smoothstep(64.0, 104.0, r) * 14.0
 		var roll := (_fbm(x * 0.03 + 9.0, z * 0.03) - 0.5) * 2.5
 		return 1.6 + roll + rim - oasis
+	if wid == "colorado":
+		var lake := exp(-((x - 36.0) * (x - 36.0) + (z - 8.0) * (z - 8.0)) / (2.0 * 16.0 * 16.0)) * 3.2
+		var rim := smoothstep(62.0, 106.0, r) * 18.0
+		var roll := (_fbm(x * 0.028 + 15.0, z * 0.028) - 0.48) * 2.6
+		var road_flat := 1.0 - exp(-pow(r - 34.0, 2.0) / 56.0) * 0.72
+		return 1.8 + roll * road_flat + rim - lake
 	# Space: sculpted lunar craters
 	var h := 1.0 + (_fbm(x * 0.038, z * 0.038) - 0.5) * 2.4
 	var craters := [
@@ -248,6 +256,11 @@ func _build_terrain_and_water() -> void:
 				wg = exp(-((x + 24.0) * (x + 24.0) + (z + 10.0) * (z + 10.0)) / (2.0 * 16.0 * 16.0)) * 0.9
 				wb = on_road * 0.72
 				wa = maxf(steep * 1.4, smoothstep(3.2, 8.5, h))
+			elif wid == "colorado":
+				wr = smoothstep(1.2, 0.1, h) * 0.65
+				wg = 1.0 - wr
+				wb = on_road * 0.85 * smoothstep(0.4, 1.3, h)
+				wa = maxf(steep * 1.2, smoothstep(5.5, 13.0, h))
 			else:
 				wr = 1.0
 				wb = on_road * 0.35
@@ -335,7 +348,7 @@ func _place_glb(mname: String, x: float, z: float, scl := 1.0, rot_y := 0.0, y_o
 func _build_landmarks_and_props() -> void:
 	var wid: String = world_def.id
 	var hp: Vector2 = world_def.missions[0].home
-	if wid != "space":
+	if wid != "space" and wid != "colorado":
 		_place_glb("cottage", hp.x - 10.5, hp.y - 5.5, 1.45, 0.35)
 
 	if wid == "florida":
@@ -441,6 +454,70 @@ func _build_landmarks_and_props() -> void:
 			_place_glb("cactus", cacti[i].x, cacti[i].y, 1.2 + (i % 3) * 0.25, i * 1.5)
 		_place_glb("tree_palm", -28, -16, 1.2, 0.5)
 		_place_glb("tree_palm", -18, -14, 1.1, 2.2)
+
+	elif wid == "colorado":
+		# Grandma & Grandpa's Cozy Snow-Roofed Mountain Cabin + Waving Family!
+		_place_glb("cabin", -14.0, -24.0, 1.6, 0.35)
+		_place_glb("bunny", -10.5, -17.5, 1.45, 0.3)   # Grandma
+		_place_glb("bunny", -7.5, -18.2, 1.52, -0.2)   # Grandpa
+		_place_glb("turtle", -5.2, -16.8, 0.95, -0.4)  # Cousin by the porch
+
+		# Mountain Airstrip + Parked Adventure Airplane (idling propeller!)
+		var py := height_at(26.0, -34.0)
+		var strip := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(11.0, 0.4, 24.0)
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.32, 0.35, 0.40); smat.roughness = 0.85
+		sm.material = smat
+		strip.mesh = sm
+		strip.position = Vector3(26.0, py + 0.1, -34.0)
+		strip.rotation.y = -0.45
+		add_child(strip)
+		pad_plane = G.load_model("airplane")
+		pad_plane.position = Vector3(26.0, py + 0.35, -34.0)
+		pad_plane.scale = Vector3.ONE * 1.45
+		pad_plane.rotation.y = -0.45
+		add_child(pad_plane)
+		plane_prop = pad_plane.find_child("Propeller", true, false)
+
+		# Towering Snow-Capped Rocky Mountain Peaks around the alpine valley!
+		var rock_m := StandardMaterial3D.new()
+		rock_m.albedo_color = Color(0.32, 0.40, 0.54); rock_m.roughness = 0.88
+		var snow_m := StandardMaterial3D.new()
+		snow_m.albedo_color = Color(0.96, 0.98, 1.0); snow_m.roughness = 0.48
+		var peaks := [
+			Vector4(-78, -76, 26, 48), Vector4(-22, -92, 30, 56), Vector4(36, -86, 28, 52),
+			Vector4(82, -62, 24, 44), Vector4(-86, -12, 24, 42), Vector4(-76, 56, 26, 46),
+			Vector4(76, 58, 25, 45), Vector4(0, 88, 30, 50),
+		]
+		for pk: Vector4 in peaks:
+			var base_y := height_at(pk.x, pk.y)
+			var bm := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.25; cm.bottom_radius = pk.z; cm.height = pk.w; cm.radial_segments = 7
+			cm.material = rock_m
+			bm.mesh = cm
+			bm.position = Vector3(pk.x, base_y + pk.w * 0.36 - 8.0, pk.y)
+			add_child(bm)
+			var cap := MeshInstance3D.new()
+			var cm2 := CylinderMesh.new()
+			cm2.top_radius = 0.2; cm2.bottom_radius = pk.z * 0.44; cm2.height = pk.w * 0.44; cm2.radial_segments = 7
+			cm2.material = snow_m
+			cap.mesh = cm2
+			cap.position = Vector3(pk.x, base_y + pk.w * 0.66 - 8.0, pk.y)
+			add_child(cap)
+
+		# Alpine Pines & Golden Colorado Aspens!
+		var trees := [
+			["tree_pine", -36, -42, 1.6], ["tree_pine", -48, -18, 1.5], ["tree_maple", -44, 10, 1.4],
+			["tree_pine", -38, 38, 1.55], ["tree_maple", -14, 48, 1.35], ["tree_pine", 14, 48, 1.5],
+			["tree_maple", 44, 34, 1.4], ["tree_pine", 50, -14, 1.55], ["tree_maple", 10, -48, 1.35],
+			["tree_pine", -28, -32, 1.45], ["tree_pine", -52, 28, 1.6], ["tree_maple", -22, 26, 1.3],
+			["tree_pine", 48, -42, 1.5], ["tree_pine", 56, 14, 1.45],
+		]
+		for i in trees.size():
+			_place_glb(trees[i][0], float(trees[i][1]), float(trees[i][2]), float(trees[i][3]), i * 1.2)
 
 	else:
 		# Space Moon Base: Launch Rocket + Giant Glowing Earth + Orbiting ISS!
@@ -577,6 +654,8 @@ func tick(dt: float) -> void:
 	_t += dt
 	if lighthouse_beam:
 		lighthouse_beam.rotation.y += dt * 1.15
+	if plane_prop:
+		plane_prop.rotation.z += dt * 7.5
 	if space_earth:
 		space_earth.rotation.y += dt * 0.045
 	if space_iss:

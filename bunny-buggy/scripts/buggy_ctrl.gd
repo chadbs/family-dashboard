@@ -7,6 +7,7 @@ extends Node3D
 
 signal mission_done(msg: String)
 signal launch_requested()
+signal flight_requested()
 signal hud_changed(label: String, stars: int)
 
 var world: WorldBuilder
@@ -272,6 +273,9 @@ func _build_mission_targets() -> void:
 	elif kind == "launch":
 		var tp: Vector2 = mission.target
 		targets.append({ "node": world.pad_rocket, "pos": tp, "got": false })
+	elif kind == "flight":
+		var tp: Vector2 = mission.target
+		targets.append({ "node": world.pad_plane, "pos": tp, "got": false })
 
 func _active_goal() -> Vector3:
 	if str(mission.kind) == "rescue" and stage == "return":
@@ -463,10 +467,10 @@ func _process(dt: float) -> void:
 		if tg.got:
 			continue
 		var tp: Vector2 = tg.pos
-		if tg.node and str(mission.kind) != "launch":
+		if tg.node and str(mission.kind) != "launch" and str(mission.kind) != "flight":
 			tg.node.rotation.y += dt * (1.3 if str(mission.kind) == "prize" else 0.75)
 			tg.node.position.y = world.height_at(tp.x, tp.y) + absf(sin(t * 3.4 + tp.x)) * (1.15 if str(world_def.id) == "space" else 0.5)
-		if Vector2(tp.x - pos.x, tp.y - pos.z).length() < (10.0 if str(mission.kind) == "launch" else 5.8):
+		if Vector2(tp.x - pos.x, tp.y - pos.z).length() < (10.0 if (str(mission.kind) == "launch" or str(mission.kind) == "flight") else 5.8):
 			_hit_target(tg)
 
 	if str(mission.kind) == "rescue" and stage == "return" and not done:
@@ -541,6 +545,9 @@ func _hit_target(tg: Dictionary) -> void:
 	elif kind == "launch":
 		done = true
 		launch_requested.emit()
+	elif kind == "flight":
+		done = true
+		flight_requested.emit()
 
 func _finish(msg: String) -> void:
 	if done:
