@@ -732,32 +732,39 @@ async function vendor(name: string, req: Request): Promise<Response> {
 const GAME_TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
   css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml",
-  png: "image/png", woff2: "font/woff2", txt: "text/plain; charset=utf-8",
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
+  glb: "model/gltf-binary", woff2: "font/woff2", txt: "text/plain; charset=utf-8",
   apk: "application/vnd.android.package-archive",
   mp3: "audio/mpeg",
 };
 const gameCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
+const worldCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 
-async function gameFile(rel: string, req: Request): Promise<Response> {
-  if (rel === "" ) rel = "index.html";
-  if (!/^[a-z0-9_-]+(\/[a-z0-9_.-]+)?\.[a-z0-9]+$/i.test(rel) || rel.includes("..")) {
+async function staticDistFile(
+  rel: string,
+  req: Request,
+  baseDir: string,
+  cache: Map<string, { raw: Uint8Array; gz: Uint8Array | null }>,
+): Promise<Response> {
+  if (rel === "") rel = "index.html";
+  if (!/^[a-z0-9_.-]+(\/[a-z0-9_.-]+)*\.[a-z0-9]+$/i.test(rel) || rel.includes("..")) {
     return new Response("Not found", { status: 404 });
   }
   const ext = rel.split(".").pop()!.toLowerCase();
-  let hit = gameCache.get(rel);
+  let hit = cache.get(rel);
   if (!hit) {
     let raw: Uint8Array;
     try {
-      raw = await Deno.readFile(new URL("../game/dist/" + rel, import.meta.url));
+      raw = await Deno.readFile(new URL(baseDir + rel, import.meta.url));
     } catch {
       return new Response("Not found", { status: 404 });
     }
-    const squeeze = ["html", "js", "css", "json", "svg", "txt"].includes(ext);
+    const squeeze = ["html", "js", "css", "json", "svg", "txt", "glb"].includes(ext);
     const gz = squeeze
       ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer())
       : null;
     hit = { raw, gz };
-    gameCache.set(rel, hit);
+    cache.set(rel, hit);
   }
   const gzip = !!hit.gz && /\bgzip\b/.test(req.headers.get("accept-encoding") || "");
   const headers: Record<string, string> = {
@@ -767,6 +774,14 @@ async function gameFile(rel: string, req: Request): Promise<Response> {
   };
   if (gzip) headers["content-encoding"] = "gzip";
   return new Response(audioBody(gzip ? hit.gz! : hit.raw), { headers });
+}
+
+function gameFile(rel: string, req: Request): Promise<Response> {
+  return staticDistFile(rel, req, "../game/dist/", gameCache);
+}
+
+function worldFile(rel: string, req: Request): Promise<Response> {
+  return staticDistFile(rel, req, "../bunny-world/dist/", worldCache);
 }
 
 /* ---------- Dashboard Bot ---------- */
@@ -1132,6 +1147,12 @@ async function handler(req: Request): Promise<Response> {
   }
   if (p.startsWith("/game/")) {
     return await gameFile(p.slice("/game/".length), req);
+  }
+  if (p === "/world") {
+    return Response.redirect(new URL("/world/", url), 301);
+  }
+  if (p.startsWith("/world/")) {
+    return await worldFile(p.slice("/world/".length), req);
   }
 
   if (p.startsWith("/vendor/")) {

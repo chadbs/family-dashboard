@@ -1,0 +1,12 @@
+{
+  "name": "Bunny & Turtle World",
+  "short_name": "Bunny World",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#102044",
+  "theme_color": "#2d9cdb",
+  "icons": [
+    { "src": "./assets/art/hero_addie.jpg", "sizes": "384x384", "type": "image/jpeg" }
+  ]
+}

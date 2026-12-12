@@ -1,0 +1,37 @@
+plugins {
+    id "com.android.application"
+}
+
+/* Bunny & Turtle World — standalone NVIDIA Shield Android TV app.
+   Copies bunny-world/dist (including Blender .glb models & art) into assets/world. */
+android {
+    namespace "house.solanyk.bunnyworld"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "house.solanyk.bunnyworld"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.register("copyWorld", Copy) {
+    from "$rootDir/../bunny-world/dist"
+    into "$projectDir/src/main/assets/world"
+    exclude "*.apk"
+}
+preBuild.dependsOn "copyWorld"
