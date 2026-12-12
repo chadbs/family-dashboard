@@ -204,7 +204,7 @@ func _fly(fwd: Vector3) -> void:
 				got += 1
 				g.sfx.play("coin", 0.0, 1.0 + got * 0.04)
 				var n: Node3D = r[0]
-				var tw := g.create_tween()
+				var tw: Tween = g.create_tween()
 				tw.tween_property(n, "scale", Vector3.ONE * 1.8, 0.25)
 				tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.2)
 				g.hud.bump_carrot()
@@ -268,7 +268,7 @@ func _build_colorado() -> void:
 	colorado.global_position = COLORADO
 	# snowy valley floor
 	var gm := MB.new()
-	gm.cyl(Vector3(0, -0.5, 0), 420.0, 1.0, Color(0.93, 0.95, 1.0), 48)
+	gm.cyl(Vector3(0, -0.5, 0), 520.0, 1.0, Color(0.93, 0.95, 1.0), 48)
 	gm.box(Vector3(0, 0.05, 0), Vector3(14, 0.1, 160), Color(0.45, 0.45, 0.5))    # runway
 	for k in 12:
 		gm.box(Vector3(0, 0.12, -70 + k * 12.0), Vector3(0.6, 0.05, 5.0), Color(1, 1, 1))
@@ -277,10 +277,10 @@ func _build_colorado() -> void:
 	# the Rocky Mountains all around
 	for i in 22:
 		var a := TAU * i / 22.0 + r.randf_range(-0.1, 0.1)
-		var dist := r.randf_range(200.0, 330.0)
+		var dist := r.randf_range(300.0, 400.0)
 		var h := r.randf_range(90.0, 190.0)
 		var base := Vector3(cos(a) * dist, 0, sin(a) * dist)
-		var w := h * r.randf_range(0.75, 1.1)
+		var w := h * r.randf_range(0.5, 0.75)
 		gm.cone(base + Vector3.UP * h * 0.5, w, h, Color(0.45, 0.48, 0.55), 7, Vector3(0, r.randf() * TAU, 0))
 		gm.cone(base + Vector3.UP * h * 0.82, w * 0.36, h * 0.36, Color(0.98, 0.99, 1.0), 7, Vector3(0, r.randf() * TAU, 0))
 	colorado.add_child(gm.node())

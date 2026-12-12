@@ -203,7 +203,7 @@ func _trees() -> void:
 	var groups := {}   # variant key -> [xfs, cols]
 	var placed := 0
 	for attempt in 9000:
-		if placed > 1500:
+		if placed > (650 if OS.has_feature("mobile") or "--low" in OS.get_cmdline_user_args() else 1000):
 			break
 		var x := rng.randf_range(Terrain.MIN_X + 10, Terrain.MIN_X + Terrain.SIZE - 10)
 		var z := rng.randf_range(Terrain.MIN_Z + 10, Terrain.MIN_Z + Terrain.SIZE - 10)
@@ -254,6 +254,7 @@ func _flowers() -> void:
 	var flower_models := ["res://models/trees/Flower_1_Clump.gltf", "res://models/trees/Flower_2_Clump.gltf", "res://models/trees/Flower_3_Clump.gltf", "res://models/trees/Flower_4_Clump.gltf", "res://models/trees/Flower_5_Clump.gltf"]
 	var grass_models := ["res://models/trees/Grass_Large.gltf", "res://models/trees/Grass_Small.gltf"]
 	var fbins := {}
+	var lowq := OS.has_feature("mobile") or "--low" in OS.get_cmdline_user_args()
 	var gbins := {}
 	var fx := []
 	var gx := []
@@ -269,14 +270,14 @@ func _flowers() -> void:
 		if _slope(x, z) > 0.6:
 			continue
 		if rng.randf() < 0.35:
-			if fx.size() < 2600:
+			if fx.size() < (1400 if lowq else 2600):
 				var s := rng.randf_range(1.6, 2.6)
 				var m: String = flower_models[rng.randi() % flower_models.size()]
 				if not fbins.has(m):
 					fbins[m] = []
 				fbins[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, h - 0.05, z)))
 				fx.append(1)
-		elif gx.size() < 4000:
+		elif gx.size() < (2200 if lowq else 4000):
 			var s := rng.randf_range(2.0, 3.4)
 			var m: String = grass_models[rng.randi() % grass_models.size()]
 			if not gbins.has(m):

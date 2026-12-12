@@ -36,9 +36,9 @@ void fragment() {
 	float foam = shore * smoothstep(0.55, 0.95, lines) * 0.7 + smoothstep(0.7, 0.05, -h) * 0.85;
 	// sparkle
 	float w = wave(wpos.xz, t);
-	float sp = smoothstep(0.92, 1.0, sin(wpos.x * 0.9 + t * 2.0) * sin(wpos.z * 0.8 - t * 1.6)) * (1.0 - shore);
+	float sp = smoothstep(0.97, 1.0, sin(wpos.x * 0.37 + t * 1.3) * sin(wpos.z * 0.31 - t * 1.1)) * (1.0 - shore);
 	col = mix(col, foam_col, clamp(foam, 0.0, 1.0));
-	col += vec3(sp * 0.35);
+	col += vec3(sp * 0.12);
 	ALBEDO = col;
 	float e = 0.6;
 	float dx = wave(wpos.xz + vec2(e, 0.0), t) - w;

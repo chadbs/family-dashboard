@@ -4,7 +4,7 @@ extends Node3D
 ## growing as you play. Everything else is built by the other scripts.
 
 const STOP_AHEAD := 15.0          # the engine stops this far past a station's middle
-const SPEEDS := [6.0, 10.0, 14.0]
+const SPEEDS := [7.0, 12.0, 16.0]
 const SPECIES := ["bunny", "turtle", "giraffe"]
 const CARGO := {
 	"carrot": { "from": "farm", "to": "home", "say": "Let's take carrots from the farm to town!" },
@@ -54,7 +54,7 @@ var hearts := 4
 var max_hearts := 4
 var patience := 60.0
 var patience_max := 60.0
-const SLOW_OK := 7.0
+const SLOW_OK := 7.6
 var obstacle_rem := 0.0
 var obstacle_warned := false
 var next_obstacle := 45.0
@@ -403,7 +403,7 @@ func _process(dt: float) -> void:
 		cam.lift = 0.0
 		hud.hide_chooser()
 		return
-	var want: float = SPEEDS[speed_level] if not G.little() else 9.0
+	var want: float = SPEEDS[speed_level] if not G.little() else 11.5
 	if G.grown() and speed_level > 0:
 		want *= 1.25
 	if turbo_t > 0.0:

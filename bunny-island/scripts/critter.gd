@@ -110,6 +110,14 @@ func _build(fur_name: String, accent: Color) -> void:
 			_tint(p, fur)
 		if nm.begins_with("Scarf"):
 			_tint(p, accent)
+	_bake()
+
+## (called at the end of _build)
+func _bake() -> void:
+	for piv in ears:
+		Kit.bake_children(piv, [])
+	Kit.bake_children(head, ["Eye"])
+	Kit.bake_children(head.get_parent() as Node3D, ["Eye"])
 
 func _tint(mi: MeshInstance3D, c: Color) -> void:
 	var m := mi.get_active_material(0)

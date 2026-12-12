@@ -85,6 +85,8 @@ static func merged(path: String, retex := {}, cull_leaves := true) -> ArrayMesh:
 		for c in n.get_children():
 			stack.append([c, xf])
 	root.free()
+	out = _flatten(out)
+	out = _with_lods(out)
 	_merged[key] = out
 	return out
 
@@ -152,3 +154,116 @@ static func natural(m: BaseMaterial3D) -> void:
 	var nm := m.resource_name.to_lower()
 	if NATURE.has(nm):
 		m.albedo_color = NATURE[nm]
+
+## Surfaces with plain colours (no texture) are baked into vertex colours and
+## merged into ONE surface with the shared material: a 24-part palm tree
+## becomes one draw call. Textured surfaces are kept as they are.
+static func _flatten(src: ArrayMesh) -> ArrayMesh:
+	var plain := MB.new()
+	var out := ArrayMesh.new()
+	var kept := 0
+	for s in src.get_surface_count():
+		var mat := src.surface_get_material(s)
+		var arr := src.surface_get_arrays(s)
+		var textured := mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null
+		if textured or not (mat is BaseMaterial3D):
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(kept, mat)
+			kept += 1
+			continue
+		var col: Color = (mat as BaseMaterial3D).albedo_color
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var n = arr[Mesh.ARRAY_NORMAL]
+		var idx = arr[Mesh.ARRAY_INDEX]
+		var base := plain.V.size()
+		for i in v.size():
+			plain.V.append(v[i])
+			plain.N.append(n[i] if n != null else Vector3.UP)
+			plain.C.append(col)
+		if idx != null:
+			for j in idx:
+				plain.I.append(base + j)
+		else:
+			for j in v.size():
+				plain.I.append(base + j)
+	if not plain.is_empty():
+		var pm := plain.mesh(_plain_material())
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pm.surface_get_arrays(0))
+		out.surface_set_material(kept, _plain_material())
+	return out
+
+static var _plain_mat: StandardMaterial3D
+static func _plain_material() -> StandardMaterial3D:
+	if _plain_mat == null:
+		_plain_mat = StandardMaterial3D.new()
+		_plain_mat.vertex_color_use_as_albedo = true
+		_plain_mat.vertex_color_is_srgb = true
+		_plain_mat.roughness = 0.8
+	return _plain_mat
+
+## Simpler versions for the distance, picked automatically by Godot.
+static func _with_lods(src: ArrayMesh) -> ArrayMesh:
+	var tris := 0
+	for s in src.get_surface_count():
+		var idx = src.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
+		if idx != null:
+			tris += idx.size() / 3
+	if tris < 600:
+		return src
+	var im := ImporterMesh.new()
+	for s in src.get_surface_count():
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(s), [], {}, src.surface_get_material(s))
+	im.generate_lods(25.0, 60.0, [])
+	var m := im.get_mesh()
+	return m if m else src
+
+## Merge the plain mesh children of `pivot` (except names in `keep`) into one
+## vertex-coloured mesh, so an animated character is a few draw calls, not 20+.
+static func bake_children(pivot: Node3D, keep: Array) -> void:
+	var mb := MB.new()
+	var gone: Array = []
+	for c in pivot.get_children():
+		if not (c is MeshInstance3D):
+			continue
+		var mi := c as MeshInstance3D
+		var skip := false
+		for k in keep:
+			if String(mi.name).begins_with(k):
+				skip = true
+		if skip or mi.mesh == null:
+			continue
+		var xf := mi.transform
+		var nb := xf.basis.inverse().transposed()
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s)
+			if m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null:
+				skip = true
+		if skip:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s)
+			var col := (m as BaseMaterial3D).albedo_color if m is BaseMaterial3D else Color(1, 1, 1)
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var n = arr[Mesh.ARRAY_NORMAL]
+			var idx = arr[Mesh.ARRAY_INDEX]
+			var base := mb.V.size()
+			for i in v.size():
+				mb.V.append(xf * v[i])
+				mb.N.append((nb * (n[i] if n != null else Vector3.UP)).normalized())
+				mb.C.append(col)
+			if idx != null:
+				for j in idx:
+					mb.I.append(base + j)
+			else:
+				for j in v.size():
+					mb.I.append(base + j)
+		gone.append(mi)
+	if mb.is_empty():
+		return
+	var out := MeshInstance3D.new()
+	out.mesh = mb.mesh(_plain_material())
+	out.name = "Baked"
+	pivot.add_child(out)
+	for g in gone:
+		g.queue_free()
