@@ -86,6 +86,7 @@ editing the app and shipping it are the same act.
 | `POST /api/push/test` · `GET /api/push/status` | a test buzz; devices per person and the last scheduler tick |
 | `POST /api/budget` · `GET /api/budget/meta` | the Household Ledger summary for the Budget tab (see `BUDGET-HANDOFF.md`) |
 | `GET /api/calendar` | the next three weeks of the family Google calendar (cached 30 min) |
+| `POST /api/trip` · `POST /api/trip/end` | "I'm at the store": pings the other phone; for two hours, items added to the grocery list by hand ping the shopper |
 
 ## Reminders, notes and notifications (`family.ts`)
 

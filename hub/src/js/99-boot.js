@@ -111,15 +111,15 @@ async function boot() {
   } else {
     /* A tapped notification opens /#foryou; any tab name works. */
     const asked = (location.hash || "").replace(/^#/, "");
-    const known = TABS.some(function (t) {
-      return t.route === asked;
-    });
-    Router.go(known ? asked : "today");
-    if (known) history.replaceState(null, "", location.pathname + location.search);
+    if (asked && typeof Family !== "undefined" && Family.open(asked)) {
+      history.replaceState(null, "", location.pathname + location.search);
+    } else {
+      Router.go("today");
+    }
   }
   window.addEventListener("hashchange", function () {
     const r = (location.hash || "").replace(/^#/, "");
-    if (TABS.some(function (t) { return t.route === r; })) Router.go(r);
+    if (r && typeof Family !== "undefined") Family.open(r);
   });
 
   watchMidnight();

@@ -51,6 +51,7 @@ const DOCS = [
   "assistant",
   "picks",
   "budget",
+  "trip",
 ] as const;
 const COLLS = ["recipes", "jobs", "projects", "grocery", "reminders", "notes"] as const;
 
@@ -148,9 +149,9 @@ async function applyOp(op: Op) {
     if (!op.coll || !COLLS.includes(op.coll as never)) return;
     if (!op.id || typeof op.id !== "string" || op.id.length > 200) return;
     const path = ["hub", "colls", op.coll, op.id];
-    /* Reminders and notes have a life beyond the blob (a phone to buzz),
-       so family.ts hears about every write to them. */
-    const watched = op.coll === "reminders" || op.coll === "notes";
+    /* Reminders, notes and grocery adds can buzz a phone, so family.ts
+       hears about every write to them. */
+    const watched = op.coll === "reminders" || op.coll === "notes" || op.coll === "grocery";
     const existed = watched ? (await kv.get(path)).value != null : false;
     if (op.mode === "delete") {
       await kv.delete(path);
@@ -1057,7 +1058,7 @@ async function handler(req: Request): Promise<Response> {
     }
   }
 
-  if (p.startsWith("/api/push/") || p.startsWith("/api/budget") || p === "/api/calendar") {
+  if (p.startsWith("/api/push/") || p.startsWith("/api/budget") || p.startsWith("/api/trip") || p === "/api/calendar") {
     const res = await family.handle(req, url);
     if (res) return res;
   }

@@ -20,6 +20,7 @@ const DOC_PATHS = {
   assistant: "assistant/request",
   picks: "picks/products",
   budget: "budget/ledger",
+  trip: "trip/current",
 };
 
 const COLL_NAMES = ["recipes", "jobs", "projects", "grocery", "reminders", "notes"];
@@ -178,6 +179,7 @@ const Store = (function () {
     assistant: {},
     picks: {},
     budget: {},
+    trip: {},
   };
   const docExists = {};
   const docQueue = {};

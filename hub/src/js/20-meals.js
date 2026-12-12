@@ -651,6 +651,8 @@
         done: false,
         src: o.src || "added",
         at: new Date().toISOString(),
+        /* Who added it, so a shopper at the store hears about it (62-foryou). */
+        by: (typeof Me !== "undefined" && Me.get()) || "",
       });
       UI.toast("Added " + trimmed);
     },
@@ -1484,6 +1486,12 @@
 
   function renderGroceryTab() {
     const wrap = UI.h("div", { class: "stack" });
+
+    /* "I'm at the store" — or who is, right now. */
+    if (typeof Family !== "undefined") {
+      const trip = Family.tripBar();
+      if (trip) wrap.appendChild(trip);
+    }
 
     const addInput = UI.h("input", {
       class: "input",

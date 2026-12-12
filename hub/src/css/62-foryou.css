@@ -133,3 +133,16 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+/* "I'm at the store" */
+.fy-trip-start { justify-content: center; gap: 8px; border-style: dashed; }
+.fy-trip { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fy-trip.is-on { background: var(--leaf-soft); border-color: transparent; }
+.fy-trip-line { display: flex; gap: 12px; align-items: center; }
+.fy-trip-line svg { width: 22px; height: 22px; color: var(--leaf); flex-shrink: 0; }
+.fy-trip-title { font-weight: 650; }
+.fy-stores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fy-stores .btn { min-height: 54px; }
+.fy-trip-mini { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.fy-trip-mini .fy-item-ic { color: var(--leaf); }
+.fy-trip-mini .fy-item-title { font-weight: 600; }

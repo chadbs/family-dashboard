@@ -130,7 +130,7 @@ const Push = (function () {
       navigator.serviceWorker.addEventListener("message", function (e) {
         const url = e.data && e.data.url;
         if (e.data && e.data.type === "open" && url && url.indexOf("#") >= 0) {
-          Router.go(url.split("#")[1]);
+          Family.open(url.split("#")[1]);
         }
       });
       if (sub && Notification.permission === "granted") {
@@ -977,9 +977,21 @@ const Family = (function () {
       return it.kind !== "trash" && it.kind !== "birthday" && it.at <= end && (it.allDay || it.at >= now.getTime() - 3600000);
     });
     const notes = unseenNotes(person);
-    if (!items.length && !notes.length) return null;
+    const trip = activeTrip();
+    if (!items.length && !notes.length && !trip) return null;
 
     const rows = [];
+    if (trip) {
+      rows.push(
+        h(
+          "button",
+          { class: "fy-item fy-trip-mini", type: "button", on: { click: function () { open("grocery"); } } },
+          h("span", { class: "fy-item-ic" }, UI.icon("cart")),
+          h("span", { class: "fy-item-time", text: "Now" }),
+          h("span", { class: "fy-item-title", text: (trip.by === person ? "You're" : trip.by + " is") + " at " + trip.store + " — add to the list" })
+        )
+      );
+    }
     notes.slice(0, 2).forEach(function (n) {
       rows.push(
         h(
@@ -1011,6 +1023,142 @@ const Family = (function () {
     );
   }
 
+  /* ----- "I'm at the store" -----
+     docs.trip = {by, store, at, until}. The server sends the pings
+     (cloud/family.ts); this is the button and the banner. */
+
+  function activeTrip() {
+    const t = Store.get("trip") || {};
+    return t.by && Number(t.until) > Date.now() ? t : null;
+  }
+
+  function post(path, body) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    }).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function startTrip(store) {
+    const me = Me.get();
+    post("/api/trip", { person: me, store: store })
+      .then(function (out) {
+        if (!out.ok) throw new Error(out.error || "failed");
+        const other = Me.PEOPLE.filter(function (p) { return p !== me; })[0];
+        UI.toast(out.sent ? other + " got a ping." : "Saved. " + other + " has no phone set up for notifications yet.");
+        Store.sync();
+      })
+      .catch(function () {
+        UI.toast("Could not reach the house. Try again.");
+      });
+  }
+
+  function chooseStore() {
+    if (!Me.get()) {
+      UI.toast("Pick who you are on the For You tab first.");
+      Router.go("foryou");
+      return;
+    }
+    const s = UI.sheet({
+      title: "Which store?",
+      body: h(
+        "div",
+        { class: "stack" },
+        h("p", { class: "muted", text: "The other phone gets a ping with the list. Anything added while you are there buzzes yours." }),
+        h(
+          "div",
+          { class: "fy-stores" },
+          ["Meijer", "ALDI", "Costco", "the store"].map(function (name) {
+            return h(
+              "button",
+              {
+                class: "btn" + (name === "Meijer" ? " btn-primary" : ""),
+                type: "button",
+                on: {
+                  click: function () {
+                    s.close();
+                    startTrip(name);
+                  },
+                },
+              },
+              name === "the store" ? "Somewhere else" : name
+            );
+          })
+        )
+      ),
+    });
+  }
+
+  function tripBar() {
+    const trip = activeTrip();
+    const me = onDisplay() ? null : Me.get();
+    if (trip) {
+      const mine = trip.by === me;
+      const since = Fmt.time(new Date(Number(trip.at)));
+      const other = Me.PEOPLE.filter(function (p) { return p !== trip.by; })[0];
+      return h(
+        "div",
+        { class: "card card-pad fy-trip is-on" },
+        h(
+          "div",
+          { class: "fy-trip-line" },
+          UI.icon("cart"),
+          h(
+            "div",
+            {},
+            h("div", { class: "fy-trip-title", text: (mine ? "You're" : trip.by + " is") + " at " + trip.store }),
+            h("div", {
+              class: "muted tiny",
+              text: "Since " + since + " · " + (mine ? "anything " + other + " adds buzzes your phone" : "anything you add buzzes " + trip.by + "'s phone"),
+            })
+          )
+        ),
+        mine || onDisplay()
+          ? h(
+              "button",
+              {
+                class: "btn btn-sm",
+                type: "button",
+                on: {
+                  click: function () {
+                    post("/api/trip/end").then(function () { Store.sync(); });
+                    UI.toast("Done shopping.");
+                  },
+                },
+              },
+              "Done shopping"
+            )
+          : null
+      );
+    }
+    /* The wall is never at the store; a phone in the hosted app can be. */
+    if (onDisplay() || Store.mode !== "server") return null;
+    return h(
+      "button",
+      { class: "btn btn-block fy-trip-start", type: "button", on: { click: chooseStore } },
+      UI.icon("cart"),
+      "I'm at the store"
+    );
+  }
+
+  /* Open a screen by name: any tab, or "grocery" (the Meals grocery list),
+     which is where a store ping points. Returns false for unknown names. */
+  function open(name) {
+    if (name === "grocery") {
+      UI.state.mealsTab = "grocery";
+      Router.go("meals");
+      return true;
+    }
+    if (typeof TABS !== "undefined" && TABS.some(function (t) { return t.route === name; })) {
+      Router.go(name);
+      return true;
+    }
+    return false;
+  }
+
   /* A dot on the For You tab when a note is waiting. Cheap; runs on every
      store change. */
   function badge() {
@@ -1020,7 +1168,7 @@ const Family = (function () {
     btn.classList.toggle("has-badge", n > 0);
   }
 
-  return { render: render, todayCard: todayCard, badge: badge, editReminder: editReminder };
+  return { render: render, todayCard: todayCard, badge: badge, editReminder: editReminder, tripBar: tripBar, open: open, activeTrip: activeTrip };
 })();
 
 Router.on("foryou", Family.render);

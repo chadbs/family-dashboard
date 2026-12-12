@@ -9,6 +9,8 @@ person or everyone) and notes from the other — both buzz the phone through
 Web Push once the app is on the Home Screen with notifications on — plus
 "This week": reminders, the Google calendar, trash night and birthdays.
 Today shows a small "For you today" card; the wall shows everyone's.
+On the grocery list, **I'm at the store** pings the other phone with the list,
+and for the next two hours anything they add by hand buzzes the shopper.
 **Budget** (`js/64-budget.js`) shows the monthly Household Ledger from
 Chad's budget chat: the month against the plan, where the money went
 against the usual, the trend, and the ledger's flags. Amounts are hidden on

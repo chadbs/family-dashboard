@@ -16,6 +16,8 @@
  *   POST /api/budget            the monthly ledger summary (scripts/budget-from-ledger.js)
  *   GET  /api/budget/meta       {sourceVersion, updatedAt} so the sync can skip
  *   GET  /api/calendar          the next three weeks of the Google calendar
+ *   POST /api/trip              {person, store} "I am at the store": pings the other phone
+ *   POST /api/trip/end          done shopping
  *
  * Scheduling: every reminder's next firing time is kept in a KV index
  * ["push","due",ms,id]. A Deno cron ticks every minute and reads only the
@@ -407,7 +409,67 @@ export function createFamily(deps: FamilyDeps) {
         url: "/#foryou",
         tag: "note-" + id,
       });
+    } else if (coll === "grocery" && !existed && mode !== "delete") {
+      await pingShopper(id);
     }
+  }
+
+  /* ----- "I'm at the store" -----
+     docs.trip = {by, store, at, until}. Starting one pings the other phone;
+     while it lasts, things added to the list by hand ping the shopper — one
+     notification that grows ("Kenzie added: eggs, bread"), replaced in place
+     by its tag. A rebuild from the week's dinners does not ping. */
+
+  const TRIP_MS = 2 * 3600 * 1000;
+  const STORES = ["Meijer", "ALDI", "Costco", "the store"];
+
+  async function activeTrip(): Promise<Obj | null> {
+    const t = (await kv.get<Obj>(["hub", "docs", "trip"])).value;
+    return t && t.by && Number(t.until) > Date.now() ? t : null;
+  }
+
+  async function pingShopper(id: string) {
+    const item = (await kv.get<Obj>(["hub", "colls", "grocery", id])).value;
+    if (!item || item.src !== "added") return;
+    const trip = await activeTrip();
+    if (!trip || item.by === trip.by) return;
+    const since = Number(trip.at) || 0;
+    const added: string[] = [];
+    let who = "";
+    for await (const e of kv.list<Obj>({ prefix: ["hub", "colls", "grocery"] })) {
+      const it = e.value;
+      if (!it || it.done || it.src !== "added" || it.by === trip.by) continue;
+      if (Date.parse(String(it.at || "")) < since) continue;
+      added.push(String(it.name || "").trim() + (it.qty ? " (" + it.qty + ")" : ""));
+      if (it.by) who = String(it.by);
+    }
+    if (!added.length) return;
+    await notify([String(trip.by)], {
+      title: (who || "Someone") + " added to the list",
+      body: added.join(", ").slice(0, 240),
+      url: "/#grocery",
+      tag: "trip-add-" + since,
+    });
+  }
+
+  async function startTrip(person: string, store: string) {
+    let left = 0;
+    for await (const e of kv.list<Obj>({ prefix: ["hub", "colls", "grocery"] })) {
+      if (e.value && !e.value.done) left++;
+    }
+    const now = Date.now();
+    const trip = { by: person, store, at: now, until: now + TRIP_MS };
+    await kv.set(["hub", "docs", "trip"], trip);
+    await bumpVersion();
+    const others = PEOPLE.filter((p) => p !== person);
+    const sent = await notify(others, {
+      title: person + " is at " + store,
+      body: (left ? left + (left === 1 ? " thing" : " things") + " on the list. " : "The list is empty. ") +
+        "Need anything else? Add it and " + person + "'s phone will buzz.",
+      url: "/#grocery",
+      tag: "trip-" + now,
+    });
+    return { trip, left, ...sent };
   }
 
   /* ----- the tick ----- */
@@ -623,6 +685,20 @@ export function createFamily(deps: FamilyDeps) {
         now: new Date().toISOString(),
         zone: TZ,
       });
+    }
+
+    if (p === "/api/trip" && req.method === "POST") {
+      const b = (await body(req)) || {};
+      const person = String(b.person || "");
+      if (!PEOPLE.includes(person)) return json({ ok: false, error: "person required" }, 400);
+      const store = STORES.includes(String(b.store)) ? String(b.store) : "the store";
+      return json({ ok: true, ...(await startTrip(person, store)) });
+    }
+
+    if (p === "/api/trip/end" && req.method === "POST") {
+      await kv.set(["hub", "docs", "trip"], {});
+      await bumpVersion();
+      return json({ ok: true });
     }
 
     if (p === "/api/budget/meta") {

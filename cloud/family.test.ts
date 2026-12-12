@@ -159,3 +159,56 @@ Deno.test("a due reminder and a new note reach the right phone, encrypted and si
     await Deno.remove(path).catch(() => {});
   }
 });
+
+Deno.test("I'm at the store: pings the other phone, then items added by hand ping the shopper", async () => {
+  const path = await Deno.makeTempFile({ suffix: ".kv" });
+  const kv = await Deno.openKv(path);
+  const realFetch = globalThis.fetch;
+  const caught: Array<{ url: string; body: Uint8Array }> = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith("https://push.example.test/")) return realFetch(input, init);
+    caught.push({ url, body: new Uint8Array(init!.body as Uint8Array) });
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+  try {
+    const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+    const fam = createFamily({ kv, json: (b, s = 200) => new Response(JSON.stringify(b), { status: s }), isObj, bumpVersion: async () => "1", merge: (t, p) => ({ ...(t as object), ...p }) });
+    const kenzie = await fakePhone();
+    const chad = await fakePhone();
+    const post = (p: string, b: unknown) => fam.handle(new Request("http://x" + p, { method: "POST", body: JSON.stringify(b) }), new URL("http://x" + p));
+    await post("/api/push/subscribe", { person: "Kenzie", subscription: kenzie.sub });
+    await post("/api/push/subscribe", { person: "Chad", subscription: chad.sub });
+    await kv.set(["hub", "colls", "grocery", "g0"], { name: "Milk", done: false, src: "added", at: new Date(Date.now() - 86400000).toISOString() });
+
+    const res = await (await post("/api/trip", { person: "Chad", store: "Meijer" }))!.json();
+    eq([res.ok, res.left, res.sent], [true, 1, 1], "trip started, one thing left, one push");
+    eq(caught[0].url, kenzie.sub.endpoint, "start pings Kenzie");
+    const start = await kenzie.decrypt(caught[0].body);
+    eq(start.title, "Chad is at Meijer", "start title");
+    eq(start.url, "/#grocery", "opens the list");
+
+    const add = async (id: string, item: Record<string, unknown>) => {
+      await kv.set(["hub", "colls", "grocery", id], { done: false, at: new Date().toISOString(), ...item });
+      await fam.afterItemWrite("grocery", id, false, "set");
+    };
+    await add("g1", { name: "Eggs", src: "added", by: "Kenzie" });
+    eq(caught.length, 2, "Kenzie's add pings Chad");
+    eq(caught[1].url, chad.sub.endpoint, "to Chad");
+    eq((await chad.decrypt(caught[1].body)).body, "Eggs", "lists the item");
+    await add("g2", { name: "Bread", qty: "2 loaves", src: "added", by: "Kenzie" });
+    const second = await chad.decrypt(caught[2].body);
+    eq([second.title, second.body], ["Kenzie added to the list", "Eggs, Bread (2 loaves)"], "running list");
+    await add("g3", { name: "Butter", src: "Weekly staples" });
+    await add("g4", { name: "Coffee", src: "added", by: "Chad" });
+    eq(caught.length, 3, "rebuilds and the shopper's own adds stay quiet");
+
+    await post("/api/trip/end", {});
+    await add("g5", { name: "Jam", src: "added", by: "Kenzie" });
+    eq(caught.length, 3, "nothing after the trip ends");
+  } finally {
+    globalThis.fetch = realFetch;
+    kv.close();
+    await Deno.remove(path).catch(() => {});
+  }
+});
