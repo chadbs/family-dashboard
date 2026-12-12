@@ -734,12 +734,14 @@ const GAME_TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
   css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml",
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
-  glb: "model/gltf-binary", woff2: "font/woff2", txt: "text/plain; charset=utf-8",
+  glb: "model/gltf-binary", wasm: "application/wasm", pck: "application/octet-stream",
+  woff2: "font/woff2", txt: "text/plain; charset=utf-8",
   apk: "application/vnd.android.package-archive",
   mp3: "audio/mpeg",
 };
 const gameCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 const worldCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
+const buggyCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 
 async function staticDistFile(
   rel: string,
@@ -752,6 +754,25 @@ async function staticDistFile(
     return new Response("Not found", { status: 404 });
   }
   const ext = rel.split(".").pop()!.toLowerCase();
+  const headers: Record<string, string> = {
+    "content-type": GAME_TYPES[ext] || "application/octet-stream",
+    "cache-control": ext === "html" ? "no-cache" : "public, max-age=3600",
+    "vary": "accept-encoding",
+  };
+  if (ext === "apk" || ext === "wasm" || ext === "pck") {
+    let f: Deno.FsFile;
+    try {
+      f = await Deno.open(new URL(baseDir + rel, import.meta.url));
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+    const wantsGzip = ext === "wasm" && /\bgzip\b/.test(req.headers.get("accept-encoding") || "");
+    if (wantsGzip) {
+      headers["content-encoding"] = "gzip";
+      return new Response(f.readable.pipeThrough(new CompressionStream("gzip")), { headers });
+    }
+    return new Response(f.readable, { headers });
+  }
   let hit = cache.get(rel);
   if (!hit) {
     let raw: Uint8Array;
@@ -768,11 +789,6 @@ async function staticDistFile(
     cache.set(rel, hit);
   }
   const gzip = !!hit.gz && /\bgzip\b/.test(req.headers.get("accept-encoding") || "");
-  const headers: Record<string, string> = {
-    "content-type": GAME_TYPES[ext] || "application/octet-stream",
-    "cache-control": ext === "html" ? "no-cache" : "public, max-age=3600",
-    "vary": "accept-encoding",
-  };
   if (gzip) headers["content-encoding"] = "gzip";
   return new Response(audioBody(gzip ? hit.gz! : hit.raw), { headers });
 }
@@ -783,6 +799,10 @@ function gameFile(rel: string, req: Request): Promise<Response> {
 
 function worldFile(rel: string, req: Request): Promise<Response> {
   return staticDistFile(rel, req, "../bunny-world/dist/", worldCache);
+}
+
+function buggyFile(rel: string, req: Request): Promise<Response> {
+  return staticDistFile(rel, req, "../bunny-buggy/dist/", buggyCache);
 }
 
 /* ---------- Dashboard Bot ---------- */
@@ -1154,6 +1174,12 @@ async function handler(req: Request): Promise<Response> {
   }
   if (p.startsWith("/world/")) {
     return await worldFile(p.slice("/world/".length), req);
+  }
+  if (p === "/buggy") {
+    return Response.redirect(new URL("/buggy/", url), 301);
+  }
+  if (p.startsWith("/buggy/")) {
+    return await buggyFile(p.slice("/buggy/".length), req);
   }
 
   if (p.startsWith("/vendor/")) {
