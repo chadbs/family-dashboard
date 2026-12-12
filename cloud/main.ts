@@ -1250,7 +1250,7 @@ async function nightlyTidy() {
 try {
   Deno.cron("nightly tidy", "20 8 * * *", nightlyTidy);
   /* Reminders: reads only what is already due, which is usually nothing. */
-  Deno.cron("reminders", "* * * * *", () => family.tick());
+  Deno.cron("reminders", "* * * * *", () => family.tick("cron"));
 } catch (e) {
   /* Cron is unavailable when running locally without the flag; the app
      itself does not depend on it. */

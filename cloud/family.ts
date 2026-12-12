@@ -414,12 +414,19 @@ export function createFamily(deps: FamilyDeps) {
 
   let lastTick = 0;
   let ticking = false;
-  async function tick() {
+  /* A heartbeat in KV, at most every ten minutes per source, so the status
+     route can tell whether cron is really firing (memory is per isolate). */
+  const beatAt: Record<string, number> = {};
+  async function tick(source = "cron") {
     if (ticking) return;
     ticking = true;
     try {
       const now = Date.now();
       lastTick = now;
+      if (now - (beatAt[source] || 0) > 10 * 60 * 1000) {
+        beatAt[source] = now;
+        await kv.set(["push", "meta", "beat", source], now);
+      }
       const due = kv.list<boolean>({ start: ["push", "due", 0], end: ["push", "due", now + 1] }, { limit: 25 });
       let fired = 0;
       for await (const e of due) {
@@ -461,7 +468,7 @@ export function createFamily(deps: FamilyDeps) {
   /* The wall polls every 20 seconds while it is on; that is a free second
      clock for reminders. At most one tick every 50 seconds from here. */
   function nudge() {
-    if (Date.now() - lastTick > 50000) tick();
+    if (Date.now() - lastTick > 50000) tick("poll");
   }
 
   /* ----- tidy (nightly, from main.ts) ----- */
@@ -600,11 +607,18 @@ export function createFamily(deps: FamilyDeps) {
       }
       let scheduled = 0;
       for await (const _ of kv.list({ prefix: ["push", "idx"] })) scheduled++;
+      const beats: Obj = {};
+      for await (const e of kv.list<number>({ prefix: ["push", "meta", "beat"] })) {
+        beats[String(e.key[3])] = new Date(e.value).toISOString();
+      }
       return json({
         keys: vapidSource,
         devices,
         scheduled,
         lastTick: lastTick ? new Date(lastTick).toISOString() : null,
+        /* Last tick seen from each clock: "cron" (Deno cron) and "poll" (the
+           wall nudging). Written at most every ten minutes. */
+        heartbeat: beats,
         lastSent: lastSent ? new Date(lastSent).toISOString() : null,
         now: new Date().toISOString(),
         zone: TZ,
