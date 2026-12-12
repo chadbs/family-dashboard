@@ -15,7 +15,10 @@ var id := "star"
 
 static func setup(holder: Node) -> void:
 	_holder = holder
+	var all: Array = IDS.duplicate()
 	for i in IDS:
+		all.append("b:" + i)   # badge: the icon on a round white sign
+	for i in all:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(256, 256)
 		vp.transparent_bg = true
@@ -73,8 +76,21 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 
 func _draw() -> void:
 	var s := size.x / 256.0
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
-	match id:
+	var which := id
+	if id.begins_with("b:"):
+		which = id.substr(2)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
+		draw_circle(Vector2(128, 128), 126, OUT)
+		draw_circle(Vector2(128, 128), 117, Color(1, 0.62, 0.72))
+		draw_circle(Vector2(128, 128), 104, Color(1, 1, 1))
+		draw_set_transform(Vector2(128, 128) * s * 0.29, 0.0, Vector2(s, s) * 0.71)
+	else:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
+	_draw_id(which)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_id(which: String) -> void:
+	match which:
 		"home":
 			_rect(Rect2(58, 118, 140, 104), Color(1.0, 0.78, 0.82))
 			_poly(PackedVector2Array([Vector2(40, 124), Vector2(128, 44), Vector2(216, 124)]), Color(0.95, 0.3, 0.3))

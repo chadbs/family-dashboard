@@ -142,3 +142,22 @@ func little() -> bool:
 
 func grown() -> bool:
 	return player == "grown"
+
+var _slice_end := -1.0
+
+## Play just a piece of a recorded line (for the rocket countdown, so each
+## spoken number lands with the number on screen).
+func say_slice(text: String, offset: float, dur: float) -> void:
+	if not save.voice or not voice_index.has(text):
+		return
+	var s = load("res://voice/" + str(voice_index[text]))
+	if s == null:
+		return
+	_voice_player.stream = s
+	_voice_player.play(offset)
+	_slice_end = Time.get_ticks_msec() / 1000.0 + dur
+
+func _process(_dt: float) -> void:
+	if _slice_end > 0.0 and Time.get_ticks_msec() / 1000.0 >= _slice_end:
+		_slice_end = -1.0
+		_voice_player.stop()

@@ -160,7 +160,8 @@ func _build() -> void:
 			for sx in [-1.1, 1.1]:
 				cm.cyl(Vector3(sx, 2.4, z), 0.06, 1.6, Color(1, 1, 1), 5)
 		cm.box(Vector3(0, 3.25, 0), Vector3(2.7, 0.16, 5.3), main_c)                               # canopy
-		cm.box(Vector3(0, 3.35, 0), Vector3(2.2, 0.12, 4.8), Color(1, 1, 1))
+		for k in 6:
+			cm.box(Vector3(-1.05 + k * 0.42, 3.36, 0), Vector3(0.42, 0.12, 5.0), Color(1, 1, 1) if k % 2 == 0 else cols[c])
 		car.add_child(cm.node())
 		_car_wheels(car, main_c, [-1.6, 1.6])
 		for z in [-1.4, 0.2, 1.8]:

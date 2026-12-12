@@ -260,11 +260,11 @@ static func family(sp: String, seed_i: int) -> Array:
 	var out := []
 	var n := r.randi_range(2, 3)
 	for i in n:
-		var sz := 0.75 if i == 0 else 0.5
+		var sz := 1.15 if i == 0 else 0.78
 		if sp == "giraffe":
-			sz = 0.62 if i == 0 else 0.42
+			sz = 0.9 if i == 0 else 0.62
 		if sp == "turtle":
-			sz = 0.85 if i == 0 else 0.55
+			sz = 1.2 if i == 0 else 0.8
 		var fur: String = furs[r.randi() % furs.size()]
 		out.append(make(sp, sz, fur, accent, seed_i * 3 + i))
 	return out

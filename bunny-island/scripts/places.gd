@@ -104,25 +104,17 @@ func _platform(st: Dictionary) -> void:
 	mi.name = "Station_" + st.id
 	add_child(mi)
 	var sign := Sprite3D.new()
-	sign.texture = Icons.tex(st.icon)
-	sign.pixel_size = 0.012
+	sign.texture = Icons.tex("b:" + st.icon)
+	sign.pixel_size = 0.016
 	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sign.position = sp + Vector3.UP * 8.2
 	sign.shaded = false
 	sign.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	add_child(sign)
-	var disc := MB.new()
-	disc.cyl(Vector3.ZERO, 1.75, 0.2, Color(1, 1, 1), 24, Vector3(PI * 0.5, 0, 0))
-	disc.add("torus", MB.T(Vector3.ZERO, Vector3(3.6, 0.6, 3.6), Vector3(PI * 0.5, 0, 0)), col, 24)
-	var dn := disc.node(null, false)
-	dn.position = sp + Vector3.UP * 8.2 - Vector3(0, 0, 0)
-	add_child(dn)
-	st.sign = sign
-	st.disc = dn
 	# beacon: a soft light pillar shown when this is where to go
 	var bm := CylinderMesh.new()
-	bm.top_radius = 2.2
-	bm.bottom_radius = 2.2
+	bm.top_radius = 1.4
+	bm.bottom_radius = 1.4
 	bm.height = 60.0
 	bm.radial_segments = 16
 	bm.cap_top = false
@@ -132,7 +124,7 @@ func _platform(st: Dictionary) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.28)
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.22)
 	mat.disable_receive_shadows = true
 	bm.material = mat
 	var beam := MeshInstance3D.new()
@@ -143,7 +135,11 @@ func _platform(st: Dictionary) -> void:
 	add_child(beam)
 	st.beam = beam
 
+var target := ""
+var train_pos := Vector3.ZERO
+
 func set_target(id: String) -> void:
+	target = id
 	for st in stations:
 		st.beam.visible = st.id == id
 
@@ -688,6 +684,8 @@ func next_gift_index() -> int:
 
 func _process(dt: float) -> void:
 	t += dt
+	for st in stations:
+		st.beam.visible = st.id == target and train_pos.distance_to(st.platform) > 50.0
 	for s in spinners:
 		var n: Node3D = s[0]
 		match s[1]:
