@@ -1,20 +1,27 @@
 extends Node3D
 
 var world: World
+var places: Places
 var cam: CamRig
 var train: Train
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	Icons.setup(self)
 	world = World.new()
 	world.name = "World"
 	add_child(world)
 	world.build()
+	places = Places.new()
+	places.name = "Places"
+	add_child(places)
+	places.build(world)
 	world.populate()
 	print("[bunny] world built in %d ms" % (Time.get_ticks_msec() - t0))
 	train = Train.new()
 	add_child(train)
-	train.setup(world.tracks, 0, 40.0)
+	var home: Dictionary = places.by_id.home
+	train.setup(world.tracks, 0, home.d - 60.0)
 	train.speed = 10.0
 	train.target_speed = 10.0
 	cam = CamRig.new()
@@ -24,6 +31,10 @@ func _ready() -> void:
 	var pf := preload("res://scripts/perf.gd").new()
 	add_child(pf)
 	pf.apply(world)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--at="):
+			var st: Dictionary = places.by_id[a.substr(5)]
+			train.setup(world.tracks, st.track, st.d - 45.0)
 	_shots()
 
 func _shots() -> void:
