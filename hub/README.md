@@ -1,7 +1,18 @@
 # The Solanyk House — the family app
 
-One web app for the whole household. On a phone it has tabs: **Today, Meals,
-Recipes, House, Stars, Bible**. Stars holds the kids' chore chart (tap a chore,
+One web app for the whole household. On a phone it has tabs: **Today, For You,
+Meals, Recipes, House, Stars, Budget, Bible**.
+
+**For You** (`js/62-foryou.js`): each phone says once whether it is Chad's
+or Kenzie's, then gets its own reminders (one-off or repeating, for one
+person or everyone) and notes from the other — both buzz the phone through
+Web Push once the app is on the Home Screen with notifications on — plus
+"This week": reminders, the Google calendar, trash night and birthdays.
+Today shows a small "For you today" card; the wall shows everyone's.
+**Budget** (`js/64-budget.js`) shows the monthly Household Ledger from
+Chad's budget chat: the month against the plan, where the money went
+against the usual, the trend, and the ledger's flags. Amounts are hidden on
+the wall until someone taps. How the ledger gets here: `cloud/BUDGET-HANDOFF.md`. Stars holds the kids' chore chart (tap a chore,
 earn a star, streak bonus every third day) and the reward shop, carried over
 from the wall. Recipes imports straight from a link. The grocery list prices
 every item at Meijer and ALDI, files it under the cheaper store, and can order

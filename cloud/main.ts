@@ -19,6 +19,10 @@
  *   GET  /api/hub/weather     backyard sensor + Open-Meteo forecast
  *   POST /api/sensor          the Surface pushes AcuRite readings here
  *   POST /api/assistant       {text, kind?} → ask Dashboard Bot (no PIN; rate-limited)
+ *   GET  /sw.js               the service worker (notifications)
+ *   GET  /icon-*.png          home-screen icons
+ *   /api/push/*, /api/budget, /api/calendar — reminders, notes, budget,
+ *                             calendar: see family.ts
  *
  * There is no authentication, by the family's explicit choice: the whole point
  * is that Kenzie opens a link and it works. Anyone with the URL can read and
@@ -27,6 +31,8 @@
 
 /* On Deno Deploy this opens the hosted database. Locally it opens a file:
    set HOUSE_KV_PATH to point it somewhere disposable while developing. */
+import { createFamily } from "./family.ts";
+
 const kv = await Deno.openKv(Deno.env.get("HOUSE_KV_PATH") || undefined);
 
 /* Mirrors the shape the app's own store uses. Anything not named here is
@@ -44,8 +50,9 @@ const DOCS = [
   "cart",
   "assistant",
   "picks",
+  "budget",
 ] as const;
-const COLLS = ["recipes", "jobs", "projects", "grocery"] as const;
+const COLLS = ["recipes", "jobs", "projects", "grocery", "reminders", "notes"] as const;
 
 const LAT = 42.8717;
 const LON = -85.8639;
@@ -107,6 +114,9 @@ function merge(target: unknown, patch: Obj): Obj {
   return out;
 }
 
+/* Reminders, notes, push, budget, calendar. */
+const family = createFamily({ kv, json, isObj, bumpVersion, merge });
+
 type Op = {
   type?: string;
   key?: string;
@@ -138,17 +148,22 @@ async function applyOp(op: Op) {
     if (!op.coll || !COLLS.includes(op.coll as never)) return;
     if (!op.id || typeof op.id !== "string" || op.id.length > 200) return;
     const path = ["hub", "colls", op.coll, op.id];
+    /* Reminders and notes have a life beyond the blob (a phone to buzz),
+       so family.ts hears about every write to them. */
+    const watched = op.coll === "reminders" || op.coll === "notes";
+    const existed = watched ? (await kv.get(path)).value != null : false;
     if (op.mode === "delete") {
       await kv.delete(path);
-      return;
-    }
-    const body = isObj(op.body) ? op.body : {};
-    if (op.mode === "patch") {
-      const cur = await kv.get<Obj>(path);
-      await kv.set(path, merge(cur.value, body));
     } else {
-      await kv.set(path, body);
+      const body = isObj(op.body) ? op.body : {};
+      if (op.mode === "patch") {
+        const cur = await kv.get<Obj>(path);
+        await kv.set(path, merge(cur.value, body));
+      } else {
+        await kv.set(path, body);
+      }
     }
+    if (watched) await family.afterItemWrite(op.coll, op.id, existed, op.mode || "set");
   }
 }
 
@@ -966,14 +981,47 @@ async function page() {
 }
 
 const MANIFEST = {
+  id: "/",
   name: "The Solanyk House",
   short_name: "The House",
   start_url: "/",
+  scope: "/",
   display: "standalone",
   background_color: "#eff2f1",
   theme_color: "#2b5b87",
-  icons: [],
+  icons: [
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
 };
+
+/* The home-screen icons and the service worker are plain files beside this
+   one, read once per isolate. */
+const staticCache = new Map<string, Uint8Array>();
+const STATIC: Record<string, [string, string]> = {
+  "/sw.js": ["./sw.js", "text/javascript; charset=utf-8"],
+  "/icon-180.png": ["./icons/icon-180.png", "image/png"],
+  "/apple-touch-icon.png": ["./icons/icon-180.png", "image/png"],
+  "/icon-192.png": ["./icons/icon-192.png", "image/png"],
+  "/icon-512.png": ["./icons/icon-512.png", "image/png"],
+};
+
+async function staticFile(p: string): Promise<Response> {
+  const [rel, type] = STATIC[p];
+  let bytes = staticCache.get(p);
+  if (!bytes) {
+    bytes = await Deno.readFile(new URL(rel, import.meta.url));
+    staticCache.set(p, bytes);
+  }
+  return new Response(bytes as Uint8Array<ArrayBuffer>, {
+    headers: {
+      "content-type": type,
+      /* The worker must never be stale: browsers check it on every load. */
+      "cache-control": p === "/sw.js" ? "no-cache" : "public, max-age=604800",
+    },
+  });
+}
 
 /* ---------- routing ---------- */
 
@@ -982,7 +1030,21 @@ async function handler(req: Request): Promise<Response> {
   const p = url.pathname;
 
   if (p === "/api/hub/version") {
+    family.nudge();
     return json({ version: await readVersion() });
+  }
+
+  if (STATIC[p]) {
+    try {
+      return await staticFile(p);
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+  }
+
+  if (p.startsWith("/api/push/") || p.startsWith("/api/budget") || p === "/api/calendar") {
+    const res = await family.handle(req, url);
+    if (res) return res;
   }
 
   if (p === "/api/hub") {
@@ -1175,6 +1237,8 @@ async function nightlyTidy() {
     report.push("trimmed the star log");
   }
 
+  report.push(...(await family.tidy()));
+
   if (report.length) {
     await bumpVersion();
     console.log("nightly tidy: " + report.join(", "));
@@ -1185,6 +1249,8 @@ async function nightlyTidy() {
 
 try {
   Deno.cron("nightly tidy", "20 8 * * *", nightlyTidy);
+  /* Reminders: reads only what is already due, which is usually nothing. */
+  Deno.cron("reminders", "* * * * *", () => family.tick());
 } catch (e) {
   /* Cron is unavailable when running locally without the flag; the app
      itself does not depend on it. */

@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="The House">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Public+Sans:wght@400;500;600;700&display=swap">
@@ -2232,6 +2234,264 @@ body.display-mode .chore-tile { min-height: 150px; }
   html.display-root { font-size: 19px; }
   :root { --wallbar-h: 48px; }
 }
+
+
+/* ==== css/62-foryou.css ==== */
+/* ============================================================
+   For You — reminders, notes, the week ahead.
+   ============================================================ */
+
+/* Eight tabs on a phone: a touch smaller so every label fits. */
+@media (max-width: 440px) {
+  .tabbar button { font-size: 0.62rem; letter-spacing: 0; gap: 2px; }
+  .tabbar button svg { width: 20px; height: 20px; }
+}
+.tabbar button { position: relative; }
+.tabbar button.has-badge::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 7px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tulip);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+@media (min-width: 900px) {
+  .tabbar button.has-badge::after { top: 50%; left: auto; right: 12px; margin-top: -4px; }
+}
+
+.fy-pick { display: flex; flex-direction: column; gap: 10px; }
+.fy-pick-title { font-family: var(--serif); font-size: 1.3rem; line-height: 1.2; }
+.fy-pick p { margin: 0; }
+
+.fy-push { display: flex; flex-direction: column; gap: 12px; }
+.fy-push-line { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; line-height: 1.45; }
+.fy-push-line svg { width: 19px; height: 19px; flex-shrink: 0; margin-top: 1px; color: var(--delft); }
+.fy-push-amber { background: var(--amber-soft); border-color: transparent; }
+.fy-push-amber .fy-push-line svg { color: var(--amber); }
+.fy-push-leaf .fy-push-line svg { color: var(--leaf); }
+.fy-push .btn-row > .btn { flex: 0 0 auto; min-width: 0; }
+
+.fy-filter { max-width: 26rem; }
+
+.fy-when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Reminder rows: a tick (one-off) or a repeat mark, then the text. */
+.fy-row { padding: 6px 12px 6px 10px; gap: 6px; }
+.fy-open {
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fy-tick,
+.fy-rep {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+}
+.fy-tick { cursor: pointer; }
+.fy-tick svg {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border: 2px solid var(--line-2);
+  border-radius: 8px;
+  color: transparent;
+  transition: all 0.14s ease;
+}
+.fy-tick:hover svg { border-color: var(--leaf); color: var(--leaf); }
+.fy-rep svg { width: 18px; height: 18px; }
+.fy-past .row-sub { color: var(--tulip); }
+
+/* Notes */
+.fy-compose { display: flex; flex-direction: column; gap: 8px; }
+.fy-to-row { display: flex; align-items: center; gap: 8px; }
+.fy-to { width: auto; min-height: 38px; padding: 6px 10px; }
+.fy-none { margin: 0; padding: 0 16px 16px; }
+.fy-note { align-items: flex-start; }
+.fy-dot { width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; flex-shrink: 0; background: transparent; }
+.fy-unseen .fy-dot { background: var(--tulip); }
+.fy-unseen .row-title { font-weight: 650; }
+
+/* The week */
+.fy-week { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
+@container (max-width: 22rem) {
+  .fy-item { grid-template-columns: 20px 3.7rem minmax(0, 1fr); }
+  .fy-item .chip { display: none; }
+}
+.fy-day { display: flex; flex-direction: column; gap: 4px; }
+.fy-day + .fy-day { border-top: 1px solid var(--line); padding-top: 12px; }
+.fy-day-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.fy-item {
+  display: grid;
+  grid-template-columns: 22px 4.6rem 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 0.93rem;
+}
+.fy-item-ic { display: grid; place-items: center; color: var(--ink-3); }
+.fy-item-ic svg { width: 17px; height: 17px; }
+.fy-item-time { color: var(--ink-2); font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fy-item-title { min-width: 0; overflow-wrap: anywhere; }
+.fy-event .fy-item-ic { color: var(--delft); }
+.fy-mine .fy-item-ic, .fy-mine .fy-item-title { color: var(--delft-ink); font-weight: 600; }
+:root[data-theme="dark"] .fy-mine .fy-item-title,
+:root:not([data-theme="light"]) .fy-mine .fy-item-title { color: var(--delft); }
+.fy-trash .fy-item-ic { color: var(--leaf); }
+.fy-birthday .fy-item-ic { color: var(--amber); }
+.fy-note-mini .fy-item-ic { color: var(--tulip); }
+
+.fy-switch { text-align: center; margin: 0; }
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--delft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+
+/* ==== css/64-budget.css ==== */
+/* ============================================================
+   Budget — the Household Ledger summary.
+   Single-series bars, one reference line, thin marks, recessive
+   grid; "over" and "under" always carry words, not color alone.
+   ============================================================ */
+
+.bd-months { padding-top: 2px; }
+
+.bd-head { display: flex; flex-direction: column; gap: 16px; }
+.bd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 520px) {
+  .bd-stats { grid-template-columns: 1fr 1fr; }
+  .bd-stats > :first-child { grid-column: 1 / -1; }
+}
+.bd-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bd-stat-k { font-size: 0.75rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.bd-stat-v { font-family: var(--serif); font-size: 2rem; line-height: 1.05; letter-spacing: -0.01em; }
+.bd-stat-sub { font-size: 0.82rem; color: var(--ink-2); }
+.tone-over { color: var(--tulip); }
+.tone-under { color: var(--leaf); }
+
+.bd-meter { position: relative; height: 26px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
+.bd-meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--delft); border-radius: var(--r-pill); }
+.bd-meter-fill.is-over { background: var(--tulip); }
+.bd-meter-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 12px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ink);
+  mix-blend-mode: normal;
+}
+
+.bd-cat { padding: 12px 16px; }
+.bd-cat-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.bd-cat-v { font-weight: 600; white-space: nowrap; }
+.bd-track { position: relative; height: 8px; margin: 6px 0 3px; border-radius: 4px; background: var(--surface-3); }
+.bd-fill { height: 100%; border-radius: 4px; background: var(--delft); }
+.bd-fill.is-high { background: var(--tulip); }
+.bd-usual {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.bd-more { width: 100%; }
+
+.bd-chart-wrap { position: relative; }
+.bd-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.bd-grid { stroke: var(--line); stroke-width: 1; }
+.bd-axis { stroke: var(--line-2); stroke-width: 1; }
+.bd-tick { fill: var(--ink-2); font-size: 10.5px; font-family: var(--sans); }
+.bd-tick.is-sel { fill: var(--ink); font-weight: 700; }
+.bd-bar { fill: var(--delft); opacity: 0.5; transition: opacity 0.15s ease; }
+.bd-bar.is-sel { opacity: 1; }
+.bd-bar.is-partial { fill: var(--ink-3); }
+.bd-plan { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.bd-plan-label { fill: var(--ink); font-size: 11px; font-weight: 650; font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.bd-hit { fill: transparent; cursor: pointer; }
+.bd-hit:hover + * { opacity: 1; }
+.bd-tip {
+  position: absolute;
+  top: -6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 11px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-100%);
+  transition: opacity 0.12s ease;
+  white-space: nowrap;
+  z-index: 2;
+}
+.bd-tip.on { opacity: 1; }
+
+.bd-table-wrap { overflow-x: auto; container-type: inline-size; }
+/* In a narrow column (the wall's side column) money in is already in the
+   headline tiles; keep Out and Saved. */
+@container (max-width: 20rem) { .bd-col-in { display: none; } }
+.bd-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.bd-table th {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.bd-table td { padding: 9px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+.bd-table th { padding-left: 8px; padding-right: 8px; }
+.bd-table th:first-child, .bd-table td:first-child { padding-left: 14px; }
+.bd-table th:last-child, .bd-table td:last-child { padding-right: 14px; }
+.bd-table tbody tr { cursor: pointer; }
+.bd-table tbody tr:hover { background: var(--surface-2); }
+.bd-table tr.is-sel td { background: var(--delft-soft); font-weight: 600; }
+.bd-table .num { text-align: right; white-space: nowrap; }
+
+.bd-flag-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bd-flag .row-sub { margin-top: 3px; line-height: 1.45; }
+
+.bd-reveal { border-style: dashed; }
 
 
 /* ==== css/70-love.css ==== */
@@ -5838,9 +6098,10 @@ const DOC_PATHS = {
   cart: "cart/request",
   assistant: "assistant/request",
   picks: "picks/products",
+  budget: "budget/ledger",
 };
 
-const COLL_NAMES = ["recipes", "jobs", "projects", "grocery"];
+const COLL_NAMES = ["recipes", "jobs", "projects", "grocery", "reminders", "notes"];
 
 const LOCAL_KEY = "solanyk-house-v1";
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -5995,10 +6256,11 @@ const Store = (function () {
     cart: {},
     assistant: {},
     picks: {},
+    budget: {},
   };
   const docExists = {};
   const docQueue = {};
-  const colls = { recipes: {}, jobs: {}, projects: {}, grocery: {} };
+  const colls = { recipes: {}, jobs: {}, projects: {}, grocery: {}, reminders: {}, notes: {} };
   const listeners = [];
   let readyResolve;
   const ready = new Promise(function (r) {
@@ -6551,6 +6813,9 @@ const ICON_PATHS = {
     '<path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="9" x2="12" y2="2"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><polyline points="16 5 12 9 8 5"/><line x1="1" y1="22" x2="23" y2="22"/>',
   sun: '<circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  wallet: '<path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.4"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   pot: '<path d="M4 9h16v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><line x1="2" y1="9" x2="4" y2="9"/><line x1="20" y1="9" x2="22" y2="9"/><path d="M8 6V4"/><path d="M12 6V3"/><path d="M16 6V4"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   broom: '<path d="M19 3l-6 6"/><path d="M14 8l2 2"/><path d="M12 10l-6 6-2 5 5-2 6-6z"/><path d="M7 15l2 2"/>',
@@ -7764,7 +8029,10 @@ const Weather = (function () {
     }
 
     const left = UI.h("div", {}, renderCleaningCard(now), renderDinnerSection(now));
-    const right = UI.h("div", {}, renderAttentionSection(now), renderGoodToKnowSection(now));
+    /* Reminders and notes for whoever holds this phone (or the whole
+       house on the wall). Nothing shows when there is nothing to say. */
+    const forYou = typeof Family !== "undefined" ? Family.todayCard(now) : null;
+    const right = UI.h("div", {}, forYou, renderAttentionSection(now), renderGoodToKnowSection(now));
 
     root.appendChild(UI.h("div", { class: "two-col" }, left, right));
   }
@@ -16777,6 +17045,1557 @@ const Display = (function () {
 })();
 
 
+/* ==== js/62-foryou.js ========================================================= */
+/* ============================================================
+   For You — reminders that buzz your own phone, notes to each
+   other, and the week ahead.
+
+   Each phone says once who it belongs to (Chad or Kenzie); that
+   lives on the device only. Reminders and notes live in the
+   shared store (collections "reminders" and "notes"), so the wall
+   shows them too. The hosted server (cloud/family.ts) does the
+   buzzing: it schedules every reminder in Michigan time and sends
+   a Web Push to the right phones. A note buzzes the moment it is
+   sent.
+
+   Globals: Me, Push, Agenda, Family, and Router.on("foryou").
+   ============================================================ */
+
+/* ---------- who is holding this phone ---------- */
+
+const Me = (function () {
+  const KEY = "house-me";
+  const PEOPLE = ["Chad", "Kenzie"];
+  return {
+    PEOPLE: PEOPLE,
+    get: function () {
+      try {
+        const v = localStorage.getItem(KEY);
+        return PEOPLE.indexOf(v) >= 0 ? v : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    set: function (name) {
+      try {
+        if (name) localStorage.setItem(KEY, name);
+        else localStorage.removeItem(KEY);
+      } catch (e) {
+        /* private mode: it just asks again next time */
+      }
+    },
+  };
+})();
+
+function whoLabel(who) {
+  return who === "all" || !who ? "Everyone" : who;
+}
+
+/* ---------- Web Push, from the phone's side ---------- */
+
+const Push = (function () {
+  const KEY_SEEN = "house-push-key";
+  let reg = null;
+  let sub = null;
+  let busy = false;
+  let started = false;
+
+  function supported() {
+    return (
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      typeof window !== "undefined" &&
+      "PushManager" in window &&
+      "Notification" in window
+    );
+  }
+
+  function isIOS() {
+    const ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+
+  function standalone() {
+    try {
+      return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* What the For You card should say. */
+  function status() {
+    if (Store.mode !== "server") return "offline";
+    if (!supported()) return isIOS() && !standalone() ? "install" : "unsupported";
+    if (Notification.permission === "denied") return "denied";
+    if (sub && Notification.permission === "granted") return "on";
+    return "off";
+  }
+
+  function keyBytes(b64) {
+    const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function serverKey() {
+    const res = await fetch("/api/push/key", { cache: "no-store" });
+    const out = await res.json();
+    return out.publicKey;
+  }
+
+  async function tell(subscription) {
+    const me = Me.get();
+    if (!me || !subscription) return;
+    await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ person: me, subscription: subscription.toJSON() }),
+    });
+  }
+
+  async function subscribe(key) {
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    try {
+      localStorage.setItem(KEY_SEEN, key);
+    } catch (e) {
+      /* fine */
+    }
+    await tell(sub);
+  }
+
+  /* Register the worker, find any existing subscription, and keep the
+     server's record of it current (it may have been made under the other
+     name, or the server's key may have changed since). */
+  async function start() {
+    if (started || Store.mode !== "server" || !supported()) return;
+    started = true;
+    try {
+      reg = await navigator.serviceWorker.register("/sw.js");
+      sub = await reg.pushManager.getSubscription();
+      navigator.serviceWorker.addEventListener("message", function (e) {
+        const url = e.data && e.data.url;
+        if (e.data && e.data.type === "open" && url && url.indexOf("#") >= 0) {
+          Router.go(url.split("#")[1]);
+        }
+      });
+      if (sub && Notification.permission === "granted") {
+        const key = await serverKey();
+        let seen = null;
+        try {
+          seen = localStorage.getItem(KEY_SEEN);
+        } catch (e) {
+          seen = null;
+        }
+        if (seen && seen !== key) {
+          await sub.unsubscribe();
+          await subscribe(key);
+        } else {
+          await tell(sub);
+        }
+      }
+    } catch (e) {
+      console.warn("push setup skipped", e && e.message);
+    }
+    Router.refresh();
+  }
+
+  /* Must run straight from a tap: iOS only shows the permission prompt
+     inside a user gesture, so the prompt comes before any network call. */
+  function enable() {
+    if (busy) return;
+    if (!Me.get()) {
+      UI.toast("Pick who you are first.");
+      return;
+    }
+    busy = true;
+    Router.refresh();
+    Notification.requestPermission()
+      .then(async function (perm) {
+        if (perm !== "granted") throw new Error(perm === "denied" ? "blocked" : "not now");
+        if (!reg) reg = await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+        await subscribe(await serverKey());
+        UI.toast("Notifications are on for " + Me.get() + ".");
+      })
+      .catch(function (err) {
+        const m = err && err.message;
+        UI.toast(m === "blocked" ? "Notifications are blocked for this site." : "Notifications are still off.");
+      })
+      .finally(function () {
+        busy = false;
+        Router.refresh();
+      });
+  }
+
+  async function disable() {
+    if (!sub) return;
+    const endpoint = sub.endpoint;
+    try {
+      await sub.unsubscribe();
+    } catch (e) {
+      /* already gone */
+    }
+    sub = null;
+    fetch("/api/push/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: endpoint }),
+    }).catch(function () {});
+    UI.toast("Notifications are off on this phone.");
+    Router.refresh();
+  }
+
+  async function test() {
+    if (!sub) return;
+    try {
+      const res = await fetch("/api/push/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ person: Me.get(), endpoint: sub.endpoint }),
+      });
+      const out = await res.json();
+      UI.toast(out.ok ? "Sent. It should buzz in a few seconds." : "That did not go through: " + (out.error || out.status));
+    } catch (e) {
+      UI.toast("Could not reach the house. Try again.");
+    }
+  }
+
+  return {
+    start: start,
+    status: status,
+    enable: enable,
+    disable: disable,
+    test: test,
+    isIOS: isIOS,
+    busy: function () {
+      return busy;
+    },
+    /* A new name on this phone: move the subscription to it. */
+    rename: function () {
+      if (sub) tell(sub).catch(function () {});
+    },
+  };
+})();
+
+/* ---------- the week ahead ---------- */
+
+const Agenda = (function () {
+  let events = [];
+  let loadedAt = 0;
+  let loading = false;
+
+  /* Google calendar events from the server, refreshed at most every half
+     hour. Only the hosted copy can reach the calendar. */
+  function load() {
+    if (Store.mode !== "server" || loading) return;
+    if (Date.now() - loadedAt < 30 * 60 * 1000) return;
+    loading = true;
+    fetch("/api/calendar", { cache: "no-store" })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (out) {
+        events = Array.isArray(out.events) ? out.events : [];
+        loadedAt = Date.now();
+        Router.refresh();
+      })
+      .catch(function () {})
+      .finally(function () {
+        loading = false;
+      });
+  }
+
+  function parseStart(r) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(r.date || ""));
+    if (!d) return null;
+    const t = /^(\d{1,2}):(\d{2})$/.exec(String(r.time || "8:00")) || ["", "8", "00"];
+    return { y: +d[1], m: +d[2], d: +d[3], hh: +t[1], mi: +t[2] };
+  }
+
+  function daysIn(y, m) {
+    return new Date(y, m, 0).getDate();
+  }
+
+  /* Every time a reminder fires between two instants. Mirrors
+     nextOccurrence() in cloud/family.ts; the phone is in Michigan too. */
+  function occurrences(r, fromMs, toMs, max) {
+    const s = parseStart(r);
+    if (!s) return [];
+    const repeat = r.repeat || "none";
+    const out = [];
+    if (repeat === "none") {
+      const t = new Date(s.y, s.m - 1, s.d, s.hh, s.mi).getTime();
+      return t >= fromMs && t <= toMs ? [t] : [];
+    }
+    const first = new Date(s.y, s.m - 1, s.d);
+    const from = new Date(fromMs);
+    let day = new Date(from.getFullYear(), from.getMonth(), from.getDate() - 1);
+    if (day < first) day = first;
+    const startDow = first.getDay();
+    for (let i = 0; i < 400 && out.length < (max || 50); i++) {
+      const y = day.getFullYear(), m = day.getMonth() + 1, d = day.getDate(), dow = day.getDay();
+      let hit = false;
+      if (repeat === "daily") hit = true;
+      else if (repeat === "weekdays") hit = dow >= 1 && dow <= 5;
+      else if (repeat === "weekly") hit = dow === startDow;
+      else if (repeat === "monthly") hit = d === Math.min(s.d, daysIn(y, m));
+      else if (repeat === "yearly") hit = m === s.m && d === Math.min(s.d, daysIn(y, m));
+      if (hit) {
+        const t = new Date(y, m - 1, d, s.hh, s.mi).getTime();
+        if (t > toMs) break;
+        if (t >= fromMs) out.push(t);
+      }
+      day = new Date(y, m - 1, d + 1);
+    }
+    return out;
+  }
+
+  function next(r, afterMs) {
+    if (r.done) return null;
+    const list = occurrences(r, afterMs + 1, afterMs + 400 * 86400000, 1);
+    return list.length ? list[0] : null;
+  }
+
+  function forPerson(who, person) {
+    if (!person) return true;
+    return who === "all" || !who || who === person;
+  }
+
+  /* Everything happening between now and `days` days out, for one person
+     or (person null) for the whole house. */
+  function items(days, person) {
+    const now = new Date();
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const to = from + days * 86400000 - 1;
+    const out = [];
+
+    Store.list("reminders").forEach(function (r) {
+      if (r.done || !forPerson(r.who, person)) return;
+      occurrences(r, from, to, 20).forEach(function (t) {
+        out.push({ kind: "reminder", at: t, allDay: false, title: r.text, who: r.who, id: r.id });
+      });
+    });
+
+    events.forEach(function (e) {
+      const at = Number(e.at) || 0;
+      if (at < from || at > to) return;
+      out.push({ kind: "event", at: at, allDay: !e.time, title: e.title });
+    });
+
+    /* Trash goes out the night before pickup. */
+    const config = Store.get("config") || {};
+    if (typeof config.trashDay === "number") {
+      for (let i = 0; i < days; i++) {
+        const d = new Date(from + i * 86400000 + 3600000);
+        const tomorrow = (d.getDay() + 1) % 7;
+        if (tomorrow === config.trashDay) {
+          const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 19, 0).getTime();
+          out.push({ kind: "trash", at: at, allDay: true, title: "Trash goes out tonight" });
+        }
+      }
+    }
+
+    if (typeof ALMANAC_BIRTHDAYS !== "undefined") {
+      ALMANAC_BIRTHDAYS.forEach(function (b) {
+        for (let y = now.getFullYear(); y <= now.getFullYear() + 1; y++) {
+          const at = new Date(y, b.born.m - 1, b.born.d).getTime();
+          if (at >= from && at <= to) {
+            out.push({ kind: "birthday", at: at, allDay: true, title: b.name + " turns " + (y - b.born.y) + "!" });
+          }
+        }
+      });
+    }
+
+    return out.sort(function (a, b) {
+      if (a.at !== b.at) return a.at - b.at;
+      return (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1);
+    });
+  }
+
+  return { load: load, occurrences: occurrences, next: next, items: items, forPerson: forPerson };
+})();
+
+/* ---------- For You: the screen, plus a card for Today ---------- */
+
+const Family = (function () {
+  const h = UI.h;
+  const REPEATS = [
+    ["none", "Just once"],
+    ["daily", "Every day"],
+    ["weekdays", "Weekdays"],
+    ["weekly", "Every week"],
+    ["monthly", "Every month"],
+    ["yearly", "Every year"],
+  ];
+
+  function onDisplay() {
+    return document.body.classList.contains("display-mode");
+  }
+
+  /* On a phone it is the phone's owner; on the wall, whoever is picked in
+     the filter (null = everyone). */
+  function viewer() {
+    if (onDisplay()) return UI.state.foryouWho || null;
+    return Me.get();
+  }
+
+  function repeatLabel(r) {
+    const s = String(r.date || "");
+    const d = s ? Fmt.fromDayKey(s) : new Date();
+    switch (r.repeat) {
+      case "daily":
+        return "Every day";
+      case "weekdays":
+        return "Weekdays";
+      case "weekly":
+        return "Every " + Fmt.dayName(Fmt.dayIdx(d));
+      case "monthly":
+        return "Monthly on the " + ordinal(d.getDate());
+      case "yearly":
+        return "Every " + d.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+      default:
+        return "";
+    }
+  }
+
+  function ordinal(n) {
+    const s = ["th", "st", "nd", "rd"];
+    const v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  function whenLabel(ms) {
+    const d = new Date(ms);
+    const key = Fmt.dayKey(d);
+    const rel = Fmt.relDay(key);
+    const day = rel === "today" || rel === "tomorrow" ? rel[0].toUpperCase() + rel.slice(1) : Fmt.dayAbbr(Fmt.dayIdx(d)) + " " + Fmt.shortDate(d);
+    return day + ", " + Fmt.time(d);
+  }
+
+  function unseenNotes(person) {
+    if (!person) return [];
+    return Store.list("notes").filter(function (n) {
+      return n.from !== person && Agenda.forPerson(n.to, person) && !(n.seen && n.seen[person]);
+    });
+  }
+
+  /* ----- the reminder editor ----- */
+
+  function editReminder(existing) {
+    const r = existing || {};
+    const me = Me.get();
+    const now = new Date();
+    const later = new Date(now.getTime() + 60 * 60 * 1000);
+
+    const text = h("input", { class: "input", type: "text", value: r.text || "", placeholder: "Call the dentist" });
+    const date = h("input", { class: "input", type: "date", value: r.date || Fmt.dayKey(now) });
+    const time = h("input", {
+      class: "input",
+      type: "time",
+      value: r.time || String(later.getHours()).padStart(2, "0") + ":00",
+    });
+    const repeat = h("select", { class: "select" });
+    REPEATS.forEach(function (p) {
+      const o = h("option", { value: p[0], text: p[1] });
+      if ((r.repeat || "none") === p[0]) o.selected = true;
+      repeat.appendChild(o);
+    });
+
+    let who = r.who || me || "all";
+    const seg = h("div", { class: "segmented", role: "group", "aria-label": "Who it is for" });
+    function paintSeg() {
+      seg.textContent = "";
+      Me.PEOPLE.concat(["all"]).forEach(function (p) {
+        seg.appendChild(
+          h(
+            "button",
+            {
+              type: "button",
+              "aria-pressed": who === p ? "true" : "false",
+              on: {
+                click: function () {
+                  who = p;
+                  paintSeg();
+                },
+              },
+            },
+            whoLabel(p)
+          )
+        );
+      });
+    }
+    paintSeg();
+
+    const field = function (label, control) {
+      return h("div", { class: "field" }, h("label", { text: label }), control);
+    };
+
+    const actions = [];
+    if (existing) {
+      actions.push(
+        h(
+          "button",
+          {
+            class: "btn btn-danger",
+            type: "button",
+            on: {
+              click: function () {
+                Store.remove("reminders", existing.id);
+                s.close();
+                UI.toast("Reminder deleted.");
+              },
+            },
+          },
+          "Delete"
+        )
+      );
+    }
+    actions.push(
+      h(
+        "button",
+        {
+          class: "btn btn-primary",
+          type: "button",
+          on: {
+            click: function () {
+              const t = text.value.trim();
+              if (!t) {
+                text.focus();
+                return;
+              }
+              if (!date.value) {
+                date.focus();
+                return;
+              }
+              const body = {
+                text: t.slice(0, 200),
+                who: who,
+                date: date.value,
+                time: time.value || "08:00",
+                repeat: repeat.value,
+                by: (existing && existing.by) || me || "the wall",
+                createdAt: (existing && existing.createdAt) || Date.now(),
+                done: false,
+              };
+              Store.put("reminders", existing ? existing.id : null, body);
+              s.close();
+              const nx = Agenda.next(body, Date.now());
+              UI.toast(nx ? "Reminder set for " + whenLabel(nx) + "." : "Saved — that time has already passed.");
+            },
+          },
+        },
+        existing ? "Save" : "Add reminder"
+      )
+    );
+
+    const s = UI.sheet({
+      title: existing ? "Edit reminder" : "New reminder",
+      body: h(
+        "div",
+        { class: "stack" },
+        field("What", text),
+        field("For", seg),
+        h("div", { class: "fy-when" }, field("Day", date), field("Time", time)),
+        field("Repeat", repeat)
+      ),
+      actions: actions,
+    });
+    if (!existing) setTimeout(function () { text.focus(); }, 60);
+  }
+
+  /* ----- pieces of the screen ----- */
+
+  function pickMe() {
+    return h(
+      "div",
+      { class: "card card-pad fy-pick" },
+      h("div", { class: "fy-pick-title", text: "Who's using this phone?" }),
+      h("p", { class: "muted", text: "Reminders and notes for you will show here and buzz this phone. It is only remembered on this device." }),
+      h(
+        "div",
+        { class: "btn-row" },
+        Me.PEOPLE.map(function (p) {
+          return h(
+            "button",
+            {
+              class: "btn btn-primary",
+              type: "button",
+              on: {
+                click: function () {
+                  Me.set(p);
+                  Push.rename();
+                  Router.refresh();
+                },
+              },
+            },
+            "I'm " + p
+          );
+        })
+      )
+    );
+  }
+
+  function pushCard() {
+    const st = Push.status();
+    if (st === "offline") return null;
+    const iOS = Push.isIOS();
+    let line, action = null, tone = "";
+
+    if (st === "install") {
+      line = "To get reminders on this iPhone: tap the Share button, choose “Add to Home Screen”, then open The House from your home screen and come back here.";
+      tone = "amber";
+    } else if (st === "unsupported") {
+      line = "This browser can't show notifications. Open the app in Safari (iPhone) or Chrome (Android) instead.";
+      tone = "amber";
+    } else if (st === "denied") {
+      line = iOS
+        ? "Notifications are blocked. Turn them on in Settings → Notifications → The House."
+        : "Notifications are blocked for this site. Allow them in the browser's site settings.";
+      tone = "amber";
+    } else if (st === "off") {
+      line = "Turn on notifications and your reminders and notes will buzz this phone.";
+      action = h(
+        "button",
+        { class: "btn btn-primary", type: "button", disabled: Push.busy(), on: { click: Push.enable } },
+        UI.icon("bell"),
+        Push.busy() ? "Turning on..." : "Turn on notifications"
+      );
+    } else {
+      line = "Notifications are on for this phone.";
+      tone = "leaf";
+      action = h(
+        "div",
+        { class: "btn-row" },
+        h("button", { class: "btn btn-sm", type: "button", on: { click: Push.test } }, "Send me a test"),
+        h("button", { class: "btn btn-sm", type: "button", on: { click: Push.disable } }, "Turn off")
+      );
+    }
+
+    return h(
+      "div",
+      { class: "card card-pad fy-push" + (tone ? " fy-push-" + tone : "") },
+      h("div", { class: "fy-push-line" }, UI.icon(st === "on" ? "check" : "bell"), h("span", { text: line })),
+      action
+    );
+  }
+
+  function reminderRow(r, nowMs) {
+    const next = Agenda.next(r, nowMs - 60000);
+    const repeating = r.repeat && r.repeat !== "none";
+    const past = !repeating && !next;
+    const subBits = [];
+    if (next) subBits.push(whenLabel(next));
+    else if (past) {
+      const s = Agenda.occurrences(r, 0, nowMs + 1, 1);
+      subBits.push(s.length ? "Was " + whenLabel(s[0]) : "Past");
+    }
+    if (repeating) subBits.push(repeatLabel(r));
+    subBits.push(whoLabel(r.who));
+
+    const box = repeating
+      ? h("span", { class: "fy-rep", "aria-hidden": "true" }, UI.icon("refresh"))
+      : h(
+          "button",
+          {
+            class: "fy-tick",
+            type: "button",
+            "aria-label": "Mark done",
+            on: {
+              click: function (e) {
+                e.stopPropagation();
+                Store.patch("reminders", r.id, { done: true, doneAt: Date.now() });
+                UI.toast("Done.");
+              },
+            },
+          },
+          UI.icon("check")
+        );
+
+    return h(
+      "div",
+      { class: "row fy-row" + (past ? " fy-past" : "") },
+      box,
+      h(
+        "button",
+        {
+          class: "row-main fy-open",
+          type: "button",
+          on: {
+            click: function () {
+              editReminder(r);
+            },
+          },
+        },
+        h("span", { class: "row-title", text: r.text || "Reminder" }),
+        h("span", { class: "row-sub", text: subBits.join(" · ") })
+      )
+    );
+  }
+
+  function remindersSection(person) {
+    const now = Date.now();
+    const list = Store.list("reminders")
+      .filter(function (r) {
+        return !r.done && Agenda.forPerson(r.who, person);
+      })
+      .map(function (r) {
+        return { r: r, next: Agenda.next(r, now - 60000) };
+      })
+      .sort(function (a, b) {
+        /* Missed one-offs first (they need a tick), then soonest. */
+        const an = a.next === null ? -1 : a.next;
+        const bn = b.next === null ? -1 : b.next;
+        return an - bn;
+      });
+
+    const add = h(
+      "button",
+      { class: "btn btn-sm btn-primary", type: "button", on: { click: function () { editReminder(null); } } },
+      UI.icon("plus"),
+      "Add"
+    );
+
+    const body = list.length
+      ? h("div", { class: "card" }, h("div", { class: "rows" }, list.map(function (x) { return reminderRow(x.r, now); })))
+      : h(
+          "div",
+          { class: "card" },
+          UI.empty("bell", person ? "Nothing to remind you about yet." : "No reminders set.", null)
+        );
+
+    return UI.section(person ? "Your reminders" : "Reminders", add, body);
+  }
+
+  function noteRow(n, person) {
+    const unseen = person && n.from !== person && !(n.seen && n.seen[person]);
+    const toWho = n.to === "all" ? "everyone" : n.to;
+    const meta = (n.from === person ? "You → " + toWho : (n.from || "Someone") + " → " + (n.to === person ? "you" : toWho)) +
+      " · " + whenLabel(Number(n.at) || Date.now());
+    return h(
+      "div",
+      { class: "row row-static fy-note" + (unseen ? " fy-unseen" : "") },
+      h("span", { class: "fy-dot", "aria-hidden": "true" }),
+      h(
+        "div",
+        { class: "row-main" },
+        h("span", { class: "row-title", text: n.text }),
+        h("span", { class: "row-sub", text: meta })
+      ),
+      h(
+        "div",
+        { class: "row-end" },
+        unseen
+          ? h(
+              "button",
+              {
+                class: "btn btn-sm",
+                type: "button",
+                on: {
+                  click: function () {
+                    const seen = {};
+                    seen[person] = Date.now();
+                    Store.patch("notes", n.id, { seen: seen });
+                  },
+                },
+              },
+              "Got it"
+            )
+          : h(
+              "button",
+              {
+                class: "ibtn",
+                type: "button",
+                "aria-label": "Clear note",
+                on: {
+                  click: function () {
+                    Store.remove("notes", n.id);
+                  },
+                },
+              },
+              UI.icon("x")
+            )
+      )
+    );
+  }
+
+  function notesSection(person) {
+    const notes = Store.list("notes")
+      .filter(function (n) {
+        if (!person) return true;
+        return n.from === person || Agenda.forPerson(n.to, person);
+      })
+      .sort(function (a, b) {
+        return (Number(b.at) || 0) - (Number(a.at) || 0);
+      })
+      .slice(0, 12);
+
+    /* On the wall, the note is from whoever is picked in the filter. */
+    const from = onDisplay() ? UI.state.foryouWho || null : Me.get();
+
+    let to = UI.state.noteTo || (from === "Chad" ? "Kenzie" : from === "Kenzie" ? "Chad" : "all");
+    if (to === from) to = "all";
+    const toSel = h("select", { class: "select fy-to", "aria-label": "Send to" });
+    Me.PEOPLE.concat(["all"]).forEach(function (p) {
+      if (p === from) return;
+      const o = h("option", { value: p, text: p === "all" ? "Everyone" : p });
+      if (p === to) o.selected = true;
+      toSel.appendChild(o);
+    });
+    toSel.addEventListener("change", function () {
+      UI.state.noteTo = toSel.value;
+    });
+
+    const input = h("input", {
+      class: "input",
+      type: "text",
+      placeholder: "Picked up milk · Running late · Love you",
+      "data-keep": "fy-note",
+      maxlength: "240",
+    });
+    function send() {
+      const t = input.value.trim();
+      if (!t) return;
+      Store.put("notes", null, {
+        text: t,
+        from: from || "The wall",
+        to: toSel.value,
+        at: Date.now(),
+        seen: {},
+      });
+      input.value = "";
+      UI.toast("Sent to " + (toSel.value === "all" ? "everyone" : toSel.value) + ".");
+    }
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") send();
+    });
+
+    const compose = h(
+      "div",
+      { class: "fy-compose" },
+      h("div", { class: "quickadd" }, input, h("button", { class: "btn btn-primary", type: "button", on: { click: send } }, "Send")),
+      h("div", { class: "fy-to-row" }, h("span", { class: "muted tiny", text: "To" }), toSel)
+    );
+
+    const list = notes.length
+      ? h("div", { class: "rows" }, notes.map(function (n) { return noteRow(n, person); }))
+      : h("p", { class: "muted fy-none", text: "No notes yet. A note buzzes their phone right away." });
+
+    return UI.section("Notes", null, h("div", { class: "card" }, h("div", { class: "card-pad" }, compose), list));
+  }
+
+  function agendaSection(person) {
+    Agenda.load();
+    const items = Agenda.items(7, null);
+    const byDay = {};
+    const order = [];
+    items.forEach(function (it) {
+      const key = Fmt.dayKey(new Date(it.at));
+      if (!byDay[key]) {
+        byDay[key] = [];
+        order.push(key);
+      }
+      byDay[key].push(it);
+    });
+
+    const ICON = { reminder: "bell", event: "calendar", trash: "trash", birthday: "gift" };
+    const blocks = order.map(function (key) {
+      const d = Fmt.fromDayKey(key);
+      const rel = Fmt.relDay(key);
+      const label = rel === "today" ? "Today" : rel === "tomorrow" ? "Tomorrow" : Fmt.dayName(Fmt.dayIdx(d));
+      return h(
+        "div",
+        { class: "fy-day" },
+        h("div", { class: "fy-day-head" }, h("span", { text: label }), h("span", { class: "muted", text: Fmt.shortDate(d) })),
+        byDay[key].map(function (it) {
+          const mine = it.kind === "reminder" && person && Agenda.forPerson(it.who, person);
+          return h(
+            "div",
+            { class: "fy-item fy-" + it.kind + (mine ? " fy-mine" : "") },
+            h("span", { class: "fy-item-ic" }, UI.icon(ICON[it.kind] || "info")),
+            h("span", { class: "fy-item-time nums", text: it.allDay ? "" : Fmt.time(new Date(it.at)) }),
+            h("span", { class: "fy-item-title", text: it.title }),
+            it.kind === "reminder" ? h("span", { class: "chip", text: whoLabel(it.who) }) : null
+          );
+        })
+      );
+    });
+
+    return UI.section(
+      "This week",
+      null,
+      h(
+        "div",
+        { class: "card card-pad fy-week" },
+        blocks.length ? blocks : h("p", { class: "muted", text: "A quiet week. Add a reminder and it shows up here." })
+      )
+    );
+  }
+
+  /* ----- the screen ----- */
+
+  function render(root) {
+    const display = onDisplay();
+    const me = Me.get();
+    const person = viewer();
+    const now = new Date();
+
+    root.appendChild(
+      h(
+        "div",
+        { class: "page-head" },
+        h("div", { class: "eyebrow", text: display ? "The house" : Fmt.greeting(now) }),
+        h("div", { class: "title", text: display ? "For everyone" : me ? "For you, " + me : "For you" }),
+        h("div", { class: "sub", text: "Reminders, notes, and the week ahead" })
+      )
+    );
+
+    if (display) {
+      const seg = h("div", { class: "segmented fy-filter", role: "group", "aria-label": "Whose" });
+      [null].concat(Me.PEOPLE).forEach(function (p) {
+        seg.appendChild(
+          h(
+            "button",
+            {
+              type: "button",
+              "aria-pressed": (UI.state.foryouWho || null) === p ? "true" : "false",
+              on: {
+                click: function () {
+                  UI.state.foryouWho = p;
+                  Router.refresh();
+                },
+              },
+            },
+            p || "Everyone"
+          )
+        );
+      });
+      root.appendChild(seg);
+    } else if (!me) {
+      root.appendChild(pickMe());
+      root.appendChild(agendaSection(null));
+      return;
+    } else {
+      const card = pushCard();
+      if (card) root.appendChild(card);
+    }
+
+    const left = h("div", {}, remindersSection(person), agendaSection(person));
+    const right = h("div", {}, notesSection(person));
+    root.appendChild(h("div", { class: "two-col" }, left, right));
+
+    setTimeout(badge, 0);
+
+    if (!display) {
+      root.appendChild(
+        h(
+          "p",
+          { class: "muted tiny fy-switch" },
+          "This phone is " + me + "'s. ",
+          h(
+            "button",
+            {
+              class: "linkish",
+              type: "button",
+              on: {
+                click: function () {
+                  Me.set(Me.PEOPLE.filter(function (p) { return p !== me; })[0]);
+                  Push.rename();
+                  Router.refresh();
+                },
+              },
+            },
+            "Switch to " + Me.PEOPLE.filter(function (p) { return p !== me; })[0]
+          )
+        )
+      );
+    }
+  }
+
+  /* ----- a small card on Today ----- */
+
+  function todayCard() {
+    const person = onDisplay() ? null : Me.get();
+    const now = new Date();
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    Agenda.load();
+    const items = Agenda.items(2, person).filter(function (it) {
+      return it.kind !== "trash" && it.kind !== "birthday" && it.at <= end && (it.allDay || it.at >= now.getTime() - 3600000);
+    });
+    const notes = unseenNotes(person);
+    if (!items.length && !notes.length) return null;
+
+    const rows = [];
+    notes.slice(0, 2).forEach(function (n) {
+      rows.push(
+        h(
+          "div",
+          { class: "fy-item fy-note-mini" },
+          h("span", { class: "fy-item-ic" }, UI.icon("message")),
+          h("span", { class: "fy-item-time", text: n.from || "" }),
+          h("span", { class: "fy-item-title", text: n.text })
+        )
+      );
+    });
+    items.slice(0, 4).forEach(function (it) {
+      rows.push(
+        h(
+          "div",
+          { class: "fy-item fy-" + it.kind },
+          h("span", { class: "fy-item-ic" }, UI.icon(it.kind === "event" ? "calendar" : "bell")),
+          h("span", { class: "fy-item-time nums", text: it.allDay ? "" : Fmt.time(new Date(it.at)) }),
+          h("span", { class: "fy-item-title", text: it.title }),
+          it.kind === "reminder" && !person ? h("span", { class: "chip", text: whoLabel(it.who) }) : null
+        )
+      );
+    });
+
+    return UI.section(
+      person ? "For you today" : "Today in the house",
+      h("button", { class: "btn btn-sm", type: "button", on: { click: function () { Router.go("foryou"); } } }, "Open"),
+      h("div", { class: "card card-pad fy-week" }, rows)
+    );
+  }
+
+  /* A dot on the For You tab when a note is waiting. Cheap; runs on every
+     store change. */
+  function badge() {
+    const btn = document.querySelector('.tabbar button[data-route="foryou"]');
+    if (!btn) return;
+    const n = unseenNotes(onDisplay() ? null : Me.get()).length;
+    btn.classList.toggle("has-badge", n > 0);
+  }
+
+  return { render: render, todayCard: todayCard, badge: badge, editReminder: editReminder };
+})();
+
+Router.on("foryou", Family.render);
+
+
+/* ==== js/64-budget.js ========================================================= */
+/* ============================================================
+   Budget — the monthly Household Ledger, in the family app.
+
+   The ledger itself is built in Chad's claude.ai budget chat (the
+   "Solanyk Household Ledger" artifact, from Robinhood exports). A
+   scheduled task on Chad's PC reads that artifact and posts a
+   summary here (scripts/budget-from-ledger.js → POST /api/budget),
+   so this screen only ever reads docs.budget:
+
+     months      [{m:"2026-10", out, in, partial?}]
+     categories  [{name, avg, total}]       ranked by monthly average
+     byMonth     {"2026-10": {"Groceries": 865.62, ...}}
+     flags       [{kind, title, text, amount}]
+     plan        {spend, save}               from the ledger's goal
+     planOverride{spend, save}               set here, wins over plan
+
+   Category totals only — no merchants, no transactions, no
+   account numbers ever reach this app.
+
+   Globals: Router.on("budget").
+   ============================================================ */
+
+(function () {
+  const h = UI.h;
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  function money(n, cents) {
+    const v = Math.abs(Number(n) || 0);
+    return (
+      (n < 0 ? "−" : "") +
+      "$" +
+      v.toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })
+    );
+  }
+
+  function monthName(m, short) {
+    const p = String(m).split("-");
+    const name = MONTHS[+p[1] - 1] || m;
+    return short ? name.slice(0, 3) + " '" + p[0].slice(2) : name + " " + p[0];
+  }
+
+  function plan(doc) {
+    const p = Object.assign({}, doc.plan || {}, doc.planOverride || {});
+    return { spend: Number(p.spend) || 0, save: Number(p.save) || 0 };
+  }
+
+  /* Amounts stay hidden on the kitchen wall until someone taps — guests
+     stand in that kitchen too. */
+  function hidden() {
+    return document.body.classList.contains("display-mode") && !UI.state.budgetShown;
+  }
+  function amt(n, cents) {
+    return hidden() ? "$•••" : money(n, cents);
+  }
+
+  /* ----- the trend chart: one series (money out), one reference line ----- */
+
+  function svg(tag, attrs) {
+    const el = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      el.setAttribute(k, String(attrs[k]));
+    });
+    return el;
+  }
+
+  function trendChart(doc, selected) {
+    const months = doc.months || [];
+    const p = plan(doc);
+    /* Drawn at roughly the size it shows, so text stays readable on a phone. */
+    const narrow = window.innerWidth < 600;
+    const W = narrow ? 360 : 640, H = narrow ? 210 : 220, ML = narrow ? 36 : 44, MR = 8, MT = 16, MB = 28;
+    const PW = W - ML - MR, PH = H - MT - MB;
+    const maxV = Math.max(p.spend, ...months.map(function (x) { return Number(x.out) || 0; }), 1);
+    const step = maxV > 12000 ? 4000 : maxV > 6000 ? 2000 : 1000;
+    const top = Math.ceil(maxV / step) * step;
+    const y = function (v) { return MT + PH - (v / top) * PH; };
+
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "bd-chart", role: "img", "aria-label": "Money out each month" });
+
+    for (let t = 0; t <= top; t += step) {
+      root.appendChild(svg("line", { x1: ML, x2: W - MR, y1: y(t), y2: y(t), class: t === 0 ? "bd-axis" : "bd-grid" }));
+      const lab = svg("text", { x: ML - 8, y: y(t) + 4, class: "bd-tick", "text-anchor": "end" });
+      lab.textContent = hidden() ? "" : t === 0 ? "0" : "$" + t / 1000 + "k";
+      root.appendChild(lab);
+    }
+
+    const n = months.length || 1;
+    const slot = PW / n;
+    const bw = Math.min(30, slot * 0.64);
+    const tip = h("div", { class: "bd-tip", role: "status" });
+
+    months.forEach(function (row, i) {
+      const v = Number(row.out) || 0;
+      const cx = ML + slot * i + slot / 2;
+      const y1 = y(v);
+      const hgt = Math.max(1, MT + PH - y1);
+      /* Rounded data-end, square baseline. */
+      const r = Math.min(4, bw / 2, hgt);
+      const x0 = cx - bw / 2, x1 = cx + bw / 2, yb = MT + PH;
+      const d = "M" + x0 + "," + yb + "V" + (y1 + r) + "Q" + x0 + "," + y1 + " " + (x0 + r) + "," + y1 +
+        "H" + (x1 - r) + "Q" + x1 + "," + y1 + " " + x1 + "," + (y1 + r) + "V" + yb + "Z";
+      const cls = "bd-bar" + (row.m === selected ? " is-sel" : "") + (row.partial ? " is-partial" : "");
+      root.appendChild(svg("path", { d: d, class: cls }));
+      const lab = svg("text", { x: cx, y: H - MB + 18, class: "bd-tick" + (row.m === selected ? " is-sel" : ""), "text-anchor": "middle" });
+      lab.textContent = monthName(row.m, true).slice(0, 3);
+      root.appendChild(lab);
+
+      /* The hit target is the whole column, wider than the bar. */
+      const hit = svg("rect", { x: cx - slot / 2, y: MT, width: slot, height: PH + MB, class: "bd-hit" });
+      hit.addEventListener("click", function () {
+        UI.state.budgetMonth = row.m;
+        Router.refresh();
+      });
+      hit.addEventListener("pointerenter", function () {
+        tip.textContent = "";
+        tip.appendChild(h("b", { text: monthName(row.m) + (row.partial ? " (so far)" : "") }));
+        tip.appendChild(h("span", { text: "Out " + amt(row.out) }));
+        if (row.in) tip.appendChild(h("span", { text: "In " + amt(row.in) }));
+        if (row.in) tip.appendChild(h("span", { text: "Saved " + amt(row.in - row.out) }));
+        tip.style.left = Math.min(78, Math.max(4, ((cx / W) * 100) - 10)) + "%";
+        tip.classList.add("on");
+      });
+      hit.addEventListener("pointerleave", function () {
+        tip.classList.remove("on");
+      });
+      root.appendChild(hit);
+    });
+
+    if (p.spend) {
+      root.appendChild(svg("line", { x1: ML, x2: W - MR, y1: y(p.spend), y2: y(p.spend), class: "bd-plan" }));
+      const pl = svg("text", { x: W - MR, y: y(p.spend) - 6, class: "bd-plan-label", "text-anchor": "end" });
+      pl.textContent = "plan " + amt(p.spend);
+      root.appendChild(pl);
+    }
+
+    return h("div", { class: "bd-chart-wrap" }, root, tip);
+  }
+
+  /* ----- pieces ----- */
+
+  function stat(label, value, sub, tone) {
+    return h(
+      "div",
+      { class: "bd-stat" },
+      h("div", { class: "bd-stat-k", text: label }),
+      h("div", { class: "bd-stat-v nums", text: value }),
+      sub ? h("div", { class: "bd-stat-sub" + (tone ? " tone-" + tone : ""), text: sub }) : null
+    );
+  }
+
+  function headline(doc, row) {
+    const p = plan(doc);
+    const out = Number(row.out) || 0;
+    const inn = Number(row.in) || 0;
+    const tiles = [];
+
+    let spentSub = null, spentTone = "";
+    if (p.spend && !row.partial) {
+      const diff = out - p.spend;
+      spentSub = diff > 0 ? amt(diff) + " over the " + amt(p.spend) + " plan" : amt(-diff) + " under the " + amt(p.spend) + " plan";
+      spentTone = diff > 0 ? "over" : "under";
+    } else if (row.partial) {
+      spentSub = "so far this month";
+    }
+    tiles.push(stat("Money out", amt(out), spentSub, spentTone));
+
+    if (inn) {
+      tiles.push(stat("Money in", amt(inn), null));
+      const saved = inn - out;
+      let sub = null, tone = "";
+      if (p.save && !row.partial) {
+        sub = saved >= p.save ? "met the " + amt(p.save) + " goal" : amt(p.save - saved) + " short of the " + amt(p.save) + " goal";
+        tone = saved >= p.save ? "under" : "over";
+      }
+      tiles.push(stat("Saved", (hidden() ? "" : saved < 0 ? "−" : "+") + amt(Math.abs(saved)), sub, tone));
+    }
+
+    const meter = p.spend
+      ? h(
+          "div",
+          { class: "bd-meter", role: "img", "aria-label": "Spent " + Math.round((out / p.spend) * 100) + "% of plan" },
+          h("div", {
+            class: "bd-meter-fill" + (out > p.spend ? " is-over" : ""),
+            style: { width: Math.min(100, (out / p.spend) * 100) + "%" },
+          }),
+          h("div", { class: "bd-meter-label nums", text: hidden() ? "" : Math.round((out / p.spend) * 100) + "% of plan" })
+        )
+      : null;
+
+    return h("div", { class: "card card-pad bd-head" }, h("div", { class: "bd-stats" }, tiles), meter);
+  }
+
+  function categoriesCard(doc, month) {
+    const spent = (doc.byMonth && doc.byMonth[month]) || {};
+    const usual = {};
+    (doc.categories || []).forEach(function (c) {
+      usual[c.name] = Number(c.avg) || 0;
+    });
+    const rows = Object.keys(spent)
+      .map(function (name) {
+        return { name: name, v: Number(spent[name]) || 0, avg: usual[name] || 0 };
+      })
+      .filter(function (r) {
+        return Math.abs(r.v) >= 0.5;
+      })
+      .sort(function (a, b) {
+        return b.v - a.v;
+      });
+    if (!rows.length) return h("div", { class: "card" }, UI.empty("wallet", "No categories for this month.", null));
+
+    const showAll = !!UI.state.budgetAllCats;
+    const shown = showAll ? rows : rows.slice(0, 10);
+    const max = Math.max.apply(null, rows.map(function (r) { return Math.max(r.v, r.avg); }).concat([1]));
+
+    const list = h(
+      "div",
+      { class: "rows" },
+      shown.map(function (r) {
+        const diff = r.v - r.avg;
+        const big = r.avg > 0 && Math.abs(diff) >= Math.max(40, r.avg * 0.25);
+        const sub = r.avg
+          ? "usual " + amt(r.avg) + (big ? (diff > 0 ? " · " + amt(diff) + " more" : " · " + amt(-diff) + " less") : "")
+          : "not a usual expense";
+        return h(
+          "div",
+          { class: "row row-static bd-cat" },
+          h(
+            "div",
+            { class: "row-main" },
+            h("div", { class: "bd-cat-top" }, h("span", { class: "row-title", text: r.name }), h("span", { class: "bd-cat-v nums", text: amt(r.v) })),
+            h(
+              "div",
+              { class: "bd-track" },
+              h("div", { class: "bd-fill" + (big && diff > 0 ? " is-high" : ""), style: { width: Math.max(1, (Math.max(0, r.v) / max) * 100) + "%" } }),
+              r.avg ? h("div", { class: "bd-usual", style: { left: (r.avg / max) * 100 + "%" }, title: "usual" }) : null
+            ),
+            h("span", { class: "row-sub" + (big && diff > 0 ? " tone-over" : ""), text: sub })
+          )
+        );
+      })
+    );
+
+    const more =
+      rows.length > 10
+        ? h(
+            "button",
+            {
+              class: "btn btn-sm bd-more",
+              type: "button",
+              on: {
+                click: function () {
+                  UI.state.budgetAllCats = !showAll;
+                  Router.refresh();
+                },
+              },
+            },
+            showAll ? "Show fewer" : "Show all " + rows.length
+          )
+        : null;
+
+    return h("div", { class: "card" }, list, more ? h("div", { class: "card-pad" }, more) : null);
+  }
+
+  function monthTable(doc) {
+    const rows = (doc.months || []).slice().reverse();
+    return h(
+      "div",
+      { class: "card bd-table-wrap" },
+      h(
+        "table",
+        { class: "bd-table" },
+        h("thead", {}, h("tr", {}, h("th", { text: "Month" }), h("th", { class: "num bd-col-in", text: "In" }), h("th", { class: "num", text: "Out" }), h("th", { class: "num", text: "Saved" }))),
+        h(
+          "tbody",
+          {},
+          rows.map(function (r) {
+            const saved = (Number(r.in) || 0) - (Number(r.out) || 0);
+            return h(
+              "tr",
+              {
+                class: r.m === UI.state.budgetMonth ? "is-sel" : "",
+                on: {
+                  click: function () {
+                    UI.state.budgetMonth = r.m;
+                    Router.refresh();
+                    window.scrollTo(0, 0);
+                  },
+                },
+              },
+              h("td", { text: monthName(r.m, true) + (r.partial ? " *" : "") }),
+              h("td", { class: "num nums bd-col-in", text: r.in ? amt(r.in) : "—" }),
+              h("td", { class: "num nums", text: amt(r.out) }),
+              h("td", { class: "num nums" + (r.in ? (saved < 0 ? " tone-over" : " tone-under") : ""), text: r.in ? (hidden() ? "" : saved < 0 ? "−" : "+") + amt(Math.abs(saved)) : "—" })
+            );
+          })
+        )
+      )
+    );
+  }
+
+  function flagsCard(doc) {
+    const flags = doc.flags || [];
+    if (!flags.length) return null;
+    const LBL = { ask: ["Ask", "amber"], look: ["Look", "delft"], ok: ["Settled", "leaf"], new: ["New", "tulip"] };
+    return UI.section(
+      "Worth a look",
+      "from the ledger",
+      h(
+        "div",
+        { class: "card" },
+        h(
+          "div",
+          { class: "rows" },
+          flags.map(function (f) {
+            const l = LBL[f.kind] || ["Note", ""];
+            return h(
+              "div",
+              { class: "row row-static bd-flag" },
+              h(
+                "div",
+                { class: "row-main" },
+                h("div", { class: "bd-flag-top" }, UI.chip(l[0], l[1]), h("span", { class: "row-title", text: f.title })),
+                h("span", { class: "row-sub", text: f.text })
+              )
+            );
+          })
+        )
+      )
+    );
+  }
+
+  function editPlan(doc) {
+    const p = plan(doc);
+    const spend = h("input", { class: "input", type: "number", inputmode: "numeric", value: p.spend || "", min: "0", step: "50" });
+    const save = h("input", { class: "input", type: "number", inputmode: "numeric", value: p.save || "", min: "0", step: "50" });
+    const s = UI.sheet({
+      title: "The monthly plan",
+      body: h(
+        "div",
+        { class: "stack" },
+        h("p", { class: "muted", text: "The ledger suggests these. Change them here and the app keeps your numbers, even after the next refresh." }),
+        h("div", { class: "field" }, h("label", { text: "Spend each month" }), spend),
+        h("div", { class: "field" }, h("label", { text: "Save each month" }), save)
+      ),
+      actions: [
+        doc.planOverride
+          ? h(
+              "button",
+              {
+                class: "btn",
+                type: "button",
+                on: {
+                  click: function () {
+                    const next = Object.assign({}, Store.get("budget"));
+                    delete next.planOverride;
+                    Store.setDoc("budget", next);
+                    s.close();
+                  },
+                },
+              },
+              "Use the ledger's"
+            )
+          : null,
+        h(
+          "button",
+          {
+            class: "btn btn-primary",
+            type: "button",
+            on: {
+              click: function () {
+                Store.mergeDoc("budget", {
+                  planOverride: { spend: Math.max(0, Number(spend.value) || 0), save: Math.max(0, Number(save.value) || 0) },
+                });
+                s.close();
+              },
+            },
+          },
+          "Save plan"
+        ),
+      ],
+    });
+  }
+
+  /* ----- the screen ----- */
+
+  function render(root) {
+    const doc = Store.get("budget") || {};
+    const months = doc.months || [];
+
+    if (!months.length) {
+      root.appendChild(
+        h("div", { class: "page-head" }, h("div", { class: "eyebrow", text: "Family budget" }), h("div", { class: "title", text: "Budget" }))
+      );
+      root.appendChild(
+        h(
+          "div",
+          { class: "card" },
+          UI.empty(
+            "wallet",
+            "The monthly budget has not reached the app yet. It arrives from the Household Ledger each time the ledger is refreshed.",
+            null
+          )
+        )
+      );
+      return;
+    }
+
+    /* Default to the last complete month; the current one is partial. */
+    const complete = months.filter(function (m) { return !m.partial; });
+    let month = UI.state.budgetMonth;
+    if (!months.some(function (m) { return m.m === month; })) {
+      month = (complete[complete.length - 1] || months[months.length - 1]).m;
+      UI.state.budgetMonth = month;
+    }
+    const row = months.filter(function (m) { return m.m === month; })[0];
+
+    const updated = doc.updatedAt ? "Updated " + doc.updatedAt : "";
+    root.appendChild(
+      h(
+        "div",
+        { class: "page-head" },
+        h("div", { class: "eyebrow", text: "Family budget" }),
+        h("div", { class: "title", text: monthName(month) + (row.partial ? " so far" : "") }),
+        h("div", { class: "sub", text: ["Household Ledger", updated].filter(Boolean).join(" · ") })
+      )
+    );
+
+    if (hidden()) {
+      root.appendChild(
+        h(
+          "button",
+          {
+            class: "btn btn-block bd-reveal",
+            type: "button",
+            on: {
+              click: function () {
+                UI.state.budgetShown = true;
+                Router.refresh();
+                setTimeout(function () {
+                  UI.state.budgetShown = false;
+                  Router.refresh();
+                }, 90 * 1000);
+              },
+            },
+          },
+          "Tap to show the numbers"
+        )
+      );
+    }
+
+    /* Month chips, newest last, scrolled to the end. */
+    const chips = h(
+      "div",
+      { class: "scroller bd-months" },
+      months.map(function (m) {
+        return h(
+          "button",
+          {
+            class: "fchip",
+            type: "button",
+            "aria-pressed": m.m === month ? "true" : "false",
+            on: {
+              click: function () {
+                UI.state.budgetMonth = m.m;
+                Router.refresh();
+              },
+            },
+          },
+          monthName(m.m, true) + (m.partial ? " *" : "")
+        );
+      })
+    );
+    root.appendChild(chips);
+    requestAnimationFrame(function () {
+      const sel = chips.querySelector('[aria-pressed="true"]');
+      if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: "nearest", inline: "center" });
+    });
+
+    root.appendChild(headline(doc, row));
+
+    const p = plan(doc);
+    /* The trend gets the full width: it is the one chart, and a side
+       column is too narrow for twelve months of labels on the wall. */
+    root.appendChild(
+      UI.section(
+        "Month by month",
+        h(
+          "button",
+          { class: "btn btn-sm", type: "button", on: { click: function () { editPlan(doc); } } },
+          p.spend ? "Plan " + amt(p.spend) : "Set a plan"
+        ),
+        h("div", { class: "card card-pad" }, trendChart(doc, month))
+      )
+    );
+    const left = h(
+      "div",
+      {},
+      UI.section(
+        "Where it went",
+        h("span", { class: "aside", text: "bar = this month · tick = usual" }),
+        categoriesCard(doc, month)
+      )
+    );
+    const right = h("div", {}, UI.section("In, out and saved", null, monthTable(doc)), flagsCard(doc));
+    root.appendChild(h("div", { class: "two-col" }, left, right));
+
+    root.appendChild(
+      h("p", {
+        class: "muted tiny",
+        text:
+          "Category totals from the Household Ledger (Robinhood accounts). Card payments and transfers between your own accounts are left out. " +
+          (row.partial ? "* This month is still in progress." : ""),
+      })
+    );
+  }
+
+  Router.on("budget", render);
+})();
+
+
 /* ==== js/70-love.js ========================================================= */
 /* ============================================================
    Love — the daily note for Kenzie.
@@ -17053,10 +18872,12 @@ const Love = (function () {
 
 const TABS = [
   { route: "today", label: "Today", icon: "sun" },
+  { route: "foryou", label: "For You", icon: "bell" },
   { route: "meals", label: "Meals", icon: "pot" },
   { route: "recipes", label: "Recipes", icon: "book" },
   { route: "house", label: "House", icon: "home" },
   { route: "rewards", label: "Stars", icon: "star" },
+  { route: "budget", label: "Budget", icon: "wallet" },
   { route: "bible", label: "Bible", icon: "cross" },
 ];
 
@@ -17144,6 +18965,8 @@ async function boot() {
   if (typeof Assistant !== "undefined") Assistant.mount();
   Router.mount(document.getElementById("main"));
   Store.on(Router.refresh);
+  /* The dot on For You when a note is waiting. */
+  if (typeof Family !== "undefined") Store.on(Family.badge);
 
   /* The wall opens /display and gets the always-on view; everything else
      gets the phone app. Same page, same data. */
@@ -17153,8 +18976,18 @@ async function boot() {
     document.documentElement.classList.add("display-root");
     Display.start();
   } else {
-    Router.go("today");
+    /* A tapped notification opens /#foryou; any tab name works. */
+    const asked = (location.hash || "").replace(/^#/, "");
+    const known = TABS.some(function (t) {
+      return t.route === asked;
+    });
+    Router.go(known ? asked : "today");
+    if (known) history.replaceState(null, "", location.pathname + location.search);
   }
+  window.addEventListener("hashchange", function () {
+    const r = (location.hash || "").replace(/^#/, "");
+    if (TABS.some(function (t) { return t.route === r; })) Router.go(r);
+  });
 
   watchMidnight();
 
@@ -17172,6 +19005,10 @@ async function boot() {
      and artifact copies still tidy after themselves. */
   if (Store.mode !== "server") prune();
   Router.refresh();
+
+  /* Notifications: register the worker and refresh this phone's
+     subscription. Only the hosted app can push. */
+  if (typeof Push !== "undefined") Push.start();
 
   /* The backyard sensor, once we know whether this copy of the page can
      reach it. Refreshed while the app is open, paused when it is not. */
