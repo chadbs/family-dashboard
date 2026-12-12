@@ -143,30 +143,26 @@ static func carve(samples: Array) -> void:
 			var wgt := smoothstep(17.0, 4.5, d)
 			heights[idx(i, j)] = lerpf(h, bed, wgt)
 
+## Blend weights for the ground shader: r sand, g rock, b dirt, a snow.
 static func ground_color(x: float, z: float, h: float, ny: float, track: float) -> Color:
 	var n := _n2.get_noise_2d(x * 1.7, z * 1.7)
-	var n2 := _n.get_noise_2d(x * 3.0 + 50.0, z * 3.0)
-	var sand := Color(0.97, 0.88, 0.66)
-	var wet := Color(0.86, 0.76, 0.56)
-	var grass := Color(0.36, 0.64, 0.26).lerp(Color(0.5, 0.74, 0.3), 0.5 + 0.5 * n)
-	grass = grass.lerp(Color(0.7, 0.8, 0.36), clampf(n2 * 1.4 - 0.25, 0.0, 0.4))
-	var rock := Color(0.58, 0.54, 0.52).lerp(Color(0.68, 0.62, 0.58), 0.5 + 0.5 * n)
-	var snow := Color(0.97, 0.98, 1.0)
-	var col: Color
-	if h < 0.4:
-		col = wet.lerp(Color(0.62, 0.72, 0.62), clampf(-h / 6.0, 0.0, 1.0))
-	elif h < 1.7 + n * 0.6:
-		col = sand
-	else:
-		col = grass
-		var steep := smoothstep(0.86, 0.66, ny)
-		col = col.lerp(rock, steep)
-		col = col.lerp(Color(0.36, 0.6, 0.30), smoothstep(22.0, 38.0, h) * 0.5)
-		col = col.lerp(rock, smoothstep(34.0, 46.0, h) * 0.7)
-		col = col.lerp(snow, smoothstep(50.0 + n * 6.0, 56.0 + n * 6.0, h))
-	if track > 0.0 and h > 0.5:
-		col = col.lerp(Color(0.74, 0.64, 0.5), track * 0.7)
-	return col
+	var sand := 1.0 - smoothstep(1.3 + n * 0.6, 2.4 + n * 0.6, h)
+	var rock := smoothstep(0.86, 0.68, ny)
+	rock = maxf(rock, smoothstep(34.0, 46.0, h) * 0.8)
+	var snow := smoothstep(50.0 + n * 6.0, 56.0 + n * 6.0, h)
+	var dirt := track * 0.9 if h > 0.6 else 0.0
+	return Color(sand, rock * (1.0 - sand), dirt, snow)
+
+## Soft baked shading: hollows and the foot of slopes are a little darker.
+static func ambient(i: int, j: int) -> float:
+	var h := heights[idx(i, j)]
+	var occ := 0.0
+	for r in [2, 5]:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			var ii := clampi(i + d.x * r, 0, RES - 1)
+			var jj := clampi(j + d.y * r, 0, RES - 1)
+			occ += maxf(0.0, heights[idx(ii, jj)] - h) / (r * cell())
+	return clampf(1.0 - occ * 0.12, 0.0, 1.0)
 
 ## The ground mesh, cut into tiles so the camera only draws what it sees.
 static func build_mesh(parent: Node3D) -> void:
@@ -191,6 +187,7 @@ static func build_mesh(parent: Node3D) -> void:
 			var V := PackedVector3Array()
 			var N := PackedVector3Array()
 			var C := PackedColorArray()
+			var UV := PackedVector2Array()
 			var I := PackedInt32Array()
 			var w := i1 - i0
 			var any_land := false
@@ -205,6 +202,7 @@ static func build_mesh(parent: Node3D) -> void:
 					var nn := normals[idx(i, j)]
 					N.append(nn)
 					C.append(ground_color(x, z, h, nn.y, corridor[idx(i, j)]))
+					UV.append(Vector2(ambient(i, j), 0.0))
 			if not any_land:
 				continue
 			for j in range(j1 - j0 - 1):
@@ -217,6 +215,7 @@ static func build_mesh(parent: Node3D) -> void:
 			arr[Mesh.ARRAY_VERTEX] = V
 			arr[Mesh.ARRAY_NORMAL] = N
 			arr[Mesh.ARRAY_COLOR] = C
+			arr[Mesh.ARRAY_TEX_UV] = UV
 			arr[Mesh.ARRAY_INDEX] = I
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -226,13 +225,25 @@ static func build_mesh(parent: Node3D) -> void:
 			mi.name = "Ground%d_%d" % [ti, tj]
 			parent.add_child(mi)
 
-static var _ground_mat: StandardMaterial3D
-static func ground_material() -> StandardMaterial3D:
+static var _ground_mat: ShaderMaterial
+static func ground_material() -> ShaderMaterial:
 	if _ground_mat == null:
-		_ground_mat = StandardMaterial3D.new()
-		_ground_mat.vertex_color_use_as_albedo = true
-		_ground_mat.vertex_color_is_srgb = true
-		_ground_mat.roughness = 0.95
+		_ground_mat = ShaderMaterial.new()
+		_ground_mat.shader = load("res://scripts/ground.gdshader")
+		_ground_mat.set_shader_parameter("grass_tex", load("res://textures/grass_alb.jpg"))
+		_ground_mat.set_shader_parameter("grass_nrm", load("res://textures/grass_nrm.png"))
+		_ground_mat.set_shader_parameter("sand_tex", load("res://textures/sand_alb.jpg"))
+		_ground_mat.set_shader_parameter("rock_tex", load("res://textures/redrock_alb.jpg"))
+		_ground_mat.set_shader_parameter("dirt_tex", load("res://textures/road_alb.jpg"))
+		var nt := NoiseTexture2D.new()
+		nt.width = 256
+		nt.height = 256
+		nt.seamless = true
+		var fn := FastNoiseLite.new()
+		fn.frequency = 0.02
+		fn.fractal_octaves = 3
+		nt.noise = fn
+		_ground_mat.set_shader_parameter("noise_tex", nt)
 	return _ground_mat
 
 ## Heightmap texture for the water shader (foam where land meets sea).

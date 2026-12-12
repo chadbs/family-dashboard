@@ -7,7 +7,7 @@ extends Node3D
 var tracks: Tracks
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var clouds: Array[Node3D] = []
 var clear_zones: Array = []   # [Vector2 centre, radius]: keep trees out
 var rng := RandomNumberGenerator.new()
@@ -31,7 +31,7 @@ func populate() -> void:
 	_trees()
 	_flowers()
 	_rocks()
-	_clouds()
+	pass   # clouds are painted in the sky shader now
 	_far_islands()
 
 # ------------------------------------------------------------------ sky
@@ -40,13 +40,17 @@ func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.30, 0.56, 0.95)
-	sky_mat.sky_horizon_color = Color(0.74, 0.87, 0.99)
-	sky_mat.ground_bottom_color = Color(0.18, 0.42, 0.66)
-	sky_mat.ground_horizon_color = Color(0.74, 0.87, 0.99)
-	sky_mat.sky_curve = 0.12
-	sky_mat.sun_angle_max = 25.0
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://scripts/sky.gdshader")
+	var cn := NoiseTexture2D.new()
+	cn.width = 512
+	cn.height = 512
+	cn.seamless = true
+	var cf := FastNoiseLite.new()
+	cf.frequency = 0.008
+	cf.fractal_octaves = 5
+	cn.noise = cf
+	sky_mat.set_shader_parameter("clouds", cn)
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.sky = sky
@@ -174,11 +178,27 @@ func _trees() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = 99
 	noise.frequency = 0.012
-	var kinds := ["round", "pine", "palm", "cherry", "bush"]
+	var green_m := {"MapleTree_Leaves": "res://models/trees/MapleTree_Leaves_Green.png"}
+	var green_b := {"BirchTree_Leaves": "res://models/trees/BirchTree_Leaves_Green.png"}
+	# kind -> [[model, retex, target height], ...]
+	var variants := {
+		"round": [["res://models/trees/MapleTree_1.gltf", green_m, 7.5], ["res://models/trees/MapleTree_2.gltf", green_m, 7.5],
+			["res://models/trees/MapleTree_3.gltf", green_m, 8.0], ["res://models/trees/MapleTree_5.gltf", green_m, 8.0],
+			["res://models/trees/BirchTree_2.gltf", green_b, 8.5], ["res://models/trees/BirchTree_3.gltf", green_b, 7.0]],
+		"pine": [["res://models/nature/tree_pineTallA_detailed.glb", {}, 10.0], ["res://models/nature/tree_pineTallB_detailed.glb", {}, 9.0],
+			["res://models/nature/tree_pineRoundC.glb", {}, 7.0]],
+		"palm": [["res://models/gemini/tree_palm.glb", {}, 7.5], ["res://models/nature/tree_palmTall.glb", {}, 8.0]],
+		"cherry": [["res://models/gemini/tree_cherry.glb", {}, 6.5]],
+		"bush": [["res://models/trees/Bush_Large_Flowers.gltf", {}, 2.2], ["res://models/trees/Bush_Large.gltf", {}, 2.0], ["res://models/trees/Bush_Small_Flowers.gltf", {}, 1.6]],
+		"autumn": [["res://models/trees/MapleTree_1.gltf", {}, 7.5], ["res://models/trees/BirchTree_1.gltf", {}, 6.5]],
+	}
 	var meshes := {}
-	for k in kinds:
-		meshes[k] = tree_mesh(k)
-	var groups := {}   # "kind:cx:cz" -> [xfs, cols]
+	for k in variants:
+		for v in variants[k]:
+			var m := Kit.merged(v[0], v[1])
+			var hgt := maxf(m.get_aabb().size.y, 0.1)
+			meshes[v[0] + str(v[1])] = [m, v[2] / hgt]
+	var groups := {}   # variant key -> [xfs, cols]
 	var placed := 0
 	for attempt in 9000:
 		if placed > 1500:
@@ -214,34 +234,26 @@ func _trees() -> void:
 				continue
 			if rng.randf() < 0.18:
 				kind = "bush"
-		var s := rng.randf_range(0.8, 1.25)
-		if kind == "pine":
-			s *= 1.2
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.15), s)), Vector3(x, h - 0.2, z))
-		var tint := Color.from_hsv(rng.randf_range(-0.03, 0.04), rng.randf_range(0.0, 0.12), rng.randf_range(0.88, 1.0))
-		var key := kind
+		if kind == "round" and rng.randf() < 0.08:
+			kind = "autumn"
+		var opts: Array = variants[kind]
+		var v: Array = opts[rng.randi() % opts.size()]
+		var key: String = v[0] + str(v[1])
+		var s: float = meshes[key][1] * rng.randf_range(0.8, 1.2)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.92, 1.1), s)), Vector3(x, h - 0.15, z))
 		if not groups.has(key):
 			groups[key] = [[], []]
 		groups[key][0].append(xf)
-		groups[key][1].append(tint)
 		placed += 1
 	for key in groups:
-		var kind: String = key.split(":")[0]
-		_chunked(meshes[kind], groups[key][0], groups[key][1], 80.0, 340.0, true, "Trees_" + key)
+		_chunked(meshes[key][0], groups[key][0], [], 90.0, 330.0, true, "Trees")
 
 func _flowers() -> void:
-	# kept tiny: thousands of these are drawn, so every triangle counts
-	var fm := MB.new()
-	fm.cone(Vector3(0, 0.25, 0), 0.05, 0.5, Color(0.3, 0.6, 0.25), 3)
-	fm.cyl(Vector3(0, 0.55, 0), 0.24, 0.07, Color(1, 1, 1), 6)
-	fm.cyl(Vector3(0, 0.58, 0), 0.09, 0.07, Color(1.0, 0.85, 0.2), 4)
-	var gm := MB.new()
-	for k in 3:
-		var a := TAU * k / 3.0 + 0.3
-		gm.cone(Vector3(cos(a) * 0.12, 0.3, sin(a) * 0.12), 0.08, 0.65, Color(0.36, 0.66, 0.28), 3, Vector3(sin(a) * 0.3, 0, cos(a) * 0.3))
-	var palette := [Color(1, 0.45, 0.55), Color(1, 0.95, 0.5), Color(0.75, 0.55, 1), Color(1, 1, 1), Color(1, 0.6, 0.3), Color(0.5, 0.75, 1)]
+	var flower_models := ["res://models/trees/Flower_1_Clump.gltf", "res://models/trees/Flower_2_Clump.gltf", "res://models/trees/Flower_3_Clump.gltf", "res://models/trees/Flower_4_Clump.gltf", "res://models/trees/Flower_5_Clump.gltf"]
+	var grass_models := ["res://models/trees/Grass_Large.gltf", "res://models/trees/Grass_Small.gltf"]
+	var fbins := {}
+	var gbins := {}
 	var fx := []
-	var fc := []
 	var gx := []
 	for attempt in 14000:
 		var x := rng.randf_range(-260, 260)
@@ -254,16 +266,39 @@ func _flowers() -> void:
 			continue
 		if _slope(x, z) > 0.6:
 			continue
-		var s := rng.randf_range(0.8, 1.5)
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, h, z))
-		if rng.randf() < 0.45:
-			if fx.size() < 3500:
-				fx.append(xf)
-				fc.append(palette[rng.randi() % palette.size()])
-		elif gx.size() < 3500:
-			gx.append(xf)
-	_chunked(fm.mesh(), fx, fc, 50.0, 95.0, false, "Flowers")
-	_chunked(gm.mesh(), gx, [], 50.0, 80.0, false, "Grass")
+		if rng.randf() < 0.35:
+			if fx.size() < 2600:
+				var s := rng.randf_range(1.6, 2.6)
+				var m: String = flower_models[rng.randi() % flower_models.size()]
+				if not fbins.has(m):
+					fbins[m] = []
+				fbins[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, h - 0.05, z)))
+				fx.append(1)
+		elif gx.size() < 4000:
+			var s := rng.randf_range(2.0, 3.4)
+			var m: String = grass_models[rng.randi() % grass_models.size()]
+			if not gbins.has(m):
+				gbins[m] = []
+			gbins[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), Vector3(x, h - 0.05, z)))
+			gx.append(1)
+	for m in fbins:
+		_chunked(Kit.merged(m), fbins[m], [], 50.0, 90.0, false, "Flowers")
+	for m in gbins:
+		_chunked(_wind(Kit.merged(m)), gbins[m], [], 50.0, 75.0, false, "Grass")
+
+## Grass that sways: swap each surface to the wind shader (keeps its texture).
+func _wind(src: ArrayMesh) -> ArrayMesh:
+	var m := src.duplicate() as ArrayMesh
+	var sh := load("res://scripts/wind.gdshader")
+	for i in m.get_surface_count():
+		var old := m.surface_get_material(i) as BaseMaterial3D
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		if old and old.albedo_texture:
+			sm.set_shader_parameter("tex", old.albedo_texture)
+		sm.set_shader_parameter("tint", old.albedo_color if old else Color(1, 1, 1))
+		m.surface_set_material(i, sm)
+	return m
 
 ## Split instances into square chunks so far-away and off-screen ones are
 ## skipped, each chunk fading out past vis_end metres.
@@ -284,23 +319,26 @@ func _chunked(mesh: Mesh, xfs: Array, cols: Array, size: float, vis_end: float, 
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 func _rocks() -> void:
-	var rm := MB.new()
-	rm.ball(Vector3(0, 0.3, 0), Vector3(2.0, 1.4, 1.7), Color(0.66, 0.63, 0.6), 7)
-	rm.ball(Vector3(0.8, 0.2, 0.5), Vector3(1.1, 0.8, 1.0), Color(0.6, 0.58, 0.56), 6)
-	var xs := []
-	var cs := []
-	for attempt in 1200:
+	var models := ["res://models/nature/rock_largeA.glb", "res://models/nature/rock_largeC.glb", "res://models/nature/rock_largeE.glb",
+		"res://models/nature/stone_largeB.glb", "res://models/nature/rock_tallB.glb", "res://models/nature/stone_smallFlatA.glb"]
+	var bins := {}
+	var n := 0
+	for attempt in 1400:
 		var x := rng.randf_range(-300, 300)
 		var z := rng.randf_range(-360, 260)
 		var h := Terrain.height(x, z)
-		if h < 0.5 or Terrain.near_track(x, z) > 0.0:
+		if h < 0.5 or Terrain.near_track(x, z) > 0.0 or clear_at(Vector2(x, z), 0):
 			continue
-		var s := rng.randf_range(0.6, 2.4)
-		xs.append(Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled(Vector3(s, s, s)), Vector3(x, h - 0.3, z)))
-		cs.append(Color.from_hsv(0.08, rng.randf_range(0.0, 0.15), rng.randf_range(0.85, 1.0)))
-		if xs.size() > 260:
+		var m: String = models[rng.randi() % models.size()]
+		var s := rng.randf_range(2.5, 6.0)
+		if not bins.has(m):
+			bins[m] = []
+		bins[m].append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s, s * rng.randf_range(0.7, 1.2), s)), Vector3(x, h - 0.3, z)))
+		n += 1
+		if n > 300:
 			break
-	_multimesh(rm.mesh(), xs, cs, true, "Rocks")
+	for m in bins:
+		_chunked(Kit.merged(m), bins[m], [], 120.0, 300.0, true, "Rocks")
 
 func _clouds() -> void:
 	for i in 16:
