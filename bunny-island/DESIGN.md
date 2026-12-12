@@ -34,6 +34,26 @@ stuff" rather than "make things happen".
    sharing one material. Trees, flowers and grass are MultiMeshes in culled
    chunks. Shadows come from one sun. It aims for 60 fps on a Tegra X1.
 
+## Challenge (Addison and Grown-up)
+
+Chad wanted it to actually take some doing:
+
+- **Hearts:** every trip starts with 4 hearts (3 for Grown-up). The train no longer stops for things by itself:
+  - toot to shoo an animal off the line;
+  - slow right down (the turtle prompt, ⬇) to nudge rocks or a fallen log aside;
+  - hit one and it flies off and costs a heart.
+- **Patience:** a meter with the passengers' face drains while you travel. Take the wrong way at a switch and the voice says "Whoops! Let's go around again!", and the detour costs patience.
+- **Run out of either:** "Oh no! Let's try again!" The screen fades and you're back at the pickup to start that trip over.
+- **Perfect trip:** a trip with no bumps earns an extra star.
+- Sophie's train still drives, steers and stops itself.
+
+## Airplane mission to Colorado
+
+1. The bunny family boards a little open-cockpit biplane at the Sky Port (next to the rocket).
+2. It takes off over the sea, and you steer it through golden rings (Sophie's plane steers itself).
+3. It lands on a snowy airstrip in the Colorado Rockies, where **Grandma, Grandpa and the cousins** wait by their cabin (and a snowman) for hugs.
+4. Then everyone flies home.
+
 ## What you do
 
 | Thing | How |
@@ -85,6 +105,20 @@ All in GDScript, with no imported 3D models, textures or sound files:
 - The voice is the same recorded "Jessica" clips as Bunny Express
   (`node tools/voice_index.js` copies them). Lines without a clip use the
   device's text-to-speech.
+
+## Art
+
+- **Gemini:**
+  - Pixar-style title art, hero portraits and painted ground textures
+  - the bunny, turtle and giraffe models
+  - the cottage, rocket, lighthouse, palm and cherry trees
+
+  These come from `shared-assets/` and `bunny-buggy/assets/`.
+- **Kenney** (CC0, kenney.nl): Train Kit, City Kit Suburban houses, and the Nature Kit rocks, pines and logs.
+- **Quaternius** (CC0, quaternius.com): Ultimate Stylized Nature trees, bushes, flowers and grass. The leaves were recoloured from autumn to green by `tools/green_leaves.gd`.
+- **Fredoka font:** SIL OFL.
+
+The originals live in `%LOCALAPPDATA%\AndroidBuild\art-src`. `tools/shrink_textures.gd` keeps textures Shield-sized. Models are merged into one draw call where possible, and trees get distance detail levels (`scripts/kit.gd`).
 
 ## Building
 
