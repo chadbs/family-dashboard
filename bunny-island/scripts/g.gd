@@ -71,7 +71,7 @@ func _setup_input() -> void:
 		"right": [KEY_RIGHT, KEY_D],
 		"up": [KEY_UP, KEY_W],
 		"down": [KEY_DOWN, KEY_S],
-		"ok": [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_MEDIAPLAY, KEY_SELECT],
+		"ok": [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_MEDIAPLAY],
 		"back": [KEY_ESCAPE, KEY_BACKSPACE, KEY_P, KEY_BACK],
 		"cam": [KEY_C, KEY_Y, KEY_MENU, KEY_MEDIAPREVIOUS],
 		"turbo": [KEY_X, KEY_SHIFT, KEY_MEDIANEXT],

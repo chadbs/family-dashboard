@@ -392,7 +392,7 @@ func build_meshes() -> void:
 			if flag == 2:
 				prof = [p - r * 1.9 - up * 0.5, p - r * 1.9 + up * 0.08, p + r * 1.9 + up * 0.08, p + r * 1.9 - up * 0.5]
 			var rails := []
-			for sx in [-0.72, 0.72]:
+			for sx: float in [-0.72, 0.72]:
 				var c := p + r * sx
 				rails.append([c - r * 0.07 + up * 0.08, c - r * 0.06 + up * 0.27, c + r * 0.06 + up * 0.27, c + r * 0.07 + up * 0.08])
 			if not prev.is_empty():
