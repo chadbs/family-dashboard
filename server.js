@@ -70,6 +70,8 @@ function backupState() {
 // and an atomic temp-then-rename write.
 const HUB      = path.join(DATA_DIR, "hub.json");
 const HUB_PAGE = path.join(ROOT, "hub", "dist", "hub.html");
+// budget is intentionally absent. It lives in Deno KV and the hosted app
+// serves it only with the family PIN. Do not add it to this list.
 const HUB_DOCS  = ["config", "routine", "checks", "plan", "daily", "weather", "rewards", "rewardShop", "chores", "cart", "assistant", "picks"];
 const HUB_COLLS = ["recipes", "jobs", "projects", "grocery"];
 

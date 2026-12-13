@@ -13,8 +13,14 @@
  *   POST /api/push/unsubscribe  {endpoint}
  *   POST /api/push/test         {person, endpoint?}  → a test notification
  *   GET  /api/push/status       devices per person, last scheduler tick
- *   POST /api/budget            the monthly ledger summary (scripts/budget-from-ledger.js)
- *   GET  /api/budget/meta       {sourceVersion, updatedAt} so the sync can skip
+ *   GET  /api/budget/pin        {set} — whether a PIN exists. Never the PIN.
+ *   POST /api/budget/pin        set the PIN, or change it with the current one
+ *   POST /api/budget/unlock     {pin} or X-Budget-PIN → {token, expiresAt, budget}
+ *   POST /api/budget/lock       X-Budget-Token → forget that device token
+ *   POST /api/budget/plan       X-Budget-PIN or X-Budget-Token → planOverride
+ *   GET  /api/budget            the ledger summary; PIN or device token required
+ *   POST /api/budget            replace the summary (scripts/budget-from-ledger.js); PIN or token
+ *   GET  /api/budget/meta       {sourceVersion, updatedAt}; PIN or token, so a sync can skip
  *   GET  /api/calendar          the next three weeks of the Google calendar
  *   POST /api/trip              {person, store} "I am at the store": pings the other phone
  *   POST /api/trip/end          done shopping
@@ -29,7 +35,7 @@
  * "7:00 every weekday" is turned into an instant here, DST and all.
  */
 
-import { type PushSubscriptionJSON, generateVapidKeys, sendPush, type VapidKeys } from "./webpush.ts";
+import { type PushSubscriptionJSON, b64u, generateVapidKeys, sendPush, type VapidKeys } from "./webpush.ts";
 
 type Obj = Record<string, unknown>;
 
@@ -610,6 +616,125 @@ export function createFamily(deps: FamilyDeps) {
     return !!k && typeof k.p256dh === "string" && typeof k.auth === "string" && s.endpoint.length < 1000;
   }
 
+  /* ----- budget PIN -----
+     The PIN never lands in the repo, not even hashed: a 4-digit hash can be
+     walked. KV holds a random salt and a PBKDF2 hash. Devices that unlock
+     get a random token, and only the hash of that token is kept. */
+  const PIN_KEY: Deno.KvKey = ["budget", "pin"];
+  const BUDGET_KEY: Deno.KvKey = ["hub", "docs", "budget"];
+  const PIN_RE = /^\d{4}$/;
+  const PIN_ITERS = 120_000;
+  const PIN_MAX_FAILS = 5;
+  const PIN_LOCK_MS = 5 * 60 * 1000;
+  const TOKEN_MS = 30 * 24 * 60 * 60 * 1000;
+  type PinRec = { salt: string; hash: string; iters: number };
+  type LockRec = { fails: number; until: number };
+  type Bytes = Uint8Array<ArrayBuffer>;
+
+  function b64(bytes: Uint8Array): string {
+    let s = "";
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+  }
+  function unb64(s: string): Bytes {
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out as Bytes;
+  }
+  function safeEqual(a: string, b: string): boolean {
+    const enc = new TextEncoder();
+    const x = enc.encode(a);
+    const y = enc.encode(b);
+    const n = Math.max(x.length, y.length);
+    let d = x.length ^ y.length;
+    for (let i = 0; i < n; i++) d |= (x[i] || 0) ^ (y[i] || 0);
+    return d === 0;
+  }
+  async function pbkdf2(pin: string, salt: Bytes, iters: number): Promise<Bytes> {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations: iters },
+      key,
+      256,
+    );
+    return new Uint8Array(bits) as Bytes;
+  }
+  function clientIp(req: Request): string {
+    const fwd = req.headers.get("x-forwarded-for");
+    const first = fwd ? fwd.split(",")[0].trim() : "";
+    const ip = first || (req.headers.get("x-real-ip") || "").trim() || "local";
+    return ip.slice(0, 80);
+  }
+  async function lockKey(ip: string): Promise<Deno.KvKey> {
+    return ["budget", "lock", await sha256hex(ip)];
+  }
+  async function noteFail(ip: string): Promise<Response> {
+    const key = await lockKey(ip);
+    const now = Date.now();
+    const cur = (await kv.get<LockRec>(key)).value;
+    if (cur && cur.until > now) return json({ ok: false, error: "too many tries" }, 429);
+    const fails = (cur && cur.until <= now ? cur.fails : cur?.fails || 0) + 1;
+    if (fails >= PIN_MAX_FAILS) {
+      await kv.set(key, { fails: 0, until: now + PIN_LOCK_MS }, { expireIn: PIN_LOCK_MS });
+      return json({ ok: false, error: "too many tries" }, 429);
+    }
+    await kv.set(key, { fails, until: 0 }, { expireIn: 15 * 60 * 1000 });
+    return json({ ok: false, error: "wrong pin" }, 401);
+  }
+  /* null means the PIN checked out. A Response is the rejection. */
+  async function checkPin(req: Request, pin: string): Promise<Response | null> {
+    const rec = (await kv.get<PinRec>(PIN_KEY)).value;
+    if (!rec) return json({ ok: false, error: "no pin set" }, 401);
+    const ip = clientIp(req);
+    const key = await lockKey(ip);
+    const cur = (await kv.get<LockRec>(key)).value;
+    if (cur && cur.until > Date.now()) return json({ ok: false, error: "too many tries" }, 429);
+    if (!PIN_RE.test(pin)) return noteFail(ip);
+    const got = b64(await pbkdf2(pin, unb64(rec.salt), rec.iters || PIN_ITERS));
+    if (!safeEqual(got, rec.hash)) return noteFail(ip);
+    await kv.delete(key);
+    return null;
+  }
+  async function tokenOk(token: string): Promise<boolean> {
+    if (!token || token.length > 200) return false;
+    const key: Deno.KvKey = ["budget", "token", await sha256hex(token)];
+    const rec = (await kv.get<{ exp: number }>(key)).value;
+    if (!rec) return false;
+    if (!rec.exp || rec.exp < Date.now()) {
+      await kv.delete(key);
+      return false;
+    }
+    return true;
+  }
+  /* A device token or the PIN. Missing credentials are not a failed guess. */
+  async function authorize(req: Request): Promise<Response | null> {
+    const token = (req.headers.get("x-budget-token") || "").trim();
+    if (token && (await tokenOk(token))) return null;
+    const pin = (req.headers.get("x-budget-pin") || "").trim();
+    if (!pin) return json({ ok: false, error: "pin required" }, 401);
+    return checkPin(req, pin);
+  }
+  async function storePin(pin: string) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)) as Bytes;
+    const hash = b64(await pbkdf2(pin, salt, PIN_ITERS));
+    await kv.set(PIN_KEY, { salt: b64(salt), hash, iters: PIN_ITERS } satisfies PinRec);
+  }
+  async function issueToken(): Promise<{ token: string; expiresAt: string }> {
+    const token = b64u(crypto.getRandomValues(new Uint8Array(32)));
+    const exp = Date.now() + TOKEN_MS;
+    await kv.set(["budget", "token", await sha256hex(token)], { exp }, { expireIn: TOKEN_MS });
+    return { token, expiresAt: new Date(exp).toISOString() };
+  }
+  async function revokeTokens() {
+    const doomed: Deno.KvKey[] = [];
+    for await (const e of kv.list({ prefix: ["budget", "token"] })) doomed.push(e.key);
+    for (const k of doomed) await kv.delete(k);
+  }
+  async function budgetDoc(): Promise<Obj> {
+    return (await kv.get<Obj>(BUDGET_KEY)).value || {};
+  }
+
   async function handle(req: Request, url: URL): Promise<Response | null> {
     const p = url.pathname;
 
@@ -701,12 +826,85 @@ export function createFamily(deps: FamilyDeps) {
       return json({ ok: true });
     }
 
+    if (p === "/api/budget/pin" && req.method === "GET") {
+      const rec = await kv.get(PIN_KEY);
+      return json({ set: !!rec.value });
+    }
+
+    if (p === "/api/budget/pin" && req.method === "POST") {
+      const b = (await body(req)) || {};
+      const next = typeof b.pin === "string" ? b.pin.trim() : "";
+      if (!PIN_RE.test(next)) return json({ ok: false, error: "pin must be 4 digits" }, 400);
+      const cur = await kv.get(PIN_KEY);
+      if (cur.value) {
+        const presented = typeof b.currentPin === "string" ? b.currentPin.trim() : "";
+        const headerPin = (req.headers.get("x-budget-pin") || "").trim();
+        const current = presented || headerPin;
+        if (!current) return json({ ok: false, error: "current pin required" }, 401);
+        const gate = await checkPin(req, current);
+        if (gate) return gate;
+      }
+      await storePin(next);
+      await revokeTokens();
+      if (cur.value) await bumpVersion();
+      return json({ ok: true, set: true });
+    }
+
+    if (p === "/api/budget/unlock" && req.method === "POST") {
+      let pin = (req.headers.get("x-budget-pin") || "").trim();
+      if (!pin) {
+        const b = await body(req);
+        if (b && typeof b.pin === "string") pin = b.pin.trim();
+      }
+      if (!pin) return json({ ok: false, error: "pin required" }, 401);
+      const gate = await checkPin(req, pin);
+      if (gate) return gate;
+      const issued = await issueToken();
+      return json({ ok: true, token: issued.token, expiresAt: issued.expiresAt, budget: await budgetDoc() });
+    }
+
+    if (p === "/api/budget/lock" && req.method === "POST") {
+      const token = (req.headers.get("x-budget-token") || "").trim();
+      if (token) await kv.delete(["budget", "token", await sha256hex(token)]);
+      return json({ ok: true });
+    }
+
+    if (p === "/api/budget/plan" && req.method === "POST") {
+      const gate = await authorize(req);
+      if (gate) return gate;
+      const b = (await body(req)) || {};
+      const cur = await budgetDoc();
+      const next: Obj = { ...cur };
+      if (b.planOverride === null) {
+        delete next.planOverride;
+      } else if (isObj(b.planOverride)) {
+        const spend = Math.max(0, Number(b.planOverride.spend) || 0);
+        const save = Math.max(0, Number(b.planOverride.save) || 0);
+        next.planOverride = { spend, save };
+      } else {
+        return json({ ok: false, error: "planOverride required" }, 400);
+      }
+      await kv.set(BUDGET_KEY, next);
+      await bumpVersion();
+      return json({ ok: true, planOverride: next.planOverride || null });
+    }
+
     if (p === "/api/budget/meta") {
-      const doc = (await kv.get<Obj>(["hub", "docs", "budget"])).value || {};
+      const gate = await authorize(req);
+      if (gate) return gate;
+      const doc = await budgetDoc();
       return json({ sourceVersion: doc.sourceVersion || null, updatedAt: doc.updatedAt || null });
     }
 
+    if (p === "/api/budget" && req.method === "GET") {
+      const gate = await authorize(req);
+      if (gate) return gate;
+      return json(await budgetDoc());
+    }
+
     if (p === "/api/budget" && req.method === "POST") {
+      const gate = await authorize(req);
+      if (gate) return gate;
       const raw = await req.text();
       /* One KV value tops out at 64 KiB; the summary is ~15 KiB. */
       if (raw.length > 60_000) return json({ ok: false, error: "too large" }, 413);
@@ -719,12 +917,11 @@ export function createFamily(deps: FamilyDeps) {
       if (!isObj(b) || !Array.isArray(b.months) || !b.months.length) {
         return json({ ok: false, error: "months[] required" }, 400);
       }
-      const path = ["hub", "docs", "budget"];
-      const cur = (await kv.get<Obj>(path)).value || {};
+      const cur = await budgetDoc();
       /* A plan the family set in the app outlives every refresh. */
       const next: Obj = { ...b, receivedAt: new Date().toISOString() };
       if (cur.planOverride) next.planOverride = cur.planOverride;
-      await kv.set(path, next);
+      await kv.set(BUDGET_KEY, next);
       await bumpVersion();
       return json({ ok: true, months: (b.months as unknown[]).length });
     }

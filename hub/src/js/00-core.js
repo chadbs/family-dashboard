@@ -201,9 +201,19 @@ const Store = (function () {
     });
   }
 
+  /* The budget document is never written to this device's cache. A phone
+     keeps a token instead, and fetches the numbers after it unlocks. */
+  function persistedDocs() {
+    const out = {};
+    Object.keys(docs).forEach(function (k) {
+      out[k] = k === "budget" ? {} : docs[k];
+    });
+    return out;
+  }
+
   function saveLocal() {
     try {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify({ docs: docs, colls: colls }));
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({ docs: persistedDocs(), colls: colls }));
     } catch (e) {
       /* private window, quota, or blocked site data — the app still works,
          it just will not remember on this device. */
@@ -216,9 +226,15 @@ const Store = (function () {
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       if (!isPlainObject(parsed)) return false;
+      let scrubBudget = false;
       Object.keys(docs).forEach(function (k) {
+        if (k === "budget") {
+          if (isPlainObject(parsed.docs && parsed.docs.budget) && Object.keys(parsed.docs.budget).length) scrubBudget = true;
+          return;
+        }
         if (isPlainObject(parsed.docs && parsed.docs[k])) docs[k] = parsed.docs[k];
       });
+      if (scrubBudget) saveLocal();
       COLL_NAMES.forEach(function (k) {
         if (isPlainObject(parsed.colls && parsed.colls[k])) colls[k] = parsed.colls[k];
       });
@@ -352,6 +368,9 @@ const Store = (function () {
 
   function applyServerBlob(blob) {
     Object.keys(docs).forEach(function (k) {
+      /* The public blob's budget is always empty. An unlocked phone keeps
+         what GET /api/budget returned, and BudgetGate refetches it. */
+      if (k === "budget") return;
       if (blob.docs && isPlainObject(blob.docs[k])) docs[k] = blob.docs[k];
     });
     COLL_NAMES.forEach(function (k) {
@@ -360,6 +379,14 @@ const Store = (function () {
     seenVersion = blob.version;
     saveLocal();
     emit();
+    const gate = globalThis.BudgetGate;
+    if (gate && gate.onHub) {
+      try {
+        gate.onHub();
+      } catch (e) {
+        /* the budget screen retries on its own */
+      }
+    }
   }
 
   async function serverSeedIfEmpty() {
@@ -565,7 +592,10 @@ const Store = (function () {
       console.warn("seeding skipped", e && e.code);
     }
 
-    Object.keys(DOC_PATHS).forEach(subscribeDoc);
+    Object.keys(DOC_PATHS).forEach(function (key) {
+      if (key === "budget") return;
+      subscribeDoc(key);
+    });
     COLL_NAMES.forEach(subscribeColl);
 
     /* Snapshots arrive on their own; do not block the first paint on them. */
@@ -610,6 +640,9 @@ const Store = (function () {
       docs[key] = clone(body) || {};
       saveLocal();
       emit();
+      /* Budget never rides the public hub write. The PIN screen posts the
+         plan on its own, and a ledger refresh arrives through /api/budget. */
+      if (key === "budget") return Promise.resolve();
       const full = clone(docs[key]);
       if (mode === "server") return pushOp({ type: "doc", key: key, mode: "set", body: full });
       const prior = docQueue[key] || Promise.resolve();
@@ -638,6 +671,7 @@ const Store = (function () {
       docs[key] = deepMerge(docs[key], patch);
       saveLocal();
       emit();
+      if (key === "budget") return Promise.resolve();
       const full = clone(docs[key]);
       const body = clone(patch);
       if (mode === "server") return pushOp({ type: "doc", key: key, mode: "merge", body: body });

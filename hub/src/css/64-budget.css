@@ -115,3 +115,47 @@
 .bd-flag .row-sub { margin-top: 3px; line-height: 1.45; }
 
 .bd-reveal { border-style: dashed; }
+
+/* Lock stays on the left. The top-right corner belongs to Dashboard Bot,
+   and on the wall that button covers anything pushed to the right edge. */
+.bd-head-row { display: flex; align-items: center; justify-content: flex-start; gap: 12px; }
+
+.bd-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 28px;
+  padding-bottom: 22px;
+}
+.bd-dots { display: flex; gap: 14px; min-height: 18px; }
+.bd-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-3);
+  box-sizing: border-box;
+}
+.bd-dot.on { background: var(--delft); border-color: var(--delft); }
+.bd-pin-msg {
+  min-height: 1.4em;
+  margin: 0;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.bd-pin-msg.is-err { color: var(--tulip); }
+.bd-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 280px);
+}
+.bd-key {
+  min-height: 56px;
+  padding: 0;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.bd-pad-gap { display: block; }

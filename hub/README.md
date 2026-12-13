@@ -13,8 +13,14 @@ On the grocery list, **I'm at the store** pings the other phone with the list,
 and for the next two hours anything they add by hand buzzes the shopper.
 **Budget** (`js/64-budget.js`) shows the monthly Household Ledger from
 Chad's budget chat: the month against the plan, where the money went
-against the usual, the trend, and the ledger's flags. Amounts are hidden on
-the wall until someone taps. How the ledger gets here: `cloud/BUDGET-HANDOFF.md`. Stars holds the kids' chore chart (tap a chore,
+against the usual, the trend, and the ledger's flags. The tab asks for a
+4-digit PIN before any numbers, and remembers that phone for 30 days with
+a token, not the PIN. Lock clears it. Amounts stay hidden on the wall
+until someone taps (the remembered phone skips the PIN; a new one asks),
+then hide again after 90 seconds. How the ledger gets here, and how to
+set the PIN: `cloud/BUDGET-HANDOFF.md` and `cloud/README.md`.
+
+Stars holds the kids' chore chart (tap a chore,
 earn a star, streak bonus every third day) and the reward shop, carried over
 from the wall. Recipes imports straight from a link. The grocery list prices
 every item at Meijer and ALDI, files it under the cheaper store, and can order

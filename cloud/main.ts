@@ -24,9 +24,11 @@
  *   /api/push/*, /api/budget, /api/calendar — reminders, notes, budget,
  *                             calendar: see family.ts
  *
- * There is no authentication, by the family's explicit choice: the whole point
- * is that Kenzie opens a link and it works. Anyone with the URL can read and
- * write. Nothing secret goes in here.
+ * There is no authentication on the rest of the house, by the family's
+ * explicit choice: Kenzie opens a link and it works. The budget document is
+ * the exception. GET /api/hub always returns it empty. Reading or writing it
+ * takes the family PIN or a device token issued after the PIN. The PIN is
+ * not in the repo. Nothing else secret goes in here.
  */
 
 /* On Deno Deploy this opens the hosted database. Locally it opens a file:
@@ -89,6 +91,9 @@ async function readBlob() {
       (colls[a] as Obj)[b] = e.value;
     }
   }
+  /* The ledger is not part of the public blob. Phones that have unlocked
+     read it from GET /api/budget, and refresh it when this version changes. */
+  docs.budget = {};
   return { docs, colls, version: await readVersion() };
 }
 
@@ -133,6 +138,9 @@ async function applyOp(op: Op) {
   if (!op || typeof op !== "object") return;
 
   if (op.type === "doc") {
+    /* Budget writes go through POST /api/budget, which checks the PIN.
+       A hub op must not be a back door. */
+    if (op.key === "budget") return;
     if (!op.key || !DOCS.includes(op.key as never)) return;
     const body = isObj(op.body) ? op.body : {};
     const path = ["hub", "docs", op.key];
@@ -1103,6 +1111,9 @@ async function handler(req: Request): Promise<Response> {
         return json({ ok: false, error: "ops must be a non-empty array" }, 400);
       }
       if (ops.length > 500) return json({ ok: false, error: "too many ops" }, 400);
+      if (ops.some((op) => op && op.type === "doc" && op.key === "budget")) {
+        return json({ ok: false, error: "budget is locked" }, 401);
+      }
       for (const op of ops) await applyOp(op);
       return json({ ok: true, version: await bumpVersion() });
     }

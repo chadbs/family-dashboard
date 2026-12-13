@@ -5,7 +5,10 @@
    "Solanyk Household Ledger" artifact, from Robinhood exports). A
    scheduled task on Chad's PC reads that artifact and posts a
    summary here (scripts/budget-from-ledger.js → POST /api/budget),
-   so this screen only ever reads docs.budget:
+   so this screen only ever reads docs.budget, and only after a
+   4-digit PIN. The PIN is not stored on the device; a token is,
+   for 30 days. On the wall the numbers stay masked until a tap,
+   then hide again after 90 seconds.
 
      months      [{m:"2026-10", out, in, partial?}]
      categories  [{name, avg, total}]       ranked by monthly average
@@ -52,6 +55,253 @@
   }
   function amt(n, cents) {
     return hidden() ? "$•••" : money(n, cents);
+  }
+
+  /* ----- the lock -----
+     The public hub blob never carries the ledger. This screen asks for
+     the PIN, then keeps the server's token in localStorage. */
+
+  const TOKEN_KEY = "solanyk-budget-token";
+  let hideTimer = 0;
+  let pull = null;
+
+  function readToken() {
+    try {
+      const raw = localStorage.getItem(TOKEN_KEY);
+      if (!raw) return "";
+      const o = JSON.parse(raw);
+      if (!o || typeof o.token !== "string" || !o.expiresAt) return "";
+      if (Date.parse(o.expiresAt) < Date.now()) {
+        localStorage.removeItem(TOKEN_KEY);
+        return "";
+      }
+      return o.token;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function tokenHeaders() {
+    const t = readToken();
+    return t ? { "X-Budget-Token": t } : {};
+  }
+
+  function clearToken() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch (e) {
+      /* private window */
+    }
+  }
+
+  function armHide() {
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () {
+      hideTimer = 0;
+      UI.state.budgetShown = false;
+      Router.refresh();
+    }, 90 * 1000);
+  }
+
+  function revealForWall() {
+    UI.state.budgetShown = true;
+    armHide();
+    Router.refresh();
+  }
+
+  function lockBudget() {
+    const token = readToken();
+    clearToken();
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = 0;
+    UI.state.budgetShown = false;
+    UI.state.budgetAsk = false;
+    UI.state.budgetPin = "";
+    UI.state.budgetPinMsg = "";
+    UI.state.budgetBusy = false;
+    Store.setDoc("budget", {});
+    if (token) {
+      fetch("/api/budget/lock", { method: "POST", headers: { "X-Budget-Token": token } }).catch(function () {});
+    }
+  }
+
+  function pinMessage(status, error) {
+    if (status === 429 || error === "too many tries") return "Too many tries. Wait a few minutes and try again.";
+    if (error === "no pin set") return "The budget PIN isn't set on the house yet.";
+    if (!status) return "Couldn't reach the house. Try again in a moment.";
+    return "That PIN didn't match.";
+  }
+
+  function pullBudget() {
+    if (pull) return pull;
+    const token = readToken();
+    if (!token) return Promise.resolve(false);
+    pull = fetch("/api/budget", { cache: "no-store", headers: { "X-Budget-Token": token } })
+      .then(function (res) {
+        return res.json().then(function (body) {
+          return { res: res, body: body };
+        }).catch(function () {
+          return { res: res, body: {} };
+        });
+      })
+      .then(function (out) {
+        if (out.res.status === 401 || out.res.status === 403) {
+          clearToken();
+          Store.setDoc("budget", {});
+          return false;
+        }
+        if (!out.res.ok || !out.body || out.body.ok === false) return false;
+        Store.setDoc("budget", out.body);
+        return true;
+      })
+      .catch(function () {
+        return false;
+      })
+      .finally(function () {
+        pull = null;
+      });
+    return pull;
+  }
+
+  function submitPin(pin) {
+    UI.state.budgetBusy = true;
+    fetch("/api/budget/unlock", {
+      method: "POST",
+      headers: { "X-Budget-PIN": pin },
+    })
+      .then(function (res) {
+        return res.json().then(function (body) {
+          return { res: res, body: body || {} };
+        }).catch(function () {
+          return { res: res, body: {} };
+        });
+      })
+      .then(function (out) {
+        UI.state.budgetBusy = false;
+        UI.state.budgetPin = "";
+        if (!out.res.ok || !out.body.ok || !out.body.token) {
+          UI.state.budgetPinMsg = pinMessage(out.res.status, out.body.error);
+          Router.refresh();
+          return;
+        }
+        try {
+          localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: out.body.token, expiresAt: out.body.expiresAt }));
+        } catch (e) {
+          /* the numbers still show for this visit */
+        }
+        UI.state.budgetPinMsg = "";
+        UI.state.budgetChecking = false;
+        if (document.body.classList.contains("display-mode")) {
+          UI.state.budgetShown = true;
+          armHide();
+        }
+        if (out.body.budget && typeof out.body.budget === "object") Store.setDoc("budget", out.body.budget);
+        else Router.refresh();
+      })
+      .catch(function () {
+        UI.state.budgetBusy = false;
+        UI.state.budgetPin = "";
+        UI.state.budgetPinMsg = pinMessage(0, "");
+        Router.refresh();
+      });
+  }
+
+  function pressPin(ch) {
+    if (UI.state.budgetBusy) return;
+    const cur = String(UI.state.budgetPin || "");
+    let next = cur;
+    if (ch === "del") next = cur.slice(0, -1);
+    else if (cur.length < 4) next = cur + ch;
+    UI.state.budgetPin = next;
+    if (ch !== "del") UI.state.budgetPinMsg = "";
+    if (next.length === 4) {
+      UI.state.budgetBusy = true;
+      Router.refresh();
+      submitPin(next);
+      return;
+    }
+    Router.refresh();
+  }
+
+  function lockButton() {
+    if (!readToken()) return null;
+    return h("button", {
+      class: "btn btn-sm bd-lock-btn",
+      type: "button",
+      on: { click: lockBudget },
+    }, "Lock");
+  }
+
+  function pageHead(title, sub) {
+    return h(
+      "div",
+      { class: "page-head" },
+      h(
+        "div",
+        { class: "bd-head-row" },
+        h("div", { class: "eyebrow", text: "Family budget" }),
+        lockButton()
+      ),
+      h("div", { class: "title", text: title }),
+      sub ? h("div", { class: "sub", text: sub }) : null
+    );
+  }
+
+  function renderLock(root) {
+    const entered = String(UI.state.budgetPin || "");
+    const msg = UI.state.budgetPinMsg || "";
+    const dots = [];
+    for (let i = 0; i < 4; i++) {
+      dots.push(h("span", { class: "bd-dot" + (i < entered.length ? " on" : ""), "aria-hidden": "true" }));
+    }
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"];
+    root.appendChild(pageHead("Budget", "A 4-digit PIN keeps these numbers off other phones."));
+    root.appendChild(
+      h(
+        "div",
+        { class: "card card-pad bd-gate" },
+        h("div", { class: "bd-dots", "aria-label": entered.length ? entered.length + " of 4 digits" : "No digits yet" }, dots),
+        h("p", { class: "bd-pin-msg" + (msg ? " is-err" : ""), role: "status", text: msg || (UI.state.budgetBusy ? "Checking…" : " ") }),
+        h(
+          "div",
+          { class: "bd-pad", role: "group", "aria-label": "Budget PIN" },
+          keys.map(function (k) {
+            if (!k) return h("span", { class: "bd-pad-gap", "aria-hidden": "true" });
+            const del = k === "del";
+            return h(
+              "button",
+              {
+                class: "btn bd-key",
+                type: "button",
+                disabled: UI.state.budgetBusy ? true : null,
+                "aria-label": del ? "Delete" : k,
+                on: {
+                  click: function () {
+                    pressPin(k);
+                  },
+                },
+              },
+              del ? "Del" : k
+            );
+          })
+        )
+      )
+    );
+  }
+
+  globalThis.BudgetGate = {
+    onHub: function () {
+      if (!readToken()) return;
+      pullBudget();
+    },
+  };
+
+  if (readToken()) {
+    UI.state.budgetChecking = true;
+    pullBudget().finally(function () {
+      UI.state.budgetChecking = false;
+      Router.refresh();
+    });
   }
 
   /* ----- the trend chart: one series (money out), one reference line ----- */
@@ -330,6 +580,24 @@
     );
   }
 
+  function savePlan(override) {
+    return fetch("/api/budget/plan", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, tokenHeaders()),
+      body: JSON.stringify({ planOverride: override }),
+    })
+      .then(function (res) {
+        if (res.status === 401 || res.status === 403) {
+          lockBudget();
+          return false;
+        }
+        return res.ok;
+      })
+      .catch(function () {
+        return false;
+      });
+  }
+
   function editPlan(doc) {
     const p = plan(doc);
     const spend = h("input", { class: "input", type: "number", inputmode: "numeric", value: p.spend || "", min: "0", step: "50" });
@@ -352,10 +620,16 @@
                 type: "button",
                 on: {
                   click: function () {
-                    const next = Object.assign({}, Store.get("budget"));
-                    delete next.planOverride;
-                    Store.setDoc("budget", next);
-                    s.close();
+                    savePlan(null).then(function (ok) {
+                      if (!ok) {
+                        UI.toast("Couldn't save the plan.");
+                        return;
+                      }
+                      const next = Object.assign({}, Store.get("budget"));
+                      delete next.planOverride;
+                      Store.setDoc("budget", next);
+                      s.close();
+                    });
                   },
                 },
               },
@@ -369,10 +643,15 @@
             type: "button",
             on: {
               click: function () {
-                Store.mergeDoc("budget", {
-                  planOverride: { spend: Math.max(0, Number(spend.value) || 0), save: Math.max(0, Number(save.value) || 0) },
+                const override = { spend: Math.max(0, Number(spend.value) || 0), save: Math.max(0, Number(save.value) || 0) };
+                savePlan(override).then(function (ok) {
+                  if (!ok) {
+                    UI.toast("Couldn't save the plan.");
+                    return;
+                  }
+                  Store.mergeDoc("budget", { planOverride: override });
+                  s.close();
                 });
-                s.close();
               },
             },
           },
@@ -385,13 +664,38 @@
   /* ----- the screen ----- */
 
   function render(root) {
+    if (!readToken()) {
+      /* On the wall, the tap is what asks. A phone shows the pad straight away. */
+      if (document.body.classList.contains("display-mode") && !UI.state.budgetAsk) {
+        root.appendChild(pageHead("Budget", "Household Ledger"));
+        root.appendChild(
+          h("button", {
+            class: "btn btn-block bd-reveal",
+            type: "button",
+            on: {
+              click: function () {
+                UI.state.budgetAsk = true;
+                Router.refresh();
+              },
+            },
+          }, "Tap to show the numbers")
+        );
+        return;
+      }
+      renderLock(root);
+      return;
+    }
+
     const doc = Store.get("budget") || {};
     const months = doc.months || [];
 
+    if (UI.state.budgetChecking && !months.length) {
+      root.appendChild(pageHead("Budget", "Opening the budget…"));
+      return;
+    }
+
     if (!months.length) {
-      root.appendChild(
-        h("div", { class: "page-head" }, h("div", { class: "eyebrow", text: "Family budget" }), h("div", { class: "title", text: "Budget" }))
-      );
+      root.appendChild(pageHead("Budget", null));
       root.appendChild(
         h(
           "div",
@@ -417,13 +721,7 @@
 
     const updated = doc.updatedAt ? "Updated " + doc.updatedAt : "";
     root.appendChild(
-      h(
-        "div",
-        { class: "page-head" },
-        h("div", { class: "eyebrow", text: "Family budget" }),
-        h("div", { class: "title", text: monthName(month) + (row.partial ? " so far" : "") }),
-        h("div", { class: "sub", text: ["Household Ledger", updated].filter(Boolean).join(" · ") })
-      )
+      pageHead(monthName(month) + (row.partial ? " so far" : ""), ["Household Ledger", updated].filter(Boolean).join(" · "))
     );
 
     if (hidden()) {
@@ -434,14 +732,7 @@
             class: "btn btn-block bd-reveal",
             type: "button",
             on: {
-              click: function () {
-                UI.state.budgetShown = true;
-                Router.refresh();
-                setTimeout(function () {
-                  UI.state.budgetShown = false;
-                  Router.refresh();
-                }, 90 * 1000);
-              },
+              click: revealForWall,
             },
           },
           "Tap to show the numbers"
@@ -485,11 +776,13 @@
     root.appendChild(
       UI.section(
         "Month by month",
-        h(
-          "button",
-          { class: "btn btn-sm", type: "button", on: { click: function () { editPlan(doc); } } },
-          p.spend ? "Plan " + amt(p.spend) : "Set a plan"
-        ),
+        hidden()
+          ? null
+          : h(
+              "button",
+              { class: "btn btn-sm", type: "button", on: { click: function () { editPlan(doc); } } },
+              p.spend ? "Plan " + amt(p.spend) : "Set a plan"
+            ),
         h("div", { class: "card card-pad" }, trendChart(doc, month))
       )
     );

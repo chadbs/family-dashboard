@@ -31,8 +31,9 @@ The one step I could not do for you is the sign-in. Everything else is ready.
 1. Go to **https://dash.deno.com** and click **Sign in with GitHub**. Use the
    same GitHub account that owns `chadbs/family-dashboard`.
 2. **New Project** → **Deploy from GitHub repository**.
-3. Pick **`chadbs/family-dashboard`** (it is private — the GitHub app will ask
-   to be installed on it; allow that one repo).
+3. Pick **`chadbs/family-dashboard`** (it is public — the GitHub app will ask
+   to be installed on it; allow that one repo). Do not put secrets, the
+   budget PIN, or family state in the repo.
 4. Branch **`main`**. Entry point **`cloud/main.ts`**. Leave the build step
    empty — there is nothing to build; the app is already built into
    `hub/dist/hub.html` and checked in.
@@ -84,7 +85,9 @@ editing the app and shipping it are the same act.
 | `GET /sw.js`, `/icon-*.png` | the service worker (shows notifications, caches nothing) and home-screen icons |
 | `GET /api/push/key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` | a phone signs up for notifications as Chad or Kenzie |
 | `POST /api/push/test` · `GET /api/push/status` | a test buzz; devices per person and the last scheduler tick |
-| `POST /api/budget` · `GET /api/budget/meta` | the Household Ledger summary for the Budget tab (see `BUDGET-HANDOFF.md`) |
+| `GET /api/budget/pin` · `POST /api/budget/pin` | whether the budget PIN is set, and setting or changing it. The PIN is never in the repo. See **Budget PIN** below |
+| `POST /api/budget/unlock` · `POST /api/budget/lock` | exchange the PIN for a 30-day device token, or forget that token |
+| `GET /api/budget` · `POST /api/budget` · `GET /api/budget/meta` · `POST /api/budget/plan` | read or replace the Household Ledger, or the in-app plan. Header `X-Budget-PIN` or `X-Budget-Token`. See `BUDGET-HANDOFF.md` |
 | `GET /api/calendar` | the next three weeks of the family Google calendar (cached 30 min) |
 | `POST /api/trip` · `POST /api/trip/end` | "I'm at the store": pings the other phone; for two hours, items added to the grocery list by hand ping the shopper |
 
@@ -237,9 +240,72 @@ Surface being asleep never shows yesterday's temperature as today's.
 
 ## There is no login
 
-Anyone with the address can read and change everything. That is the family's
-explicit choice, made so Kenzie never fights a sign-in. Do not put anything
-secret in this app, and do not post the address anywhere public.
+Anyone with the address can read and change everything except the budget.
+That is the family's explicit choice, made so Kenzie never fights a sign-in.
+Do not put anything secret in this app, and do not post the address anywhere public.
+
+The budget is the exception. `GET /api/hub` always returns `docs.budget` as
+`{}`, and a hub write that names `budget` is rejected. Reading or replacing
+the ledger takes the family PIN, or a device token the PIN pad receives.
+Five wrong PINs from one IP lock that IP out for five minutes. Only a salted
+hash of the PIN is stored, in Deno KV, never in this repo.
+
+## Budget PIN
+
+Chad sets the PIN once, from his own machine, after a deploy that has no PIN
+yet. It is exactly four digits. Replace `NNNN` below with the digits. Do not
+write them into a file in this repo.
+
+Check, and set the first PIN (only works while none is set):
+
+```bash
+curl -sS https://solanyk-house.chadbs.deno.net/api/budget/pin
+curl -sS -X POST https://solanyk-house.chadbs.deno.net/api/budget/pin \
+  -H 'content-type: application/json' \
+  -d '{"pin":"NNNN"}'
+```
+
+`GET` answers `{"set":false}` or `{"set":true}`. A successful set answers
+`{"ok":true,"set":true}`. Setting again without the current PIN answers
+`{"ok":false,"error":"current pin required"}`.
+
+Change it (this also signs every phone out):
+
+```bash
+curl -sS -X POST https://solanyk-house.chadbs.deno.net/api/budget/pin \
+  -H 'content-type: application/json' \
+  -d '{"pin":"MMMM","currentPin":"NNNN"}'
+```
+
+Read the ledger, and post a new summary (the same body `scripts/budget-from-ledger.js` sends). `planOverride` already stored is kept:
+
+```bash
+curl -sS https://solanyk-house.chadbs.deno.net/api/budget \
+  -H 'X-Budget-PIN: NNNN'
+curl -sS -X POST https://solanyk-house.chadbs.deno.net/api/budget \
+  -H 'content-type: application/json' \
+  -H 'X-Budget-PIN: NNNN' \
+  -d @summary.json
+```
+
+A correct read is the budget document itself. A missing or wrong PIN is
+`401 {"ok":false,"error":"pin required"}` or `"wrong pin"`. After five wrong
+tries, `429 {"ok":false,"error":"too many tries"}` for five minutes, even if
+the next guess is right. `GET /api/budget/meta` takes the same header and
+returns `{"sourceVersion","updatedAt"}` only.
+
+The phone pad calls `POST /api/budget/unlock` with `X-Budget-PIN` and stores
+the returned `token` (30 days, `X-Budget-Token` on later reads). Lock calls
+`POST /api/budget/lock` with that header. The plan sheet posts
+`{"planOverride":{"spend":7000,"save":3000}}` or `{"planOverride":null}` to
+`POST /api/budget/plan`.
+
+The morning sync should put the PIN in the environment, not in the command:
+
+```bash
+BUDGET_PIN=NNNN node scripts/budget-from-ledger.js ledger.html \
+  --version "<V>" --post https://solanyk-house.chadbs.deno.net --skip-same
+```
 
 ## Data safety
 

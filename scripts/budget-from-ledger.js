@@ -11,6 +11,8 @@
 
        --version <v>   the artifact version, stored so reruns can skip
        --post <url>    POST to <url>/api/budget (e.g. https://solanyk-house.chadbs.deno.net)
+       --pin <digits>  the 4-digit budget PIN. Prefer BUDGET_PIN in the environment
+                       so the PIN is not in the shell history. Never commit it.
        --skip-same     with --post: do nothing if the app already has --version
        --out <file>    also write the JSON here
 
@@ -27,7 +29,7 @@ function arg(name) {
 
 const file = process.argv[2];
 if (!file || file.startsWith("--")) {
-  console.error("usage: node scripts/budget-from-ledger.js <ledger.html> [--version v] [--post url] [--skip-same] [--out file]");
+  console.error("usage: node scripts/budget-from-ledger.js <ledger.html> [--version v] [--post url] [--pin digits] [--skip-same] [--out file]");
   process.exit(2);
 }
 const html = fs.readFileSync(file, "utf8");
@@ -156,12 +158,27 @@ console.log(
   Math.round(body.length / 1024) + " KiB",
 );
 
+function budgetPin() {
+  return arg("--pin") || process.env.BUDGET_PIN || "";
+}
+
 const post = arg("--post");
 if (post) {
   (async () => {
+    const pin = String(budgetPin());
+    if (!/^\d{4}$/.test(pin)) {
+      console.error("refusing to post: set BUDGET_PIN (or pass --pin) to the 4-digit budget PIN");
+      process.exit(1);
+    }
     const base = post.replace(/\/+$/, "");
+    const headers = { "content-type": "application/json", "X-Budget-PIN": pin };
     if (process.argv.includes("--skip-same") && summary.sourceVersion) {
-      const meta = await (await fetch(base + "/api/budget/meta")).json().catch(() => ({}));
+      const metaRes = await fetch(base + "/api/budget/meta", { headers: { "X-Budget-PIN": pin } });
+      const meta = await metaRes.json().catch(() => ({}));
+      if (!metaRes.ok) {
+        console.error("budget meta rejected: " + metaRes.status + " " + (meta.error || ""));
+        process.exit(1);
+      }
       if (meta.sourceVersion === summary.sourceVersion) {
         console.log("app already has ledger version " + summary.sourceVersion + "; nothing to do");
         return;
@@ -169,7 +186,7 @@ if (post) {
     }
     const res = await fetch(base + "/api/budget", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body,
     });
     const out = await res.json().catch(() => ({}));
@@ -178,5 +195,8 @@ if (post) {
       process.exit(1);
     }
     console.log("posted to " + base + ": " + out.months + " months");
-  })();
+  })().catch((e) => {
+    console.error("post failed: " + (e && e.message ? e.message : e));
+    process.exit(1);
+  });
 }
