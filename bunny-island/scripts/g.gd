@@ -165,3 +165,8 @@ func _process(_dt: float) -> void:
 ## Lighter graphics on the Shield, phones and the web build.
 func low() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("web") or "--low" in OS.get_cmdline_user_args()
+
+## Saved start-up work (the ground and tree meshes) lives in res://baked/.
+## `--bake` (tools/bake.sh, run before every export) rebuilds it.
+func baking() -> bool:
+	return "--bake" in OS.get_cmdline_user_args()

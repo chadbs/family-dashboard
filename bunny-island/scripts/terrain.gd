@@ -95,6 +95,11 @@ static func near_track(x: float, z: float) -> float:
 ## [Vector3 point, flag] where flag 1 = tunnel (leave the hill), 2 = bridge.
 static func carve(samples: Array) -> void:
 	_init_noise()
+	if not G.baking() and FileAccess.file_exists("res://baked/terrain.bin"):
+		var f := FileAccess.open("res://baked/terrain.bin", FileAccess.READ)
+		heights = f.get_var()
+		corridor = f.get_var()
+		return
 	heights.resize(RES * RES)
 	corridor.resize(RES * RES)
 	var c := cell()
@@ -142,6 +147,11 @@ static func carve(samples: Array) -> void:
 			var bed := by - 0.35
 			var wgt := smoothstep(17.0, 4.5, d)
 			heights[idx(i, j)] = lerpf(h, bed, wgt)
+	if G.baking():
+		DirAccess.make_dir_recursive_absolute("res://baked")
+		var f := FileAccess.open("res://baked/terrain.bin", FileAccess.WRITE)
+		f.store_var(heights)
+		f.store_var(corridor)
 
 ## Blend weights for the ground shader: r sand, g rock, b dirt, a snow.
 static func ground_color(x: float, z: float, h: float, ny: float, track: float) -> Color:
@@ -171,7 +181,8 @@ static func build_mesh(parent: Node3D) -> void:
 	var per := (RES - 1) / tiles + 1
 	var normals := PackedVector3Array()
 	normals.resize(RES * RES)
-	for j in RES:
+	var all_baked := not G.baking() and ResourceLoader.exists("res://baked/ground_3_3.res")
+	for j in (0 if all_baked else RES):
 		for i in RES:
 			var hl := heights[idx(maxi(i - 1, 0), j)]
 			var hr := heights[idx(mini(i + 1, RES - 1), j)]
@@ -190,6 +201,24 @@ static func build_mesh(parent: Node3D) -> void:
 			var UV := PackedVector2Array()
 			var I := PackedInt32Array()
 			var w := i1 - i0
+			var land := false
+			for jj in range(j0, j1):
+				for ii in range(i0, i1):
+					if heights[idx(ii, jj)] > -2.0:
+						land = true
+						break
+				if land:
+					break
+			if not land:
+				continue
+			var bp := "res://baked/ground_%d_%d.res" % [ti, tj]
+			if not G.baking() and ResourceLoader.exists(bp):
+				var bm := MeshInstance3D.new()
+				bm.mesh = load(bp)
+				bm.mesh.surface_set_material(0, ground_material())
+				bm.name = "Ground%d_%d" % [ti, tj]
+				parent.add_child(bm)
+				continue
 			var any_land := false
 			for j in range(j0, j1):
 				for i in range(i0, i1):
@@ -219,6 +248,8 @@ static func build_mesh(parent: Node3D) -> void:
 			arr[Mesh.ARRAY_INDEX] = I
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			if G.baking():
+				ResourceSaver.save(m, "res://baked/ground_%d_%d.res" % [ti, tj])
 			m.surface_set_material(0, ground_material())
 			var mi := MeshInstance3D.new()
 			mi.mesh = m

@@ -18,20 +18,43 @@ func build() -> void:
 	tracks = Tracks.new()
 	tracks.name = "Tracks"
 	tracks.build()
+	print("[t]  tracks ", Time.get_ticks_msec())
 	Terrain.carve(tracks.carve_samples())
+	print("[t]  carve ", Time.get_ticks_msec())
 	var ground := Node3D.new()
 	ground.name = "Ground"
 	add_child(ground)
 	Terrain.build_mesh(ground)
+	print("[t]  ground ", Time.get_ticks_msec())
 	add_child(tracks)
 	tracks.build_meshes()
+	print("[t]  railmesh ", Time.get_ticks_msec())
 	_water()
 
+## Trees, flowers, grass and rocks. Placing ~2000 of them is slow in
+## GDScript (worse in a phone browser), so the finished forest is saved by
+## tools/bake.sh as a scene, one for the light profile and one full.
 func populate() -> void:
+	var path := "res://baked/populated_%s.scn" % ("low" if G.low() else "high")
+	if not G.baking() and ResourceLoader.exists(path):
+		add_child(load(path).instantiate())
+		_far_islands()
+		return
+	var before := get_child_count()
 	_trees()
 	_flowers()
 	_rocks()
-	pass   # clouds are painted in the sky shader now
+	if G.baking():
+		var kids := get_children().slice(before)
+		var holder := Node3D.new()
+		holder.name = "Populated"
+		add_child(holder)
+		for k in kids:
+			k.reparent(holder)
+			k.owner = holder
+		var ps := PackedScene.new()
+		ps.pack(holder)
+		ResourceSaver.save(ps, path)
 	_far_islands()
 
 # ------------------------------------------------------------------ sky

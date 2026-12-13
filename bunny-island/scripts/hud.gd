@@ -644,7 +644,7 @@ func build_touch() -> void:
 		var b := TouchScreenButton.new()
 		b.texture_normal = Icons.tex("b:" + String(sp[0]))
 		b.action = sp[1]
-		b.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
+		b.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS if "--touch" in OS.get_cmdline_user_args() else TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
 		b.position = sp[2]
 		b.scale = Vector2.ONE * size / 256.0
 		b.modulate = Color(1, 1, 1, 0.85)
@@ -656,7 +656,7 @@ func build_touch() -> void:
 	var down := TouchScreenButton.new()
 	down.texture_normal = Icons.tex("b:down")
 	down.action = "down"
-	down.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
+	down.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS if "--touch" in OS.get_cmdline_user_args() else TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
 	down.position = Vector2(560, H - 210)
 	down.scale = Vector2.ONE * 150.0 / 256.0
 	down.modulate = Color(1, 1, 1, 0.85)

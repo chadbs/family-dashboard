@@ -40,6 +40,10 @@ static func merged(path: String, retex := {}, cull_leaves := true) -> ArrayMesh:
 	var key := path + str(retex)
 	if _merged.has(key):
 		return _merged[key]
+	var bp := "res://baked/m_" + key.md5_text() + ".res"
+	if not G.baking() and ResourceLoader.exists(bp):
+		_merged[key] = load(bp)
+		return _merged[key]
 	var root: Node3D = scene(path).instantiate()
 	var out := ArrayMesh.new()
 	var stack: Array = [[root, Transform3D.IDENTITY]]
@@ -87,6 +91,8 @@ static func merged(path: String, retex := {}, cull_leaves := true) -> ArrayMesh:
 	root.free()
 	out = _flatten(out)
 	out = _with_lods(out)
+	if G.baking():
+		ResourceSaver.save(out, bp)
 	_merged[key] = out
 	return out
 

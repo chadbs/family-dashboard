@@ -24,8 +24,8 @@ func apply(world: World) -> void:
 		world.sun.directional_shadow_max_distance = 75.0
 		world.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		world.env.glow_bloom = 0.0
-		for c in world.get_children():
-			if c is GeometryInstance3D:
+		for c in world.find_children("*", "GeometryInstance3D", true, false):
+			if true:
 				var n := String(c.name)
 				if n.begins_with("Grass"):
 					c.visibility_range_end = 45.0
