@@ -4,6 +4,31 @@ A ground-up remake of Bunny Express in **Godot 4.8** (the open-source
 engine), for Addison (4) and Sophie (2) on the Shield TV, built natively
 instead of in a WebView.
 
+## One game: Bunny World
+
+In December 2026 Chad asked for one game instead of three, "take the best of the best". Bunny World (this folder) merges them:
+
+- **Bunny Island** (Claude): the base. The train island and its missions, hearts and patience, the rocket, the plane to Colorado, and the island growing as you play.
+- **Gemini's Bunny Buggy World and Bunny & Turtle World:**
+  - the Pixar-style art: title, portraits, adventure cards and textures;
+  - the bunny, turtle and giraffe characters, cottage, cabin, rocket, lighthouse, ramps and prize chest;
+  - the **beach buggy** (`scripts/buggy.gd`, adapted from `bunny-buggy/scripts/buggy_ctrl.gd`), with its rescue, parade and prize missions, ramps, boost pads, glowing breadcrumbs and Sophie's auto-pilot.
+- **Bunny Express:** the recorded voice, Sky Watch satellites, space photos, and the rocket countdown timing.
+
+**Flow:** pick who's playing, then **pick an adventure**:
+- Train (the island)
+- Buggy (drive anywhere on the island)
+- Colorado (straight to the plane)
+- Space (straight to the rocket)
+
+The pause menu has "Adventures" to switch.
+
+**Where it runs:**
+- **Shield:** `house.solanyk.bunnyisland`, labelled "Bunny World".
+- **Phones and tablets:** https://solanyk-house.chadbs.deno.net/bunny/ (the Godot web build in `web/`, served by `cloud/main.ts`). Big touch buttons appear on touch screens.
+
+Gemini's folders (`bunny-buggy/`, `bunny-world/`, `shared-assets/`) are left exactly as Gemini made them; their art was copied in, not moved.
+
 ## Why remake it
 
 Bunny Express 3.1 ran at about 25 fps on the Shield, held back by the GPU
@@ -127,7 +152,9 @@ Run each step in Git Bash:
 ```
 bunny-island/tools/run.sh                    # run on the PC (add --play to skip the title)
 bunny-island/tools/setup_android.sh          # once: Android build template + TV launcher + banner
-bunny-island/tools/export.sh                 # build/bunny-island.apk
+bunny-island/tools/export.sh                 # bakes (tools/bake.sh), then build/bunny-island.apk
+# web build for phones (then commit web/ and push: Deno Deploy serves it at /bunny/)
+"$LOCALAPPDATA/AndroidBuild/godot-4.8/Godot_v4.8-stable_win64_console.exe" --headless --path bunny-island --export-release Web web/index.html
 adb -s 192.168.1.172:5555 install -r bunny-island/build/bunny-island.apk
 ```
 

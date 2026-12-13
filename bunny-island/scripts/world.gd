@@ -18,17 +18,13 @@ func build() -> void:
 	tracks = Tracks.new()
 	tracks.name = "Tracks"
 	tracks.build()
-	print("[t]  tracks ", Time.get_ticks_msec())
 	Terrain.carve(tracks.carve_samples())
-	print("[t]  carve ", Time.get_ticks_msec())
 	var ground := Node3D.new()
 	ground.name = "Ground"
 	add_child(ground)
 	Terrain.build_mesh(ground)
-	print("[t]  ground ", Time.get_ticks_msec())
 	add_child(tracks)
 	tracks.build_meshes()
-	print("[t]  railmesh ", Time.get_ticks_msec())
 	_water()
 
 ## Trees, flowers, grass and rocks. Placing ~2000 of them is slow in

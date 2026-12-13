@@ -75,14 +75,11 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 	world.build()
-	print("[t] world.build ", Time.get_ticks_msec() - t0)
 	places = Places.new()
 	places.name = "Places"
 	add_child(places)
 	places.build(world)
-	print("[t] places ", Time.get_ticks_msec() - t0)
 	world.populate()
-	print("[t] populate ", Time.get_ticks_msec() - t0)
 	plane_trip = PlaneTrip.new()
 	plane_trip.setup(self)
 	carrots = Carrots.new()
