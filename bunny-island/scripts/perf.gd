@@ -10,7 +10,7 @@ var _frames := 0
 var on := false
 
 static func low() -> bool:
-	return OS.has_feature("mobile") or "--low" in OS.get_cmdline_user_args()
+	return G.low()
 
 func apply(world: World) -> void:
 	var args := OS.get_cmdline_user_args()
@@ -18,7 +18,7 @@ func apply(world: World) -> void:
 	var vp := get_viewport()
 	if low():
 		vp.msaa_3d = Viewport.MSAA_DISABLED
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if OS.has_feature("web") else Viewport.SCALING_3D_MODE_FSR
 		vp.scaling_3d_scale = 0.75
 		vp.fsr_sharpness = 0.4
 		world.sun.directional_shadow_max_distance = 75.0

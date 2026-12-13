@@ -31,6 +31,7 @@ var hud: Hud
 var sfx: Sfx
 var carrots: Carrots
 var plane_trip: PlaneTrip
+var buggy: Buggy
 
 var state := "title"              # title, drive, busy, paused
 var paused_from := ""
@@ -108,7 +109,14 @@ func _ready() -> void:
 		for a in args:
 			if a.begins_with("--player="):
 				G.player = a.substr(9)
-		start_game()
+		var m := ""
+		for a in args:
+			if a.begins_with("--mode="):
+				m = a.substr(7)
+		if m != "":
+			_pick_adventure(m)
+		else:
+			start_game()
 	else:
 		open_title()
 	_shots()
@@ -127,6 +135,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	if state == "title" or state == "paused":
 		if e.is_action_pressed("back") and state == "paused":
 			_resume()
+			get_viewport().set_input_as_handled()
+		return
+	if state == "buggy" and buggy:
+		if e.is_action_pressed("ok"):
+			buggy.hop()
+		elif e.is_action_pressed("turbo") or (e.is_action_pressed("cam") and G.little()):
+			buggy.boost()
+		elif e.is_action_pressed("back"):
+			_pause()
 			get_viewport().set_input_as_handled()
 		return
 	if e.is_action_pressed("back"):
@@ -177,18 +194,89 @@ func _on_toot() -> void:
 func open_title() -> void:
 	state = "title"
 	hud.hide_job()
-	hud.open_menu("Bunny Island", [["Sophie", "res://art/hero_sophie.jpg"], ["Addison", "res://art/hero_addie.jpg"], ["Grown-up", "giraffe"]], true, true)
+	hud.open_menu("Bunny World", [["Sophie", "res://art/hero_sophie.jpg"], ["Addison", "res://art/hero_addie.jpg"], ["Grown-up", "giraffe"]], true, true)
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_pick_player.bind(["little", "big", "grown"][i]))
 	var pick := ["little", "big", "grown"].find(G.player)
 	if pick >= 0:
 		hud.menu_items[pick].grab_focus.call_deferred()
 
+## Pick an adventure: the train island, the beach buggy, the plane to
+## Colorado, or the rocket to space (cards painted by Gemini).
+func open_adventures() -> void:
+	state = "title"
+	hud.hide_job()
+	hud.show_trip(false)
+	hud.open_menu("Pick an adventure!", [["Train", "res://art/card_michigan.jpg"], ["Buggy", "res://art/card_florida.jpg"], ["Colorado", "res://art/card_colorado.jpg"], ["Space", "res://art/card_space.jpg"]], true, true)
+	var modes := ["train", "buggy", "colorado", "space"]
+	for i in hud.menu_items.size():
+		hud.menu_items[i].pressed.connect(_pick_adventure.bind(modes[i]))
+
+func _pick_adventure(m: String) -> void:
+	hud.close_menu()
+	sfx.play("chime")
+	match m:
+		"train":
+			start_game()
+		"buggy":
+			start_buggy()
+		"colorado":
+			_quick_trip("plane")
+		"space":
+			_quick_trip("rocket")
+
+func start_buggy() -> void:
+	state = "buggy"
+	cam.cine = false
+	buggy = Buggy.new()
+	add_child(buggy)
+	buggy.setup(self)
+	buggy.mission_done.connect(func(_m: String):
+		G.save.stars = int(G.save.stars) + 1
+		G.write_save()
+		hud.celebrate("star")
+		hud.bump_star()
+		_update_stars()
+	)
+
+func _stop_buggy() -> void:
+	if buggy and is_instance_valid(buggy):
+		buggy.cleanup()
+	buggy = null
+	cam.current = true
+
+## Straight to the Sky Port: fly to Colorado, or ride the rocket.
+func _quick_trip(kind: String) -> void:
+	state = "busy"
+	_clear_job()
+	var st: Dictionary = places.by_id.rocket
+	train.teleport(st.track, st.d + STOP_AHEAD)
+	here = "rocket"
+	job = { "type": kind, "from": "rocket", "to": "rocket", "phase": "deliver", "rider": "bunny", "species": "bunny" }
+	_spawn_family("bunny", "rocket", "rocket")
+	if bubble:
+		bubble.queue_free()
+		bubble = null
+	hud.show_job("bunny", "plane" if kind == "plane" else "rocket", false)
+	await get_tree().create_timer(1.0, false).timeout
+	if kind == "plane":
+		G.say("Airplane mission! Let's fly to Colorado to see Grandma, Grandpa and the cousins!", true)
+		await get_tree().create_timer(2.5, false).timeout
+		await plane_trip.run(st)
+	else:
+		G.say("Space mission! The bunny family wants to go to space!", true)
+		await get_tree().create_timer(2.0, false).timeout
+		await _rocket_trip(st)
+	await _reward(st)
+	_clear_job()
+	cam.cine = false
+	open_adventures()
+
 func _pick_player(p: String) -> void:
 	G.player = p
 	hud.close_menu()
 	sfx.play("chime")
-	start_game()
+	open_adventures()
 
 func start_game() -> void:
 	state = "drive"
@@ -204,8 +292,8 @@ func _pause() -> void:
 	paused_from = state
 	state = "paused"
 	get_tree().paused = true
-	hud.open_menu("Paused", [["Keep playing", "star"], ["Paint the train", "heart"], ["Voice: " + ("on" if G.save.voice else "off"), "whistle"], ["Music: " + ("on" if G.save.music else "off"), "question"], ["Who's playing?", "bunny"], ["Quit", "home"]])
-	var acts := ["resume", "paint", "voice", "music", "player", "quit"]
+	hud.open_menu("Paused", [["Keep playing", "star"], ["Paint the train", "heart"], ["Voice: " + ("on" if G.save.voice else "off"), "whistle"], ["Music: " + ("on" if G.save.music else "off"), "question"], ["Adventures", "gift"], ["Who's playing?", "bunny"], ["Quit", "home"]])
+	var acts := ["resume", "paint", "voice", "music", "adventures", "player", "quit"]
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_menu_act.bind(acts[i]))
 
@@ -229,7 +317,14 @@ func _menu_act(a: String) -> void:
 			sfx.set_music(G.save.music)
 			_resume()
 			_pause()
+		"adventures":
+			get_tree().paused = false
+			hud.close_menu()
+			_stop_buggy()
+			_clear_job()
+			open_adventures()
 		"player":
+			_stop_buggy()
 			get_tree().paused = false
 			hud.close_menu()
 			_clear_job()

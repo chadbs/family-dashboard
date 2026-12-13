@@ -742,6 +742,7 @@ const GAME_TYPES: Record<string, string> = {
 const gameCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 const worldCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 const buggyCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
+const bunnyCache = new Map<string, { raw: Uint8Array; gz: Uint8Array | null }>();
 
 async function staticDistFile(
   rel: string,
@@ -800,6 +801,11 @@ function gameFile(rel: string, req: Request): Promise<Response> {
 
 function worldFile(rel: string, req: Request): Promise<Response> {
   return staticDistFile(rel, req, "../bunny-world/dist/", worldCache);
+}
+
+/* Bunny World: the merged Godot game (bunny-island/), web build for phones. */
+function bunnyFile(rel: string, req: Request): Promise<Response> {
+  return staticDistFile(rel, req, "../bunny-island/web/", bunnyCache);
 }
 
 function buggyFile(rel: string, req: Request): Promise<Response> {
@@ -1175,6 +1181,12 @@ async function handler(req: Request): Promise<Response> {
   }
   if (p.startsWith("/world/")) {
     return await worldFile(p.slice("/world/".length), req);
+  }
+  if (p === "/bunny" || p === "/island") {
+    return Response.redirect(new URL("/bunny/", url), 301);
+  }
+  if (p.startsWith("/bunny/")) {
+    return await bunnyFile(p.slice("/bunny/".length), req);
   }
   if (p === "/buggy") {
     return Response.redirect(new URL("/buggy/", url), 301);

@@ -203,7 +203,7 @@ func _trees() -> void:
 	var groups := {}   # variant key -> [xfs, cols]
 	var placed := 0
 	for attempt in 9000:
-		if placed > (650 if OS.has_feature("mobile") or "--low" in OS.get_cmdline_user_args() else 1000):
+		if placed > (650 if G.low() else 1000):
 			break
 		var x := rng.randf_range(Terrain.MIN_X + 10, Terrain.MIN_X + Terrain.SIZE - 10)
 		var z := rng.randf_range(Terrain.MIN_Z + 10, Terrain.MIN_Z + Terrain.SIZE - 10)
@@ -254,7 +254,7 @@ func _flowers() -> void:
 	var flower_models := ["res://models/trees/Flower_1_Clump.gltf", "res://models/trees/Flower_2_Clump.gltf", "res://models/trees/Flower_3_Clump.gltf", "res://models/trees/Flower_4_Clump.gltf", "res://models/trees/Flower_5_Clump.gltf"]
 	var grass_models := ["res://models/trees/Grass_Large.gltf", "res://models/trees/Grass_Small.gltf"]
 	var fbins := {}
-	var lowq := OS.has_feature("mobile") or "--low" in OS.get_cmdline_user_args()
+	var lowq := G.low()
 	var gbins := {}
 	var fx := []
 	var gx := []

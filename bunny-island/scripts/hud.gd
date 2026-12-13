@@ -82,6 +82,7 @@ func _ready() -> void:
 	confetti.color_initial_ramp = g
 	root.add_child(confetti)
 	_build_menu()
+	build_touch()
 
 func _style(col: Color, radius := 36, border := Color(0.18, 0.12, 0.2), bw := 6) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -493,7 +494,7 @@ func _build_menu() -> void:
 	splash.visible = false
 	menu.add_child(splash)
 	menu.move_child(splash, 0)
-	menu_title = _label("Bunny Island", 130, Color(1, 0.45, 0.6))
+	menu_title = _label("Bunny World", 130, Color(1, 0.45, 0.6))
 	menu_title.add_theme_constant_override("outline_size", 28)
 	menu_title.position = Vector2(0, 90)
 	menu_title.size = Vector2(W, 200)
@@ -505,6 +506,8 @@ func open_menu(title: String, items: Array, horizontal := false, with_splash := 
 		b.queue_free()
 	menu_items.clear()
 	menu_title.text = title
+	if touch:
+		touch.visible = false
 	splash.visible = with_splash
 	menu.visible = true
 	var n := items.size()
@@ -568,6 +571,8 @@ func open_menu(title: String, items: Array, horizontal := false, with_splash := 
 	menu_items[0].grab_focus.call_deferred()
 
 func close_menu() -> void:
+	if touch:
+		touch.visible = true
 	menu.visible = false
 	for b in menu_items:
 		b.queue_free()
@@ -610,3 +615,49 @@ func _unhandled_input(e: InputEvent) -> void:
 	if menu.visible and e.is_action_pressed("back") and not e.is_echo():
 		back_pressed.emit()
 		get_viewport().set_input_as_handled()
+
+# ------------------------------------------------------------------ touch buttons (phones & tablets)
+
+var touch: CanvasLayer
+
+## Big multi-touch buttons, only shown on touch screens: steer (◀ ▶), speed
+## (▲ ▼), the whistle (OK), super speed (⚡) and pause. Each one presses the
+## same input action as the TV remote, so the game needs nothing special.
+func build_touch() -> void:
+	touch = CanvasLayer.new()
+	touch.layer = 4
+	add_child(touch)
+	var spec := [
+		["left", "left", Vector2(40, H - 270), 230.0],
+		["right", "right", Vector2(300, H - 270), 230.0],
+		["up", "up", Vector2(170, H - 500), 170.0],
+		["down", "down", Vector2(170, H - 110 - 60), 0.0],
+		["whistle", "ok", Vector2(W - 330, H - 320), 290.0],
+		["bolt", "turbo", Vector2(W - 560, H - 230), 190.0],
+		["up", "up", Vector2(W - 330, H - 560), 0.0],
+		["pause", "back", Vector2(W * 0.5 - 65, 22), 130.0],
+	]
+	for sp in spec:
+		var size: float = sp[3]
+		if size <= 0.0:
+			continue
+		var b := TouchScreenButton.new()
+		b.texture_normal = Icons.tex("b:" + String(sp[0]))
+		b.action = sp[1]
+		b.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
+		b.position = sp[2]
+		b.scale = Vector2.ONE * size / 256.0
+		b.modulate = Color(1, 1, 1, 0.85)
+		var shape := CircleShape2D.new()
+		shape.radius = 128.0
+		b.shape = shape
+		b.shape_centered = true
+		touch.add_child(b)
+	var down := TouchScreenButton.new()
+	down.texture_normal = Icons.tex("b:down")
+	down.action = "down"
+	down.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
+	down.position = Vector2(560, H - 210)
+	down.scale = Vector2.ONE * 150.0 / 256.0
+	down.modulate = Color(1, 1, 1, 0.85)
+	touch.add_child(down)

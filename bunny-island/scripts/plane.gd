@@ -306,7 +306,7 @@ func _build_colorado() -> void:
 	mmi.multimesh = mm
 	colorado.add_child(mmi)
 	# Grandma and Grandpa's cabin, with a snowman
-	Kit.spawn("res://models/gemini/cottage.glb", colorado, COLORADO + Vector3(-22, 0, 40), PI * 0.5, 1.9)
+	Kit.spawn("res://models/gemini/cabin.glb", colorado, COLORADO + Vector3(-24, 0, 40), PI * 0.5, 2.0)
 	var sm := MB.new()
 	sm.ball(Vector3(0, 1.0, 0), Vector3(2.2, 2.0, 2.2), Color(1, 1, 1), 14)
 	sm.ball(Vector3(0, 2.6, 0), Vector3(1.6, 1.5, 1.6), Color(1, 1, 1), 14)

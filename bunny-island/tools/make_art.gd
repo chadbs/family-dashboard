@@ -25,7 +25,7 @@ func _make(sz: Vector2i, banner: bool, path: String) -> void:
 		ic.position = Vector2(sz.y * 0.1, sz.y * 0.1)
 		vp.add_child(ic)
 		var l := Label.new()
-		l.text = "Bunny\nIsland"
+		l.text = "Bunny\nWorld"
 		l.add_theme_font_override("font", load("res://assets/Fredoka.woff2"))
 		l.add_theme_font_size_override("font_size", int(sz.y * 0.27))
 		l.add_theme_color_override("font_color", Color(1, 0.45, 0.6))

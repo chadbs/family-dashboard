@@ -6,7 +6,7 @@ extends Control
 
 const OUT := Color(0.18, 0.12, 0.2)
 const IDS := ["home", "farm", "beach", "grandma", "icecream", "rocket", "carrot", "milk", "log",
-	"bunny", "turtle", "giraffe", "star", "camera", "gift", "heart", "question", "whistle", "plane"]
+	"bunny", "turtle", "giraffe", "star", "camera", "gift", "heart", "question", "whistle", "plane", "left", "right", "up", "down", "bolt", "pause"]
 
 static var _tex := {}
 static var _holder: Node
@@ -221,6 +221,17 @@ func _draw_id(which: String) -> void:
 			draw_arc(Vector2(128, 100), 34, PI, TAU + 0.6, 20, OUT, 18)
 			draw_line(Vector2(150, 126), Vector2(128, 150), OUT, 18)
 			draw_circle(Vector2(128, 190), 12, OUT)
+		"left", "right", "up", "down":
+			var a := {"left": PI, "right": 0.0, "up": -PI * 0.5, "down": PI * 0.5}[which] as float
+			var pts := PackedVector2Array()
+			for v in [Vector2(92, 0), Vector2(-20, -84), Vector2(-20, -40), Vector2(-88, -40), Vector2(-88, 40), Vector2(-20, 40), Vector2(-20, 84)]:
+				pts.append(Vector2(128, 128) + (v as Vector2).rotated(a))
+			_poly(pts, Color(0.35, 0.62, 1.0), 11)
+		"bolt":
+			_poly(PackedVector2Array([Vector2(150, 20), Vector2(60, 140), Vector2(120, 140), Vector2(96, 236), Vector2(200, 104), Vector2(138, 104)]), Color(1, 0.82, 0.2), 11)
+		"pause":
+			_rect(Rect2(66, 50, 44, 156), Color(1, 1, 1))
+			_rect(Rect2(146, 50, 44, 156), Color(1, 1, 1))
 		"plane":
 			_ellipse(Vector2(128, 140), 100, 30, Color(1.0, 0.5, 0.45))
 			_poly(PackedVector2Array([Vector2(110, 140), Vector2(70, 60), Vector2(100, 60), Vector2(160, 140)]), Color(1, 0.96, 0.88))

@@ -161,3 +161,7 @@ func _process(_dt: float) -> void:
 	if _slice_end > 0.0 and Time.get_ticks_msec() / 1000.0 >= _slice_end:
 		_slice_end = -1.0
 		_voice_player.stop()
+
+## Lighter graphics on the Shield, phones and the web build.
+func low() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web") or "--low" in OS.get_cmdline_user_args()
