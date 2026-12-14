@@ -202,6 +202,48 @@ const Recipes = (function () {
     addBtn.addEventListener("click", function () { openAdd(); });
     root.appendChild(addBtn);
 
+    /* Pins saved as just a link, from before a link could come over whole
+       (or from a page that was down that day). One tap reads them all. */
+    const linkOnly = recipes.filter(needsFilling);
+    if (linkOnly.length && canImport()) {
+      const running = UI.state.fillingLinks;
+      const fillAll = h(
+        "button",
+        { class: "btn btn-sm", type: "button", disabled: running ? true : null },
+        running ? "Reading " + running.done + " of " + running.total + "…" : "Bring them over"
+      );
+      fillAll.addEventListener("click", async function () {
+        if (UI.state.fillingLinks) return;
+        const todo = linkOnly.slice();
+        UI.state.fillingLinks = { done: 0, total: todo.length };
+        Router.refresh();
+        let ok = 0;
+        for (let i = 0; i < todo.length; i++) {
+          UI.state.fillingLinks.done = i + 1;
+          Router.refresh();
+          if (await fillFromLink(todo[i])) ok++;
+        }
+        UI.state.fillingLinks = null;
+        Router.refresh();
+        const missed = todo.length - ok;
+        UI.toast(
+          (ok ? "Brought over " + countLabel(ok, "recipe", "recipes") + "." : "None of those pages shared a recipe.") +
+            (ok && missed ? " " + missed + " didn't share theirs; open those and use the original." : "")
+        );
+      });
+      root.appendChild(
+        h(
+          "div",
+          { class: "fill-card" },
+          h("p", {
+            class: "tiny",
+            text: countLabel(linkOnly.length, "recipe is", "recipes are") + " only a link so far. Bring the ingredients and steps into the app?",
+          }),
+          fillAll
+        )
+      );
+    }
+
     const search = (UI.state.recipeSearch || "").trim().toLowerCase();
     const filtered = recipes.filter(function (r) {
       if (activeTags.indexOf("__fav__") >= 0 && !r.fav) return false;
@@ -268,6 +310,134 @@ const Recipes = (function () {
     return "From " + s;
   }
 
+  function cap(s) {
+    s = String(s || "");
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+
+  /* Ingredients in the order the recipe gives them, with a small heading
+     wherever the recipe splits them up ("Sauce", "Buns", "Dough"). */
+  function ingredientGroups(ingredients) {
+    const groups = [];
+    let cur = null;
+    (ingredients || []).forEach(function (ing) {
+      if (!ing) return;
+      const g = ing.group ? String(ing.group) : "";
+      if (!cur || cur.name !== g) {
+        cur = { name: g, items: [] };
+        groups.push(cur);
+      }
+      cur.items.push(ing);
+    });
+    return groups;
+  }
+
+  function ingredientList(ingredients, opts) {
+    opts = opts || {};
+    const wrap = h("div", { class: "ing-wrap" + (opts.big ? " ing-big" : "") });
+    ingredientGroups(ingredients).forEach(function (g) {
+      if (g.name) wrap.appendChild(h("div", { class: "ing-group", text: cap(g.name) }));
+      const list = h("div", { class: "ing-list" });
+      g.items.forEach(function (ing) {
+        const row = h(
+          "button",
+          { class: "ing", type: "button", "aria-pressed": "false" },
+          h("span", { class: "dot" }, UI.icon("check")),
+          h("span", { class: "ing-name", text: cap(ing.item || "") }),
+          h("span", { class: "ing-qty", text: ing.qty || "" })
+        );
+        row.addEventListener("click", function () {
+          const pressed = row.getAttribute("aria-pressed") === "true";
+          row.setAttribute("aria-pressed", pressed ? "false" : "true");
+        });
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+    });
+    return wrap;
+  }
+
+  /* What goes on the grocery list: the short shopping name, never the
+     pantry things (salt, oil, spices) the house always has. */
+  function shoppable(recipe) {
+    const seen = {};
+    const out = [];
+    (recipe.ingredients || []).forEach(function (ing) {
+      if (!ing || ing.pantry) return;
+      const name = String(ing.shop || ing.item || "").trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+      if (seen[key]) {
+        if (ing.qty && seen[key].qty.indexOf(ing.qty) < 0) seen[key].qty += " + " + ing.qty;
+        return;
+      }
+      seen[key] = { name: name, qty: String(ing.qty || ""), store: ing.store || "" };
+      out.push(seen[key]);
+    });
+    return out;
+  }
+
+  function addToGrocery(recipe) {
+    const items = shoppable(recipe);
+    if (!items.length) {
+      UI.toast("Nothing to buy for this one.");
+      return;
+    }
+    if (typeof Grocery === "undefined" || typeof Grocery.addItem !== "function") return;
+    let added = 0;
+    items.forEach(function (it) {
+      if (Grocery.addItem(it.name, { qty: it.qty, store: it.store, quiet: true })) added++;
+    });
+    const already = items.length - added;
+    UI.toast(
+      added
+        ? "Added " + countLabel(added, "thing", "things") + " for " + (recipe.name || "this recipe") + (already ? " (" + already + " already on the list)" : "")
+        : "Everything for this one is already on the list."
+    );
+  }
+
+  /* Only the hosted app can read another site, so only it can fill in a
+     recipe that was saved as just a link. */
+  function canImport() {
+    return Store.mode === "server";
+  }
+
+  function needsFilling(r) {
+    return !!(r && r.sourceUrl && (!(r.ingredients || []).length || !(r.steps || []).length));
+  }
+
+  /* Read the recipe at its link and fill in whatever is still empty.
+     Never overwrites what the family typed. Resolves true when it added
+     something. */
+  async function fillFromLink(recipe) {
+    let out = null;
+    try {
+      const res = await fetch("/api/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: recipe.sourceUrl }),
+      });
+      out = await res.json();
+    } catch (e) {
+      out = null;
+    }
+    if (!out || !out.ok || !out.recipe || !out.recipe.found) return false;
+    const r = out.recipe;
+    const patch = {};
+    if (!(recipe.ingredients || []).length && (r.ingredients || []).length) patch.ingredients = r.ingredients.map(parseIngredientLine);
+    if (!(recipe.steps || []).length && (r.steps || []).length) patch.steps = r.steps;
+    if (!recipe.time && r.time) patch.time = r.time;
+    if (!recipe.servings && r.servings) patch.servings = r.servings;
+    if (!recipe.image && r.image) patch.image = r.image;
+    if (!recipe.source && r.source) patch.source = r.source;
+    if (!Object.keys(patch).length) return false;
+    /* Arrays replace, they don't merge, so write the whole recipe. */
+    const body = Object.assign({}, byId(recipe.id) || recipe, patch);
+    delete body.id;
+    Store.put("recipes", recipe.id, body);
+    return true;
+  }
+
   function openSheet(id, opts) {
     opts = opts || {};
     const recipe = byId(id);
@@ -284,42 +454,67 @@ const Recipes = (function () {
         ? h("a", { href: recipe.sourceUrl, target: "_blank", rel: "noopener noreferrer", text: "Open the original" })
         : null
     );
+    const sourceRow2 = recipe.sourceUrl2
+      ? h(
+          "div",
+          { class: "sourceline" },
+          h("span", { class: "who", text: sourceLabel(recipe.source2) }),
+          h("a", { href: recipe.sourceUrl2, target: "_blank", rel: "noopener noreferrer", text: "Open the original" })
+        )
+      : null;
 
     const tagChips = (recipe.tags || []).map(function (t) { return UI.chip(t); });
     const chipsRow = h(
       "div",
       { class: "inline" },
       recipe.time ? UI.chip(recipe.time) : null,
+      recipe.prep ? UI.chip("Prep " + recipe.prep) : null,
+      recipe.cook ? UI.chip("Cook " + recipe.cook) : null,
       recipe.servings ? UI.chip("Serves " + recipe.servings) : null,
       tagChips
     );
 
     const ingredients = recipe.ingredients || [];
+    const steps = recipe.steps || [];
+
+    let fillCard = null;
+    if (needsFilling(recipe) && canImport()) {
+      const fillBtn = h("button", { class: "btn btn-primary btn-block", type: "button" }, "Bring the full recipe over");
+      fillBtn.addEventListener("click", function () {
+        fillBtn.disabled = true;
+        fillBtn.textContent = "Reading the recipe…";
+        fillFromLink(recipe).then(function (ok) {
+          if (ok) {
+            UI.toast("Brought it over.");
+            sheetApi.close();
+            openSheet(recipe.id, opts);
+          } else {
+            fillBtn.disabled = false;
+            fillBtn.textContent = "Bring the full recipe over";
+            UI.toast("That page didn't share its recipe. Open the original, or type it in.");
+          }
+        });
+      });
+      fillCard = h(
+        "div",
+        { class: "fill-card" },
+        h("p", { class: "tiny", text: "This one is only a link so far. Bring the ingredients and steps into the app?" }),
+        fillBtn
+      );
+    }
+
     let ingredientsBody;
     if (ingredients.length) {
-      const ingList = h("div", { class: "ing-list" });
-      ingredients.forEach(function (ing) {
-        const dot = h("span", { class: "dot" }, UI.icon("check"));
-        const row = h(
-          "button",
-          { class: "ing", type: "button", "aria-pressed": "false" },
-          dot,
-          h("span", { class: "ing-name", text: (ing && ing.item) || "" }),
-          ing && ing.pantry ? UI.chip("have it") : null,
-          h("span", { class: "ing-qty", text: (ing && ing.qty) || "" })
-        );
-        row.addEventListener("click", function () {
-          const pressed = row.getAttribute("aria-pressed") === "true";
-          row.setAttribute("aria-pressed", pressed ? "false" : "true");
-        });
-        ingList.appendChild(row);
-      });
-      ingredientsBody = ingList;
+      ingredientsBody = ingredientList(ingredients);
     } else {
       ingredientsBody = h("p", { class: "muted tiny", text: "No ingredients listed yet." });
     }
+    const buyCount = shoppable(recipe).length;
+    const groceryBtn = buyCount
+      ? h("button", { class: "btn btn-sm", type: "button" }, UI.icon("plus"), h("span", { text: "Grocery list" }))
+      : null;
+    if (groceryBtn) groceryBtn.addEventListener("click", function () { addToGrocery(recipe); });
 
-    const steps = recipe.steps || [];
     let stepsBody;
     if (steps.length) {
       const stepsWrap = h("div", { class: "steps" });
@@ -332,6 +527,10 @@ const Recipes = (function () {
     } else {
       stepsBody = h("p", { class: "muted tiny", text: "No steps added yet." });
     }
+    const cookAside = steps.length
+      ? h("button", { class: "btn btn-sm", type: "button" }, h("span", { text: "Step by step" }))
+      : null;
+    if (cookAside) cookAside.addEventListener("click", function () { openCook(recipe); });
 
     const notesArea = h("textarea", {
       class: "textarea",
@@ -346,28 +545,39 @@ const Recipes = (function () {
       }
     });
 
-    const favLabel = h("span", { text: recipe.fav ? "Favourited" : "Favourite" });
-    const favBtn = h("button", { class: "btn", type: "button" }, UI.icon("star"), favLabel);
+    const favBtn = h("button", { class: "ibtn fav-btn", type: "button", "aria-label": recipe.fav ? "Favourited" : "Favourite", "aria-pressed": recipe.fav ? "true" : "false" }, UI.icon("star"));
     if (recipe.fav) favBtn.style.color = "var(--amber)";
     favBtn.addEventListener("click", function () {
       const next = !recipe.fav;
       recipe.fav = next;
       Store.patch("recipes", recipe.id, { fav: next });
-      favLabel.textContent = next ? "Favourited" : "Favourite";
+      favBtn.setAttribute("aria-label", next ? "Favourited" : "Favourite");
+      favBtn.setAttribute("aria-pressed", next ? "true" : "false");
       favBtn.style.color = next ? "var(--amber)" : "";
+      UI.toast(next ? "Added to favourites" : "Taken out of favourites");
     });
+
+    const cookBtn = steps.length ? h("button", { class: "btn btn-primary", type: "button" }, "Cook it") : null;
+    if (cookBtn) cookBtn.addEventListener("click", function () { openCook(recipe); });
 
     let actionBtn;
     if (opts.onPick) {
-      actionBtn = h("button", { class: "btn btn-primary", type: "button" }, "Use this one");
+      actionBtn = h("button", { class: "btn", type: "button" }, "Use this one");
       actionBtn.addEventListener("click", function () {
         opts.onPick(recipe);
         sheetApi.close();
       });
+    } else if (opts.onChange) {
+      actionBtn = h("button", { class: "btn", type: "button" }, opts.changeLabel || "Change dinner");
+      actionBtn.addEventListener("click", function () {
+        sheetApi.close();
+        opts.onChange(recipe);
+      });
     } else {
-      actionBtn = h("button", { class: "btn btn-primary", type: "button" }, "Add to this week");
+      actionBtn = h("button", { class: "btn", type: "button" }, "Add to this week");
       actionBtn.addEventListener("click", function () { openDayPicker(recipe, sheetApi); });
     }
+    if (!cookBtn) actionBtn.classList.add("btn-primary");
 
     const moreBtn = h("button", { class: "ibtn", type: "button", "aria-label": "More options" }, "⋮");
     moreBtn.addEventListener("click", function () { openOverflow(recipe, sheetApi); });
@@ -379,13 +589,200 @@ const Recipes = (function () {
           ? h("div", { class: "r-hero", style: { backgroundImage: "url(" + JSON.stringify(String(recipe.image)) + ")" }, role: "img", "aria-label": recipe.name || "" })
           : null,
         sourceRow,
+        sourceRow2,
         chipsRow,
-        UI.section("Ingredients", null, ingredientsBody),
-        UI.section("How to make it", null, stepsBody),
+        fillCard,
+        UI.section("Ingredients", groceryBtn, ingredientsBody),
+        UI.section("How to make it", cookAside, stepsBody),
         UI.section("Notes", null, notesArea),
       ],
-      actions: [favBtn, actionBtn, moreBtn],
+      actions: [favBtn, actionBtn, cookBtn, moreBtn],
     });
+    sheetApi.el.classList.add("recipe-sheet");
+  }
+
+  /* ---------- cooking: one step at a time, big ----------
+
+     For the kitchen: the wall or a phone propped on the counter. One step
+     fills the screen in big type, the ingredients sit beside it (or one tap
+     away on a phone), and the screen stays awake while it's open. Next and
+     Back are big targets for a floury thumb; swiping and the arrow keys work
+     too. */
+  function openCook(recipe) {
+    const steps = recipe.steps || [];
+    if (!steps.length) return;
+    let idx = 0;
+    let wake = null;
+
+    function keepAwake() {
+      try {
+        if (navigator.wakeLock && navigator.wakeLock.request) {
+          navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
+        }
+      } catch (e) {
+        wake = null;
+      }
+    }
+    function onVisible() {
+      if (!document.hidden && !wake) keepAwake();
+    }
+
+    const counter = h("div", { class: "cook-count" });
+    const stepText = h("p", { class: "cook-step", "aria-live": "polite" });
+    const dots = h("div", { class: "cook-dots" });
+    steps.forEach(function (_, i) {
+      const d = h("button", { class: "cook-dot", type: "button", "aria-label": "Step " + (i + 1) });
+      d.addEventListener("click", function () { go(i); });
+      dots.appendChild(d);
+    });
+
+    const backBtn = h("button", { class: "btn cook-nav", type: "button" }, "Back");
+    const nextBtn = h("button", { class: "btn btn-primary cook-nav", type: "button" }, "Next");
+    backBtn.addEventListener("click", function () { go(idx - 1); });
+    nextBtn.addEventListener("click", function () {
+      if (idx >= steps.length - 1) close();
+      else go(idx + 1);
+    });
+
+    const ingPane = h(
+      "aside",
+      { class: "cook-ings" },
+      h("div", { class: "cook-ings-head", text: "Ingredients" }),
+      (recipe.ingredients || []).length ? ingredientList(recipe.ingredients, { big: true }) : h("p", { class: "muted", text: "No ingredients listed." })
+    );
+    const ingToggle = h("button", { class: "btn btn-sm cook-ing-toggle", type: "button", "aria-expanded": "false" }, "Ingredients");
+    ingToggle.addEventListener("click", function () {
+      const open = !root.classList.contains("show-ings");
+      root.classList.toggle("show-ings", open);
+      ingToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      ingToggle.textContent = open ? "Back to the step" : "Ingredients";
+    });
+
+    const closeBtn = h("button", { class: "ibtn", type: "button", "aria-label": "Done cooking" }, UI.icon("x"));
+    closeBtn.addEventListener("click", function () { close(); });
+
+    const stage = h("div", { class: "cook-stage" }, counter, stepText);
+    stage.addEventListener("click", function (e) {
+      if (e.target.closest("button")) return;
+      if (idx < steps.length - 1) go(idx + 1);
+    });
+
+    const root = h(
+      "div",
+      { class: "cook", role: "dialog", "aria-modal": "true", "aria-label": "Cooking " + (recipe.name || "") },
+      h(
+        "div",
+        { class: "cook-head" },
+        h("span", { class: "cook-emoji", text: recipe.emoji || "🍽️" }),
+        h("div", { class: "cook-title", text: recipe.name || "Recipe" }),
+        ingToggle,
+        closeBtn
+      ),
+      h("div", { class: "cook-body" }, ingPane, stage),
+      h("div", { class: "cook-foot" }, backBtn, dots, nextBtn)
+    );
+
+    let startX = null;
+    root.addEventListener("touchstart", function (e) {
+      startX = e.touches && e.touches[0] ? e.touches[0].clientX : null;
+    }, { passive: true });
+    root.addEventListener("touchend", function (e) {
+      if (startX === null || !e.changedTouches || !e.changedTouches[0]) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      startX = null;
+      if (root.classList.contains("show-ings")) return;
+      if (dx < -60) go(idx + 1);
+      else if (dx > 60) go(idx - 1);
+    }, { passive: true });
+
+    function onKey(e) {
+      if (e.key === "ArrowRight" || e.key === " ") {
+        e.preventDefault();
+        go(idx + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        go(idx - 1);
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+    }
+
+    function go(i) {
+      idx = Math.max(0, Math.min(steps.length - 1, i));
+      counter.textContent = "Step " + (idx + 1) + " of " + steps.length;
+      stepText.textContent = steps[idx];
+      backBtn.disabled = idx === 0;
+      nextBtn.textContent = idx === steps.length - 1 ? "Done" : "Next";
+      Array.prototype.forEach.call(dots.children, function (d, j) {
+        d.setAttribute("aria-current", j === idx ? "step" : "false");
+        d.classList.toggle("done", j < idx);
+      });
+    }
+
+    let closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("visibilitychange", onVisible);
+      if (wake && wake.release) wake.release().catch(function () {});
+      wake = null;
+      root.remove();
+      document.body.classList.remove("cooking");
+    }
+
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("visibilitychange", onVisible);
+    document.body.appendChild(root);
+    document.body.classList.add("cooking");
+    keepAwake();
+    go(0);
+    nextBtn.focus();
+  }
+
+  /* ---------- bringing the box up to date ----------
+
+     The first recipe box (September) was written at home, without sources.
+     The seed file now carries the real recipes, looked up online. A recipe
+     on the family's server that still matches its September fingerprint was
+     never edited, so it gets the sourced version, keeping the family's
+     favourite star, notes, tags and photo. Anything they changed is left
+     exactly as they wrote it. Runs on every open; it's a no-op once done. */
+  function recipePrint(r) {
+    const s = JSON.stringify([
+      r.name || "",
+      r.source || "",
+      r.sourceUrl || "",
+      r.time || "",
+      r.servings || "",
+      (r.ingredients || []).map(function (i) { return [(i && i.item) || "", (i && i.qty) || ""]; }),
+      (r.steps || []).map(String),
+    ]);
+    let hsh = 5381;
+    for (let i = 0; i < s.length; i++) hsh = ((hsh * 33) ^ s.charCodeAt(i)) >>> 0;
+    return hsh.toString(36) + "." + s.length.toString(36);
+  }
+
+  function upgradeSeeds() {
+    if (typeof SEED_RECIPES === "undefined" || typeof SEED_RECIPE_PRINTS === "undefined") return 0;
+    let n = 0;
+    SEED_RECIPES.forEach(function (seed) {
+      const live = byId(seed.id);
+      if (!live || live.sourced) return;
+      if (recipePrint(live) !== SEED_RECIPE_PRINTS[seed.id]) return;
+      const body = JSON.parse(JSON.stringify(seed));
+      body.fav = !!live.fav;
+      body.notes = live.notes || "";
+      if (Array.isArray(live.tags)) body.tags = live.tags;
+      if (live.emoji) body.emoji = live.emoji;
+      if (live.image) body.image = live.image;
+      if (live.at) body.at = live.at;
+      delete body.id;
+      Store.put("recipes", seed.id, body);
+      n++;
+    });
+    return n;
   }
 
   function openDayPicker(recipe, hostSheetApi) {
@@ -548,6 +945,8 @@ const Recipes = (function () {
       const out = Object.assign({}, ing);
       if (was.pantry) out.pantry = true;
       if (was.store) out.store = was.store;
+      if (was.shop) out.shop = was.shop;
+      if (was.group) out.group = was.group;
       return out;
     });
   }
@@ -955,5 +1354,7 @@ const Recipes = (function () {
     suggest: suggest,
     openSheet: openSheet,
     openAdd: openAdd,
+    openCook: openCook,
+    upgradeSeeds: upgradeSeeds,
   };
 })();

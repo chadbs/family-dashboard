@@ -435,14 +435,55 @@ function extractRecipe(html: string, pageUrl: string) {
   };
 }
 
+/* The pin's number, from a pinterest.com/pin/… address. */
+function pinId(u: string): string | null {
+  const m = /pinterest\.[^/]+\/pin\/(?:[^/?#]*--)?(\d{6,})/i.exec(u);
+  return m ? m[1] : null;
+}
+
+/* Pinterest often answers a server with a sign-in wall instead of the pin.
+   Its public widget feed (the one embedded pins use) still names the
+   page a pin points at, so ask that when the pin page is no help. Best
+   effort: any failure just means no link. */
+async function pinterestWidgetSource(id: string): Promise<string | null> {
+  try {
+    const res = await fetch("https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=" + id, {
+      headers: { "user-agent": UA, accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    const pin = j && Array.isArray(j.data) ? j.data[0] : null;
+    const link = pin && typeof pin.link === "string" ? pin.link : "";
+    return /^https?:\/\//i.test(link) && !/pinterest\./i.test(link) ? link : null;
+  } catch {
+    return null;
+  }
+}
+
 async function importRecipe(rawUrl: string) {
   let url = rawUrl.trim();
   if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-  let page = await fetchPage(url);
-  if (/pinterest\./i.test(new URL(page.finalUrl).hostname)) {
-    const src = pinterestSource(page.html);
-    if (src) page = await fetchPage(src);
+  const isPin = (u: string) => /pinterest\.|\/\/pin\.it\//i.test(u);
+  if (!isPin(url)) {
+    const page = await fetchPage(url);
+    return extractRecipe(page.html, page.finalUrl);
   }
+  let page: { html: string; finalUrl: string } | null = null;
+  try {
+    page = await fetchPage(url);
+  } catch {
+    page = null;
+  }
+  let src = page ? pinterestSource(page.html) : null;
+  if (!src) {
+    const id = pinId(page ? page.finalUrl : url) || pinId(url);
+    if (id) src = await pinterestWidgetSource(id);
+  }
+  if (src) {
+    const blog = await fetchPage(src);
+    return extractRecipe(blog.html, blog.finalUrl);
+  }
+  if (!page) throw new Error("pin unreachable");
   return extractRecipe(page.html, page.finalUrl);
 }
 

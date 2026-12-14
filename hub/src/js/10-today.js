@@ -195,7 +195,7 @@
         on: {
           click: function () {
             if (slot && slot.kind === "recipe" && slot.recipeId) {
-              Recipes.openSheet(slot.recipeId);
+              Recipes.openSheet(slot.recipeId, { onChange: function () { Plan.openPicker(now); } });
             } else {
               Plan.openPicker(now);
             }

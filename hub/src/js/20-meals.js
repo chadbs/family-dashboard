@@ -640,8 +640,8 @@
         return it.name && it.name.trim().toLowerCase() === trimmed.toLowerCase() && !it.done;
       });
       if (existing) {
-        UI.toast(trimmed + " is already on the list");
-        return;
+        if (!o.quiet) UI.toast(trimmed + " is already on the list");
+        return false;
       }
       Store.put("grocery", null, {
         name: trimmed,
@@ -654,7 +654,8 @@
         /* Who added it, so a shopper at the store hears about it (62-foryou). */
         by: (typeof Me !== "undefined" && Me.get()) || "",
       });
-      UI.toast("Added " + trimmed);
+      if (!o.quiet) UI.toast("Added " + trimmed);
+      return true;
     },
 
     buildFromWeek: function (date) {
@@ -689,7 +690,11 @@
         if (!recipe) return;
         (recipe.ingredients || []).forEach(function (ing) {
           if (!ing || ing.pantry) return;
-          addWanted(ing.item, ing.qty, ing.store, categorize(ing.item), recipe.name);
+          /* Sourced recipes keep the recipe's wording in item ("boneless,
+             skinless chicken thighs, trimmed") and a short shopping name in
+             shop ("Boneless skinless chicken thighs") for the list. */
+          const name = ing.shop || ing.item;
+          addWanted(name, ing.qty, ing.store, categorize(name), recipe.name);
         });
       });
 
@@ -771,6 +776,20 @@
     return startMonth + " " + monday.getDate() + " – " + endMonth + " " + end.getDate();
   }
 
+  /* A planned recipe opens the recipe itself, so dinner can be cooked
+     right from the week; "Change dinner" there goes to the picker. Any
+     other day goes straight to the picker, as before. */
+  function openDay(d) {
+    const slot = Plan.slotFor(d);
+    const recipe =
+      slot && slot.kind === "recipe" && slot.recipeId && typeof Recipes !== "undefined" ? Recipes.byId(slot.recipeId) : null;
+    if (recipe) {
+      Recipes.openSheet(recipe.id, { onChange: function () { Plan.openPicker(d); } });
+      return;
+    }
+    Plan.openPicker(d);
+  }
+
   function dayRow(d) {
     const i = Fmt.dayIdx(d);
     const isToday = Fmt.dayKey(d) === Fmt.dayKey(new Date());
@@ -781,7 +800,7 @@
         class: "dayrow",
         type: "button",
         data: isToday ? { today: "true" } : {},
-        on: { click: function () { Plan.openPicker(d); } },
+        on: { click: function () { openDay(d); } },
       },
       UI.h(
         "span",

@@ -481,6 +481,14 @@ async function boot() {
   if (Store.mode !== "server") prune();
   Router.refresh();
 
+  /* The recipe box's September seeds become the sourced recipes, for any
+     the family never edited. Again a little later, for the artifact copy,
+     whose recipes arrive after the first paint. */
+  if (typeof Recipes !== "undefined" && Recipes.upgradeSeeds) {
+    Recipes.upgradeSeeds();
+    setTimeout(function () { Recipes.upgradeSeeds(); }, 8000);
+  }
+
   /* Notifications: register the worker and refresh this phone's
      subscription. Only the hosted app can push. */
   if (typeof Push !== "undefined") Push.start();
