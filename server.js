@@ -19,6 +19,7 @@
 const http = require("http");
 const fs   = require("fs");
 const path = require("path");
+const { pathToFileURL } = require("url");
 
 const PORT      = process.env.PORT || 8080;
 const ROOT      = __dirname;
@@ -937,6 +938,34 @@ Reply with ONLY a JSON array, no other text:
       }
     }
     res.writeHead(405); return res.end();
+  }
+
+  // Same recipe import as the hosted app. The Surface redirects /hub at the
+  // hosted copy once cloud/endpoint.json is set; this keeps a LAN-only
+  // fallback able to read a recipe page too.
+  if ((pathname === "/api/import" || pathname === "/api/recipe-search") && req.method === "POST") {
+    const bodyText = await readBody(req);
+    let body;
+    try { body = JSON.parse(bodyText || "{}"); }
+    catch { return sendJSON(res, 400, { ok: false, error: "invalid json" }); }
+    let mod;
+    try {
+      mod = await import(pathToFileURL(path.join(ROOT, "cloud", "recipe-import.mjs")).href);
+    } catch (e) {
+      return sendJSON(res, 200, { ok: false, error: "Recipe import isn't available on this server." });
+    }
+    try {
+      if (pathname === "/api/import") {
+        if (!body || typeof body.url !== "string" || !body.url.trim()) return sendJSON(res, 400, { ok: false, error: "url required" });
+        if (body.url.length > 2000) return sendJSON(res, 400, { ok: false, error: "url too long" });
+        return sendJSON(res, 200, { ok: true, recipe: await mod.importRecipe(body.url) });
+      }
+      if (!body || typeof body.q !== "string" || body.q.trim().length < 2) return sendJSON(res, 400, { ok: false, error: "q required" });
+      if (body.q.length > 160) return sendJSON(res, 400, { ok: false, error: "q too long" });
+      return sendJSON(res, 200, { ok: true, results: await mod.searchRecipes(body.q) });
+    } catch (e) {
+      return sendJSON(res, 200, { ok: false, error: String((e && e.message) || e) });
+    }
   }
 
   // ---- Static files ------------------------------------------------------

@@ -18,6 +18,8 @@
  *   GET  /api/hub/version     change token, for cheap polling
  *   GET  /api/hub/weather     backyard sensor + Open-Meteo forecast
  *   POST /api/sensor          the Surface pushes AcuRite readings here
+ *   POST /api/import          {url} → recipe read from that page (server-side)
+ *   POST /api/recipe-search   {q} → a few matching recipes to import
  *   POST /api/assistant       {text, kind?} → ask Dashboard Bot (no PIN; rate-limited)
  *   GET  /sw.js               the service worker (notifications)
  *   GET  /icon-*.png          home-screen icons
@@ -34,6 +36,7 @@
 /* On Deno Deploy this opens the hosted database. Locally it opens a file:
    set HOUSE_KV_PATH to point it somewhere disposable while developing. */
 import { createFamily } from "./family.ts";
+import { importRecipe, searchRecipes } from "./recipe-import.mjs";
 
 const kv = await Deno.openKv(Deno.env.get("HOUSE_KV_PATH") || undefined);
 
@@ -232,260 +235,11 @@ async function prices() {
   }
 }
 
-/* ---------- recipe import ---------- */
+/* Recipe import lives in recipe-import.mjs (shared with the Surface server).
+   A link in, the recipe on that page out: schema.org first, then the
+   markup food blogs actually use, and a Pinterest pin followed through to
+   the blog when the pin says where it came from. */
 
-/* Kenzie's pins all point at recipe blogs, and nearly every recipe blog
-   carries a schema.org Recipe block (JSON-LD) for Google. That block is the
-   clean recipe with none of the page's ads: name, photo, ingredients, steps,
-   time, servings, author. This pulls it out, so a link becomes a recipe in
-   the box with one paste. */
-
-const UA =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
-
-async function fetchPage(url: string) {
-  const res = await fetch(url, {
-    headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml" },
-    redirect: "follow",
-  });
-  if (!res.ok) throw new Error("page " + res.status);
-  const text = await res.text();
-  return { html: text, finalUrl: res.url || url };
-}
-
-/* A Pinterest pin page is not the recipe; it points at the blog. Best
-   effort: find the pin's outbound link and follow that instead. */
-function pinterestSource(html: string): string | null {
-  const m =
-    html.match(/"link"\s*:\s*"(https?:\\\/\\\/[^"]+?)"/) ||
-    html.match(/property="og:see_also"\s+content="(https?:[^"]+)"/) ||
-    html.match(/"sourceUrl"\s*:\s*"(https?:[^"]+?)"/);
-  if (!m) return null;
-  const u = m[1].replace(/\\\//g, "/");
-  return /pinterest\./i.test(u) ? null : u;
-}
-
-function decodeEntities(s: string) {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
-}
-
-function stripTags(s: string) {
-  return decodeEntities(String(s).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-}
-
-function findRecipeNode(node: unknown): Obj | null {
-  if (!node) return null;
-  if (Array.isArray(node)) {
-    for (const n of node) {
-      const hit = findRecipeNode(n);
-      if (hit) return hit;
-    }
-    return null;
-  }
-  if (!isObj(node)) return null;
-  const t = node["@type"];
-  const types = Array.isArray(t) ? t : [t];
-  if (types.some((x) => typeof x === "string" && /recipe/i.test(x))) return node;
-  if (node["@graph"]) return findRecipeNode(node["@graph"]);
-  if (node["mainEntity"]) return findRecipeNode(node["mainEntity"]);
-  return null;
-}
-
-function isoDuration(v: unknown): string {
-  if (typeof v !== "string") return "";
-  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/i.exec(v.trim());
-  if (!m) return "";
-  const mins = (Number(m[1] || 0) * 24 + Number(m[2] || 0)) * 60 + Number(m[3] || 0);
-  if (!mins) return "";
-  if (mins < 60) return mins + " min";
-  const h = Math.floor(mins / 60);
-  const r = mins % 60;
-  return r ? h + " hr " + r + " min" : h + " hr";
-}
-
-function firstString(v: unknown): string {
-  if (typeof v === "string") return v.trim();
-  if (Array.isArray(v)) return firstString(v[0]);
-  if (isObj(v)) return firstString(v["url"] ?? v["name"] ?? v["@id"] ?? v["text"]);
-  return "";
-}
-
-/* An author is a person's name or nothing. Some sites only reference the
-   author by a schema id like "https://site/#/schema/person/abc" — that is
-   not a name and must never be shown as one. */
-function authorName(v: unknown): string {
-  if (typeof v === "string") return /^https?:\/\//i.test(v) ? "" : v.trim();
-  if (Array.isArray(v)) {
-    for (const x of v) {
-      const n = authorName(x);
-      if (n) return n;
-    }
-    return "";
-  }
-  if (isObj(v)) {
-    const n = v["name"];
-    return typeof n === "string" && !/^https?:\/\//i.test(n) ? n.trim() : "";
-  }
-  return "";
-}
-
-/* Turn one lump of instruction text into steps. Paragraphs, list items and
-   line breaks are the obvious boundaries. Some sites ship the whole method as
-   a single run of prose with the numbers glued to the previous sentence —
-   "…until smooth.2. In a large bowl…" — so also break before a number that
-   starts a new sentence. Then the "1." prefixes come off.
-
-   Every path into stepsFrom funnels through here, including the one where a
-   site wraps that whole blob in a single HowToStep object. */
-function pushSteps(text: string, out: string[]) {
-  stripTags(String(text).replace(/<\/?(?:li|p|br|div|h\d)[^>]*>/gi, "\n"))
-    .split(/\n+|(?<=[.!?])\s*(?=\d{1,2}\.\s*[A-Z])/)
-    .map((s) => s.replace(/^\s*(?:step\s*)?\d+[.):]\s*/i, "").trim())
-    .filter((s) => s.length > 3)
-    .forEach((s) => out.push(s));
-}
-
-function stepsFrom(v: unknown, out: string[] = []): string[] {
-  if (!v) return out;
-  if (typeof v === "string") {
-    pushSteps(v, out);
-    return out;
-  }
-  if (Array.isArray(v)) {
-    v.forEach((x) => stepsFrom(x, out));
-    return out;
-  }
-  if (isObj(v)) {
-    if (v["itemListElement"]) return stepsFrom(v["itemListElement"], out);
-    const text = firstString(v["text"]) || firstString(v["name"]);
-    if (text) pushSteps(text, out);
-  }
-  return out;
-}
-
-function extractRecipe(html: string, pageUrl: string) {
-  const blocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
-  let node: Obj | null = null;
-  for (const b of blocks) {
-    try {
-      node = findRecipeNode(JSON.parse(b[1].trim()));
-    } catch {
-      /* some sites ship slightly broken JSON; try the next block */
-    }
-    if (node) break;
-  }
-
-  const og = (prop: string) => {
-    const m =
-      html.match(new RegExp('<meta[^>]+property=["\']og:' + prop + '["\'][^>]+content=["\']([^"\']+)', "i")) ||
-      html.match(new RegExp('<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:' + prop + '["\']', "i"));
-    return m ? decodeEntities(m[1]) : "";
-  };
-
-  const host = (() => {
-    try {
-      return new URL(pageUrl).hostname.replace(/^www\./, "");
-    } catch {
-      return "";
-    }
-  })();
-
-  if (!node) {
-    return {
-      found: false,
-      name: og("title") || "",
-      image: og("image") || "",
-      source: og("site_name") || host,
-      sourceUrl: pageUrl,
-      ingredients: [] as string[],
-      steps: [] as string[],
-      time: "",
-      servings: "",
-    };
-  }
-
-  const ingredients = ([] as unknown[])
-    .concat(node["recipeIngredient"] ?? node["ingredients"] ?? [])
-    .map((x) => stripTags(String(x)).replace(/\s*\(\s*\$[^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim())
-    .filter(Boolean);
-  let steps = stepsFrom(node["recipeInstructions"]);
-  if (!steps.length && node["description"]) steps = stepsFrom(node["description"]);
-  const author = authorName(node["author"]);
-  const yieldV = node["recipeYield"];
-  const servings = Array.isArray(yieldV) ? String(yieldV[0]) : yieldV ? String(yieldV) : "";
-
-  return {
-    found: true,
-    name: stripTags(firstString(node["name"]) || og("title")),
-    image: firstString(node["image"]) || og("image") || "",
-    source: author || og("site_name") || host,
-    sourceUrl: pageUrl,
-    ingredients,
-    steps,
-    time: isoDuration(node["totalTime"]) || isoDuration(node["cookTime"]) || "",
-    servings: servings.replace(/[^\d].*$/, "").trim() || servings.trim(),
-    keywords: stripTags(firstString(node["keywords"]) || ""),
-  };
-}
-
-/* The pin's number, from a pinterest.com/pin/… address. */
-function pinId(u: string): string | null {
-  const m = /pinterest\.[^/]+\/pin\/(?:[^/?#]*--)?(\d{6,})/i.exec(u);
-  return m ? m[1] : null;
-}
-
-/* Pinterest often answers a server with a sign-in wall instead of the pin.
-   Its public widget feed (the one embedded pins use) still names the
-   page a pin points at, so ask that when the pin page is no help. Best
-   effort: any failure just means no link. */
-async function pinterestWidgetSource(id: string): Promise<string | null> {
-  try {
-    const res = await fetch("https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=" + id, {
-      headers: { "user-agent": UA, accept: "application/json" },
-    });
-    if (!res.ok) return null;
-    const j = await res.json();
-    const pin = j && Array.isArray(j.data) ? j.data[0] : null;
-    const link = pin && typeof pin.link === "string" ? pin.link : "";
-    return /^https?:\/\//i.test(link) && !/pinterest\./i.test(link) ? link : null;
-  } catch {
-    return null;
-  }
-}
-
-async function importRecipe(rawUrl: string) {
-  let url = rawUrl.trim();
-  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-  const isPin = (u: string) => /pinterest\.|\/\/pin\.it\//i.test(u);
-  if (!isPin(url)) {
-    const page = await fetchPage(url);
-    return extractRecipe(page.html, page.finalUrl);
-  }
-  let page: { html: string; finalUrl: string } | null = null;
-  try {
-    page = await fetchPage(url);
-  } catch {
-    page = null;
-  }
-  let src = page ? pinterestSource(page.html) : null;
-  if (!src) {
-    const id = pinId(page ? page.finalUrl : url) || pinId(url);
-    if (id) src = await pinterestWidgetSource(id);
-  }
-  if (src) {
-    const blog = await fetchPage(src);
-    return extractRecipe(blog.html, blog.finalUrl);
-  }
-  if (!page) throw new Error("pin unreachable");
-  return extractRecipe(page.html, page.finalUrl);
-}
 
 /* ---------- voice ----------
 
@@ -1195,7 +949,7 @@ async function handler(req: Request): Promise<Response> {
     return await assistant(req);
   }
 
-  /* A link in, a recipe out. */
+  /* A link in, a recipe out. The page is read here, never in the browser. */
   if (p === "/api/import" && req.method === "POST") {
     let body: { url?: string };
     try {
@@ -1206,9 +960,30 @@ async function handler(req: Request): Promise<Response> {
     if (!body || typeof body.url !== "string" || !body.url.trim()) {
       return json({ ok: false, error: "url required" }, 400);
     }
+    if (body.url.length > 2000) return json({ ok: false, error: "url too long" }, 400);
     try {
       const recipe = await importRecipe(body.url);
       return json({ ok: true, recipe });
+    } catch (e) {
+      return json({ ok: false, error: String((e as Error)?.message || e) }, 200);
+    }
+  }
+
+  /* A name in, a few real recipes out, so a staple with no link can be looked up. */
+  if (p === "/api/recipe-search" && req.method === "POST") {
+    let body: { q?: string };
+    try {
+      body = await req.json();
+    } catch {
+      return json({ ok: false, error: "invalid json" }, 400);
+    }
+    if (!body || typeof body.q !== "string" || body.q.trim().length < 2) {
+      return json({ ok: false, error: "q required" }, 400);
+    }
+    if (body.q.length > 160) return json({ ok: false, error: "q too long" }, 400);
+    try {
+      const results = await searchRecipes(body.q);
+      return json({ ok: true, results });
     } catch (e) {
       return json({ ok: false, error: String((e as Error)?.message || e) }, 200);
     }

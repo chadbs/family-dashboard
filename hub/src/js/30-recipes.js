@@ -128,6 +128,86 @@ const Recipes = (function () {
       .join("\n");
   }
 
+  /* scale:start */
+  /* Amount scaling for the recipe sheet and the cooking view. Kept dependency-free so the import
+     tests can run this same block. */
+  function firstNumber(text) {
+    const m = String(text || "").match(/(\d+(?:\.\d+)?)/);
+    return m ? Number(m[1]) : 0;
+  }
+  const UNICODE_FRAC = { "½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" };
+  function normalizeQty(s) {
+    return String(s || "")
+      .replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g, function (ch) { return " " + UNICODE_FRAC[ch]; })
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function parseAmount(token) {
+    const t = String(token || "").trim();
+    const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(t);
+    if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+    const frac = /^(\d+)\s*\/\s*(\d+)$/.exec(t);
+    if (frac) return Number(frac[1]) / Number(frac[2]);
+    const n = Number(t);
+    return isFinite(n) ? n : null;
+  }
+  function formatAmount(n) {
+    if (!isFinite(n) || n <= 0) return "";
+    const fracs = [
+      [0, "0"], [0.125, "1/8"], [0.25, "1/4"], [0.333, "1/3"], [0.375, "3/8"],
+      [0.5, "1/2"], [0.625, "5/8"], [0.667, "2/3"], [0.75, "3/4"], [0.875, "7/8"],
+    ];
+    const whole = Math.floor(n + 1e-6);
+    const frac = n - whole;
+    if (frac > 0.96) return String(whole + 1);
+    let best = null;
+    let bestD = 0.045;
+    for (let i = 0; i < fracs.length; i++) {
+      const d = Math.abs(frac - fracs[i][0]);
+      if (d < bestD) {
+        bestD = d;
+        best = fracs[i][1];
+      }
+    }
+    if (best === "0" || (best === null && frac < 0.045)) return String(whole || Math.round(n * 100) / 100);
+    if (best) return whole ? whole + " " + best : best;
+    return String(Math.round(n * 100) / 100);
+  }
+  function scaleQuantity(qty, factor) {
+    if (!qty || !factor || factor === 1) return qty || "";
+    const norm = normalizeQty(qty);
+    const m = /^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?)/.exec(norm);
+    if (!m) return qty;
+    const token = m[1];
+    const range = /^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/.exec(token);
+    let scaled;
+    if (range) scaled = formatAmount(Number(range[1]) * factor) + "-" + formatAmount(Number(range[2]) * factor);
+    else {
+      const n = parseAmount(token);
+      if (n == null) return qty;
+      scaled = formatAmount(n * factor);
+    }
+    if (!scaled) return qty;
+    return scaled + norm.slice(token.length);
+  }
+  /* scale:end */
+
+  /* Photos come from other sites; only a plain https address goes into a
+     style or an img. */
+  function safeHttps(url) {
+    const u = String(url || "").trim();
+    if (!/^https:\/\//i.test(u) || /[\s"'<>()\\]/.test(u)) return "";
+    return u;
+  }
+
+  function hostFrom(url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./, "");
+    } catch (e) {
+      return "";
+    }
+  }
+
   /* ---------- Recipes screen ---------- */
 
   function renderRecipes(root) {
@@ -281,7 +361,7 @@ const Recipes = (function () {
     const card = h(
       "button",
       { class: "rcard", type: "button" },
-      r.image ? h("div", { class: "r-photo", style: { backgroundImage: "url(" + JSON.stringify(String(r.image)) + ")" } }) : null,
+      safeHttps(r.image) ? h("div", { class: "r-photo", style: { backgroundImage: "url(" + JSON.stringify(safeHttps(r.image)) + ")" } }) : null,
       h(
         "div",
         { class: "r-top" },
@@ -344,7 +424,7 @@ const Recipes = (function () {
           { class: "ing", type: "button", "aria-pressed": "false" },
           h("span", { class: "dot" }, UI.icon("check")),
           h("span", { class: "ing-name", text: cap(ing.item || "") }),
-          h("span", { class: "ing-qty", text: ing.qty || "" })
+          h("span", { class: "ing-qty", text: scaleQuantity(ing.qty || "", opts.factor || 1) })
         );
         row.addEventListener("click", function () {
           const pressed = row.getAttribute("aria-pressed") === "true";
@@ -355,6 +435,54 @@ const Recipes = (function () {
       wrap.appendChild(list);
     });
     return wrap;
+  }
+
+  /* Cooking for more or fewer than the recipe says. The choice lasts while
+     the app is open and is never saved, so the recipe itself stays as written. */
+  const servingScale = {};
+
+  function servingsNow(recipe) {
+    const base = firstNumber(recipe.servings);
+    if (!base) return { base: 0, shown: 0, factor: 1 };
+    const shown = Math.max(1, Math.min(48, Math.round(base * (servingScale[recipe.id] || 1))));
+    return { base: base, shown: shown, factor: shown / base };
+  }
+
+  function scaledCopy(recipe, factor) {
+    if (!factor || factor === 1) return recipe;
+    return Object.assign({}, recipe, {
+      ingredients: (recipe.ingredients || []).map(function (ing) {
+        return Object.assign({}, ing, { qty: scaleQuantity(ing.qty || "", factor) });
+      }),
+    });
+  }
+
+  /* − Serves 6 + . Calls onChange after each tap. Null when the recipe
+     doesn't say how many it serves. */
+  function servingsStepper(recipe, onChange) {
+    if (!servingsNow(recipe).base) return null;
+    const minus = h("button", { class: "btn serve-step", type: "button", "aria-label": "Fewer servings" }, "−");
+    const plus = h("button", { class: "btn serve-step", type: "button", "aria-label": "More servings" }, "+");
+    const label = h("div", { class: "serve-n" });
+    const sub = h("div", { class: "tiny muted" });
+    function draw() {
+      const s = servingsNow(recipe);
+      label.textContent = "Serves " + s.shown;
+      sub.textContent = s.shown !== s.base ? "Amounts changed from " + s.base : "";
+      minus.disabled = s.shown <= 1;
+      plus.disabled = s.shown >= 48;
+    }
+    function bump(by) {
+      const s = servingsNow(recipe);
+      const next = Math.max(1, Math.min(48, s.shown + by));
+      servingScale[recipe.id] = next / s.base;
+      draw();
+      if (onChange) onChange(servingsNow(recipe).factor);
+    }
+    minus.addEventListener("click", function () { bump(-1); });
+    plus.addEventListener("click", function () { bump(1); });
+    draw();
+    return h("div", { class: "serve-row" }, minus, h("div", { class: "serve-label" }, label, sub), plus);
   }
 
   /* What goes on the grocery list: the short shopping name, never the
@@ -409,13 +537,14 @@ const Recipes = (function () {
   /* Read the recipe at its link and fill in whatever is still empty.
      Never overwrites what the family typed. Resolves true when it added
      something. */
-  async function fillFromLink(recipe) {
+  async function fillFromLink(recipe, url) {
+    url = url || recipe.sourceUrl;
     let out = null;
     try {
       const res = await fetch("/api/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: recipe.sourceUrl }),
+        body: JSON.stringify({ url: url }),
       });
       out = await res.json();
     } catch (e) {
@@ -427,8 +556,12 @@ const Recipes = (function () {
     if (!(recipe.ingredients || []).length && (r.ingredients || []).length) patch.ingredients = r.ingredients.map(parseIngredientLine);
     if (!(recipe.steps || []).length && (r.steps || []).length) patch.steps = r.steps;
     if (!recipe.time && r.time) patch.time = r.time;
+    if (!recipe.prep && r.prepTime) patch.prep = r.prepTime;
+    if (!recipe.cook && r.cookTime) patch.cook = r.cookTime;
     if (!recipe.servings && r.servings) patch.servings = r.servings;
-    if (!recipe.image && r.image) patch.image = r.image;
+    if (!recipe.site && r.siteName) patch.site = r.siteName;
+    if (!recipe.sourceUrl && (r.sourceUrl || url)) patch.sourceUrl = r.sourceUrl || url;
+    if (!recipe.image && safeHttps(r.image)) patch.image = safeHttps(r.image);
     if (!recipe.source && r.source) patch.source = r.source;
     if (!Object.keys(patch).length) return false;
     /* Arrays replace, they don't merge, so write the whole recipe. */
@@ -505,7 +638,15 @@ const Recipes = (function () {
 
     let ingredientsBody;
     if (ingredients.length) {
-      ingredientsBody = ingredientList(ingredients);
+      const ingHolder = h("div", null, ingredientList(ingredients, { factor: servingsNow(recipe).factor }));
+      ingredientsBody = h(
+        "div",
+        null,
+        servingsStepper(recipe, function (factor) {
+          ingHolder.replaceChildren(ingredientList(ingredients, { factor: factor }));
+        }),
+        ingHolder
+      );
     } else {
       ingredientsBody = h("p", { class: "muted tiny", text: "No ingredients listed yet." });
     }
@@ -513,7 +654,7 @@ const Recipes = (function () {
     const groceryBtn = buyCount
       ? h("button", { class: "btn btn-sm", type: "button" }, UI.icon("plus"), h("span", { text: "Grocery list" }))
       : null;
-    if (groceryBtn) groceryBtn.addEventListener("click", function () { addToGrocery(recipe); });
+    if (groceryBtn) groceryBtn.addEventListener("click", function () { addToGrocery(scaledCopy(recipe, servingsNow(recipe).factor)); });
 
     let stepsBody;
     if (steps.length) {
@@ -585,8 +726,8 @@ const Recipes = (function () {
     const sheetApi = UI.sheet({
       title: recipe.name || "Recipe",
       body: [
-        recipe.image
-          ? h("div", { class: "r-hero", style: { backgroundImage: "url(" + JSON.stringify(String(recipe.image)) + ")" }, role: "img", "aria-label": recipe.name || "" })
+        safeHttps(recipe.image)
+          ? h("div", { class: "r-hero", style: { backgroundImage: "url(" + JSON.stringify(safeHttps(recipe.image)) + ")" }, role: "img", "aria-label": recipe.name || "" })
           : null,
         sourceRow,
         sourceRow2,
@@ -648,7 +789,12 @@ const Recipes = (function () {
       "aside",
       { class: "cook-ings" },
       h("div", { class: "cook-ings-head", text: "Ingredients" }),
-      (recipe.ingredients || []).length ? ingredientList(recipe.ingredients, { big: true }) : h("p", { class: "muted", text: "No ingredients listed." })
+      (recipe.ingredients || []).length
+        ? ingredientList(recipe.ingredients, { big: true, factor: servingsNow(recipe).factor })
+        : h("p", { class: "muted", text: "No ingredients listed." }),
+      servingsNow(recipe).shown !== servingsNow(recipe).base
+        ? h("p", { class: "tiny muted", text: "Amounts for " + servingsNow(recipe).shown + " servings." })
+        : null
     );
     const ingToggle = h("button", { class: "btn btn-sm cook-ing-toggle", type: "button", "aria-expanded": "false" }, "Ingredients");
     ingToggle.addEventListener("click", function () {
@@ -838,9 +984,123 @@ const Recipes = (function () {
       });
     });
 
+    let findBtn = null;
+    if (canImport() && (!(recipe.ingredients || []).length || !(recipe.steps || []).length)) {
+      findBtn = h("button", { class: "btn btn-block", type: "button" }, UI.icon("search"), "Find it online");
+      findBtn.addEventListener("click", function () {
+        overflowApi.close();
+        hostSheetApi.close();
+        lookUp(recipe);
+      });
+    }
+
     const overflowApi = UI.sheet({
       title: recipe.name || "Recipe",
-      body: h("div", { class: "stack" }, editBtn, deleteBtn),
+      body: h("div", { class: "stack" }, findBtn, editBtn, deleteBtn),
+    });
+  }
+
+
+  /* ---------- search by name ----------
+
+     The hosted app looks the dish up and reads the top few recipe pages, so
+     each result already shows its site, time and photo. One tap brings the
+     real page in. */
+  function openSearchSheet(opts) {
+    opts = opts || {};
+    const input = h("input", {
+      class: "input",
+      type: "search",
+      placeholder: "cashew chicken",
+      value: opts.query || "",
+      data: { keep: "recipe-search" },
+    });
+    const results = h("div", { class: "stack" });
+    let sheetApi;
+
+    function run() {
+      const q = (input.value || "").trim();
+      if (q.length < 2) {
+        UI.toast("Type a dish name first.");
+        return;
+      }
+      results.replaceChildren(
+        h("div", { class: "thinking" }, h("div", { class: "spinner" }), h("span", { text: "Looking…" }))
+      );
+      fetch("/api/recipe-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ q: q }),
+      }).then(function (res) { return res.json(); }).then(function (out) {
+        const hits = ((out && out.ok && out.results) || []).filter(function (hit) { return hit && hit.sourceUrl; });
+        if (!hits.length) {
+          results.replaceChildren(h("p", { class: "muted", text: (out && out.error) || "Nothing matched. Try a shorter name, or paste a link." }));
+          return;
+        }
+        results.replaceChildren.apply(results, hits.map(function (hit) {
+          const photo = safeHttps(hit.image);
+          const bits = [hit.siteName || hostFrom(hit.sourceUrl), hit.time];
+          if (!hit.found) bits.push("only part of it");
+          const btn = h(
+            "button",
+            { class: "door", type: "button" },
+            photo
+              ? h("img", { class: "door-photo", src: photo, alt: "", referrerpolicy: "no-referrer" })
+              : h("div", { class: "door-mark" }, UI.icon("book")),
+            h(
+              "div",
+              { class: "door-main" },
+              h("div", { class: "door-title", text: hit.name || hostFrom(hit.sourceUrl) || "Recipe" }),
+              h("div", { class: "door-sub", text: bits.filter(Boolean).join(" · ") })
+            )
+          );
+          btn.addEventListener("click", function () {
+            if (opts.onPick) opts.onPick(hit, sheetApi);
+          });
+          return btn;
+        }));
+      }).catch(function () {
+        results.replaceChildren(h("p", { class: "muted", text: "Search didn't answer. Try again in a minute." }));
+      });
+    }
+
+    const go = h("button", { class: "btn btn-primary btn-block", type: "button" }, "Search");
+    go.addEventListener("click", run);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        run();
+      }
+    });
+    sheetApi = UI.sheet({
+      title: opts.title || "Find a recipe",
+      body: h("div", { class: "stack" }, field("Dish", input), go, results),
+    });
+    if (opts.auto && (opts.query || "").trim().length >= 2) run();
+    else if (window.matchMedia("(min-width: 900px)").matches) input.focus();
+  }
+
+  /* A recipe saved with only its name: look it up, and fill in what's
+     missing from the page they pick. What the family wrote stays. */
+  function lookUp(recipe) {
+    openSearchSheet({
+      query: recipe.name || "",
+      title: "Find " + (recipe.name || "this recipe"),
+      auto: !!(recipe.name && recipe.name.trim().length >= 2),
+      onPick: function (hit, sheetApi) {
+        sheetApi.setBody(
+          h("div", { class: "thinking" }, h("div", { class: "spinner" }), h("span", { text: "Reading the recipe…" }))
+        );
+        fillFromLink(byId(recipe.id) || recipe, hit.sourceUrl).then(function (ok) {
+          sheetApi.close();
+          if (ok) {
+            UI.toast("Brought it in.");
+            openSheet(recipe.id);
+          } else {
+            UI.toast("That page didn't share its recipe. Try another one.");
+          }
+        });
+      },
     });
   }
 
@@ -920,6 +1180,10 @@ const Recipes = (function () {
           sourceUrl: (urlInput.value || "").trim(),
           time: full ? (timeInput.value || "").trim() : "",
           servings: full ? (servingsInput.value || "").trim() : "",
+          /* Not on the form, but kept: the site, prep and cook times a link brought in. */
+          site: initial.site || "",
+          prep: initial.prep || "",
+          cook: initial.cook || "",
           tags: full ? selectedTags.slice() : [],
           ingredients: full ? splitLines(ingredientsArea.value).map(parseIngredientLine) : [],
           steps: full ? splitLines(stepsArea.value) : [],
@@ -1004,6 +1268,19 @@ const Recipes = (function () {
           function () { showLinkForm(""); }
         )
       );
+      if (canImport()) {
+        doors.appendChild(
+          doorBtn("search", "Search by name", "Look up a dish online and bring the recipe in.", function () {
+            openSearchSheet({
+              title: "Search by name",
+              onPick: function (hit, searchSheet) {
+                searchSheet.close();
+                handleImport(hit.sourceUrl);
+              },
+            });
+          })
+        );
+      }
       doors.appendChild(
         doorBtn("type", "Type it in", "Write it out yourself.", function () { showManualForm("full"); })
       );
@@ -1102,16 +1379,19 @@ const Recipes = (function () {
       const parsed = {
         name: r.name || "",
         emoji: guessEmoji(r.name || "", r.keywords || ""),
-        image: r.image || "",
+        image: safeHttps(r.image),
         source: r.source || "",
+        site: r.siteName || "",
         sourceUrl: r.sourceUrl || url,
         time: r.time || "",
+        prep: r.prepTime || "",
+        cook: r.cookTime || "",
         servings: r.servings || "",
         tags: guessTags(r),
         ingredients: ings,
         steps: r.steps || [],
       };
-      if (!r.found) UI.toast("That page didn't publish a recipe block. Fill in what's missing.");
+      if (!r.found) UI.toast(r.note || "That page didn't publish a recipe block. Fill in what's missing.");
       showReviewForm(parsed);
     }
 

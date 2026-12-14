@@ -80,7 +80,8 @@ editing the app and shipping it are the same act.
 | `POST /api/sensor` | the Surface's AcuRite reading |
 | `POST /api/assistant` | `{text, kind?}` asks Dashboard Bot. About 10 a minute per IP, no PIN. `kind: "cart"` also starts a cart build. Needs `GROK_WEBHOOK_URL` and `GROK_WEBHOOK_KEY` |
 | `GET /api/prices` | Meijer vs ALDI prices from `public/prices.json` (the nightly sweep; every push carries the latest) |
-| `POST /api/import` | `{url}` → the recipe on that page (schema.org Recipe block: name, photo, ingredients, steps, time, servings, author). Follows a Pinterest pin to its blog when it can. |
+| `POST /api/import` | `{url}` → the recipe on that page (schema.org Recipe first, then common blog markup): name, photo, ingredients, steps, prep/cook/total time, servings, author and site. Follows a Pinterest pin to its blog when the pin says where. Times out, caps the page size, and refuses local addresses. | 
+| `POST /api/recipe-search` | `{q}` → up to four recipes found for that name, each summarized (title, photo, site, time, counts) so one tap can import the real page. |
 | `GET /manifest.webmanifest` | so phones install it as an app |
 | `GET /sw.js`, `/icon-*.png` | the service worker (shows notifications, caches nothing) and home-screen icons |
 | `GET /api/push/key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` | a phone signs up for notifications as Chad or Kenzie |
