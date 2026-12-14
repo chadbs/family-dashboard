@@ -2,25 +2,23 @@
    For You — reminders, notes, the week ahead.
    ============================================================ */
 
-/* Eight tabs on a phone: a touch smaller so every label fits. */
-@media (max-width: 440px) {
-  .tabbar button { font-size: 0.62rem; letter-spacing: 0; gap: 2px; }
-  .tabbar button svg { width: 20px; height: 20px; }
-}
-.tabbar button { position: relative; }
 .tabbar button.has-badge::after {
   content: "";
   position: absolute;
-  top: 10px;
-  left: calc(50% + 7px);
+  top: 6px;
+  left: calc(50% + 8px);
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--tulip);
   box-shadow: 0 0 0 2px var(--surface);
+  z-index: 2;
 }
 @media (min-width: 900px) {
   .tabbar button.has-badge::after { top: 50%; left: auto; right: 12px; margin-top: -4px; }
+}
+@media (max-width: 899px) and (max-height: 460px) {
+  .tabbar button.has-badge::after { top: 8px; left: auto; right: 6px; }
 }
 
 .fy-pick { display: flex; flex-direction: column; gap: 10px; }

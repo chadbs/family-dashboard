@@ -1,7 +1,8 @@
 # The Solanyk House — the family app
 
-One web app for the whole household. On a phone it has tabs: **Today, For You,
-Meals, Recipes, House, Stars, Budget, Bible**.
+One web app for the whole household. On a phone the bar is **Today, For You,
+Meals, Stars**, and **More** — Recipes, House, Budget, and Bible. A wide
+screen keeps every section in the side rail.
 
 **For You** (`js/62-foryou.js`): each phone says once whether it is Chad's
 or Kenzie's, then gets its own reminders (one-off or repeating, for one
