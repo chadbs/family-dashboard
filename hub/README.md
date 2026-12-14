@@ -1,7 +1,14 @@
 # The Solanyk House — the family app
 
-One web app for the whole household. On a phone it has tabs: **Today, For You,
-Meals, Recipes, House, Stars, Budget, Bible**.
+One web app for the whole household, with eight tabs: **Today, For You,
+Meals, Recipes, House, Stars, Budget, Bible**. On a phone they don't all fit,
+so the bar is a floating liquid-glass pill with four tabs and **More**; More
+opens a glass sheet with the rest, a shortcut to the grocery list, and
+"Choose the tabs in the bar", which lets each phone pick its own four (kept
+in that phone's localStorage, default Today, For You, Meals, House). At
+900px and up (the wall, a laptop) it is the side rail with all eight. The
+glass look lives in `src/css/90-glass.css` and the bar in `src/js/99-boot.js`
+(`Nav`).
 
 **For You** (`js/62-foryou.js`): each phone says once whether it is Chad's
 or Kenzie's, then gets its own reminders (one-off or repeating, for one

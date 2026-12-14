@@ -211,15 +211,20 @@ a { color: var(--delft); text-underline-offset: 2px; }
 /* ---------- card ---------- */
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  /* Glass (css/90-glass.css sets the tokens); plain surface without it. */
+  background: var(--glass, var(--surface));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  border: 1px solid var(--glass-edge, var(--line));
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--glass-card-shadow, var(--shadow-card));
   overflow: hidden;
 }
 .card-pad { padding: 16px 16px; }
 .card-quiet {
-  background: transparent;
+  background: var(--glass-thin, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border: 1px solid var(--line);
   box-shadow: none;
 }
@@ -871,8 +876,11 @@ a { color: var(--delft); text-underline-offset: 2px; }
   gap: 7px;
   padding: 14px;
   border-radius: var(--r);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid var(--glass-edge, var(--line));
+  background: var(--glass, var(--surface));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  box-shadow: var(--glass-card-shadow, none);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
@@ -969,8 +977,11 @@ a { color: var(--delft); text-underline-offset: 2px; }
   gap: 13px;
   padding: 15px 15px;
   border-radius: var(--r);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid var(--glass-edge, var(--line));
+  background: var(--glass, var(--surface));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  box-shadow: var(--glass-card-shadow, none);
   text-align: left;
   cursor: pointer;
   color: inherit;
@@ -1090,7 +1101,7 @@ a { color: var(--delft); text-underline-offset: 2px; }
 
 /* ---------- cleaning editor ---------- */
 
-.dayblock { border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.dayblock { border-radius: var(--r); border: 1px solid var(--glass-edge, var(--line)); background: var(--glass, var(--surface)); -webkit-backdrop-filter: var(--glass-blur, none); backdrop-filter: var(--glass-blur, none); box-shadow: var(--glass-card-shadow, none); overflow: hidden; }
 .dayblock[data-open="true"] { border-color: var(--line-2); }
 .dayblock-head {
   display: flex;

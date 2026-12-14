@@ -1166,6 +1166,12 @@ const Family = (function () {
     if (!btn) return;
     const n = unseenNotes(onDisplay() ? null : Me.get()).length;
     btn.classList.toggle("has-badge", n > 0);
+    /* On a phone where For You lives under More, the dot rides on More. */
+    const more = document.querySelector(".tabbar button[data-more]");
+    if (more) {
+      const hidden = typeof Nav !== "undefined" && !Nav.inBar("foryou");
+      more.classList.toggle("has-badge", n > 0 && hidden);
+    }
   }
 
   return { render: render, todayCard: todayCard, badge: badge, editReminder: editReminder, tripBar: tripBar, open: open, activeTrip: activeTrip };

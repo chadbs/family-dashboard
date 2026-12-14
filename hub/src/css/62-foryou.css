@@ -2,11 +2,8 @@
    For You — reminders, notes, the week ahead.
    ============================================================ */
 
-/* Eight tabs on a phone: a touch smaller so every label fits. */
-@media (max-width: 440px) {
-  .tabbar button { font-size: 0.62rem; letter-spacing: 0; gap: 2px; }
-  .tabbar button svg { width: 20px; height: 20px; }
-}
+/* The phone bar holds five buttons now (see css/90-glass.css), so the
+   labels keep their normal size. */
 .tabbar button { position: relative; }
 .tabbar button.has-badge::after {
   content: "";

@@ -229,15 +229,20 @@ a { color: var(--delft); text-underline-offset: 2px; }
 /* ---------- card ---------- */
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  /* Glass (css/90-glass.css sets the tokens); plain surface without it. */
+  background: var(--glass, var(--surface));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  border: 1px solid var(--glass-edge, var(--line));
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--glass-card-shadow, var(--shadow-card));
   overflow: hidden;
 }
 .card-pad { padding: 16px 16px; }
 .card-quiet {
-  background: transparent;
+  background: var(--glass-thin, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border: 1px solid var(--line);
   box-shadow: none;
 }
@@ -889,8 +894,11 @@ a { color: var(--delft); text-underline-offset: 2px; }
   gap: 7px;
   padding: 14px;
   border-radius: var(--r);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid var(--glass-edge, var(--line));
+  background: var(--glass, var(--surface));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  box-shadow: var(--glass-card-shadow, none);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
@@ -987,8 +995,11 @@ a { color: var(--delft); text-underline-offset: 2px; }
   gap: 13px;
   padding: 15px 15px;
   border-radius: var(--r);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid var(--glass-edge, var(--line));
+  background: var(--glass, var(--surface));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  box-shadow: var(--glass-card-shadow, none);
   text-align: left;
   cursor: pointer;
   color: inherit;
@@ -1108,7 +1119,7 @@ a { color: var(--delft); text-underline-offset: 2px; }
 
 /* ---------- cleaning editor ---------- */
 
-.dayblock { border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.dayblock { border-radius: var(--r); border: 1px solid var(--glass-edge, var(--line)); background: var(--glass, var(--surface)); -webkit-backdrop-filter: var(--glass-blur, none); backdrop-filter: var(--glass-blur, none); box-shadow: var(--glass-card-shadow, none); overflow: hidden; }
 .dayblock[data-open="true"] { border-color: var(--line-2); }
 .dayblock-head {
   display: flex;
@@ -2050,11 +2061,6 @@ body.display-mode .ask-pantry {
   .pk-finale, .pk-fin-actions, .pk-q-teach, .pk-q-answer.is-wrong, .pk-kid-face { animation: none; }
 }
 
-/* Six tabs; drop the tracking so the labels still fit on a phone. */
-@media (max-width: 899px) {
-  .tabbar button { font-size: 0.64rem; letter-spacing: 0; }
-}
-
 @media (max-width: 380px) {
   .pk-hero { gap: 12px; padding: 12px; }
   .pk-hero-name { font-size: 1.2rem; }
@@ -2241,11 +2247,8 @@ body.display-mode .chore-tile { min-height: 150px; }
    For You — reminders, notes, the week ahead.
    ============================================================ */
 
-/* Eight tabs on a phone: a touch smaller so every label fits. */
-@media (max-width: 440px) {
-  .tabbar button { font-size: 0.62rem; letter-spacing: 0; gap: 2px; }
-  .tabbar button svg { width: 20px; height: 20px; }
-}
+/* The phone bar holds five buttons now (see css/90-glass.css), so the
+   labels keep their normal size. */
 .tabbar button { position: relative; }
 .tabbar button.has-badge::after {
   content: "";
@@ -2643,6 +2646,466 @@ body.display-mode .chore-tile { min-height: 150px; }
 @media (prefers-reduced-motion: reduce) {
   .love-scrim, .love-card { animation: none; }
   .love-glyph { display: none; }
+}
+
+
+/* ==== css/90-glass.css ==== */
+/* ============================================================
+   Liquid glass.
+
+   The same Delft-porcelain palette, now seen through glass: a soft
+   wash of the house colors behind everything, frosted cards and sheets
+   floating over it, and on a phone a floating glass tab bar with a lens
+   that slides to the open tab.
+
+   Every color is still a token from styles.css (mixed with
+   transparency, never a new hex), both themes work, and anyone who
+   asks their phone for less transparency gets solid surfaces back.
+
+   Loaded last, so it restyles the earlier rules rather than editing
+   them; without this file the screens fall back to plain porcelain.
+   ============================================================ */
+
+:root {
+  --glass: color-mix(in srgb, var(--surface) 58%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 78%, transparent);
+  --glass-thin: color-mix(in srgb, var(--surface) 38%, transparent);
+  --glass-edge: color-mix(in srgb, var(--surface) 75%, transparent);
+  --glass-hi: color-mix(in srgb, var(--surface) 95%, transparent);
+  --glass-lo: color-mix(in srgb, var(--ink) 6%, transparent);
+  --glass-blur: blur(22px) saturate(175%);
+  --glass-blur-heavy: blur(30px) saturate(190%);
+  --glass-shadow: 0 12px 32px -16px color-mix(in srgb, var(--delft-ink) 38%, transparent),
+    0 2px 6px -3px color-mix(in srgb, var(--ink) 14%, transparent);
+  --glass-float: 0 18px 44px -14px color-mix(in srgb, var(--delft-ink) 45%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--ink) 18%, transparent);
+  --wash-a: color-mix(in srgb, var(--delft) 24%, transparent);
+  --wash-b: color-mix(in srgb, var(--tulip) 13%, transparent);
+  --wash-c: color-mix(in srgb, var(--leaf) 17%, transparent);
+  --wash-d: color-mix(in srgb, var(--amber) 14%, transparent);
+  --glass-card-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), var(--glass-shadow);
+  --pill: 30px;
+}
+
+/* Dark glass: smoky, with a faint light edge instead of a white one. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass: color-mix(in srgb, var(--surface) 55%, transparent);
+    --glass-strong: color-mix(in srgb, var(--surface) 80%, transparent);
+    --glass-thin: color-mix(in srgb, var(--surface) 35%, transparent);
+    --glass-edge: color-mix(in srgb, var(--ink) 13%, transparent);
+    --glass-hi: color-mix(in srgb, var(--ink) 20%, transparent);
+    --glass-lo: color-mix(in srgb, var(--ground) 40%, transparent);
+    --glass-shadow: 0 12px 32px -16px color-mix(in srgb, var(--ground) 90%, transparent),
+      0 2px 6px -3px color-mix(in srgb, var(--ground) 60%, transparent);
+    --glass-float: 0 18px 44px -12px color-mix(in srgb, var(--ground) 95%, transparent),
+      0 4px 12px -4px color-mix(in srgb, var(--ground) 70%, transparent);
+    --wash-a: color-mix(in srgb, var(--delft) 22%, transparent);
+    --wash-b: color-mix(in srgb, var(--tulip) 11%, transparent);
+    --wash-c: color-mix(in srgb, var(--leaf) 12%, transparent);
+    --wash-d: color-mix(in srgb, var(--amber) 10%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --glass: color-mix(in srgb, var(--surface) 55%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 80%, transparent);
+  --glass-thin: color-mix(in srgb, var(--surface) 35%, transparent);
+  --glass-edge: color-mix(in srgb, var(--ink) 13%, transparent);
+  --glass-hi: color-mix(in srgb, var(--ink) 20%, transparent);
+  --glass-lo: color-mix(in srgb, var(--ground) 40%, transparent);
+  --glass-shadow: 0 12px 32px -16px color-mix(in srgb, var(--ground) 90%, transparent),
+    0 2px 6px -3px color-mix(in srgb, var(--ground) 60%, transparent);
+  --glass-float: 0 18px 44px -12px color-mix(in srgb, var(--ground) 95%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--ground) 70%, transparent);
+  --wash-a: color-mix(in srgb, var(--delft) 22%, transparent);
+  --wash-b: color-mix(in srgb, var(--tulip) 11%, transparent);
+  --wash-c: color-mix(in srgb, var(--leaf) 12%, transparent);
+  --wash-d: color-mix(in srgb, var(--amber) 10%, transparent);
+}
+
+/* ---------- the wash behind the glass ----------
+   A fixed layer, not background-attachment: fixed (iOS ignores that).
+   It never animates, so the always-on wall spends nothing on it. */
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(55% 40% at 8% 4%, var(--wash-a), transparent 72%),
+    radial-gradient(45% 35% at 96% 14%, var(--wash-b), transparent 70%),
+    radial-gradient(60% 40% at 88% 96%, var(--wash-c), transparent 72%),
+    radial-gradient(50% 38% at 4% 72%, var(--wash-d), transparent 70%),
+    var(--ground);
+}
+
+/* ---------- glass surfaces ----------
+   .card, .rcard, .door and .dayblock read these tokens in styles.css
+   itself (with plain fallbacks), so a module that tints its own card,
+   like the amber For You card or the morning word, still wins. */
+
+/* Rows inside a glass card: a lighter hairline, so the card reads as one
+   pane rather than a stack of boxes. */
+.card .rows > * + *,
+.rows.card > * + * { border-top-color: color-mix(in srgb, var(--line) 70%, transparent); }
+.row:hover,
+.check:hover { background: color-mix(in srgb, var(--surface) 45%, transparent); }
+
+.fchip,
+.segmented button[aria-pressed="true"] {
+  background: var(--glass-strong);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 1px 3px -1px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+/* Buttons: a little light along the top edge, and a press that gives. */
+.btn {
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  transition: transform 0.16s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.16s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 40%, transparent),
+    0 6px 16px -8px color-mix(in srgb, var(--delft) 70%, transparent);
+}
+
+/* Dashboard Bot's button: Delft glass. */
+.ask-pantry {
+  background: color-mix(in srgb, var(--delft) 84%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 38%, transparent), var(--glass-float);
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.ask-pantry:active { transform: scale(0.95); }
+
+/* ---------- sheets ---------- */
+
+.scrim { background: color-mix(in srgb, var(--ground) 30%, color-mix(in srgb, var(--ink) 38%, transparent)); }
+.sheet {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  backdrop-filter: var(--glass-blur-heavy);
+  border: 1px solid var(--glass-edge);
+  border-bottom: 0;
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-sheet);
+  animation: glass-rise 0.42s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.sheet-head { border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent); }
+.sheet-foot {
+  background: transparent;
+  border-top-color: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.sheet-grip { background: color-mix(in srgb, var(--ink-3) 55%, transparent); }
+@keyframes glass-rise { from { transform: translateY(40px); } }
+@media (min-width: 900px) {
+  .sheet { border-bottom: 1px solid var(--glass-edge); }
+}
+
+.toast {
+  background: color-mix(in srgb, var(--ink) 82%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ground) 25%, transparent), var(--glass-float);
+}
+
+/* A new screen settles in from below. Transform only: opacity would cut
+   the glass cards off from what they blur for the length of the move. */
+.view-enter { animation: view-in 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes view-in { from { transform: translateY(10px) scale(0.995); } }
+
+/* ============================================================
+   Phones: the floating glass bar.
+   ============================================================ */
+
+@media (max-width: 899px) {
+  :root { --tabbar: 62px; }
+
+  .tabbar {
+    left: 50%;
+    right: auto;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: min(500px, calc(100% - 24px));
+    height: var(--tabbar);
+    padding: 5px;
+    gap: 2px;
+    transform: translateX(-50%);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--pill);
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur-heavy);
+    backdrop-filter: var(--glass-blur-heavy);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), var(--glass-float);
+  }
+
+  .tabbar .tab-extra { display: none; }
+
+  .tabbar button {
+    position: relative;
+    z-index: 1;
+    border-radius: calc(var(--pill) - 5px);
+    font-size: 0.66rem;
+    letter-spacing: 0.01em;
+    gap: 2px;
+    color: var(--ink-2);
+    min-width: 0;
+  }
+  .tabbar button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 2px;
+  }
+  .tabbar button svg {
+    width: 22px;
+    height: 22px;
+    transition: transform 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .tabbar button:active svg { transform: scale(0.84); }
+  .tabbar button[aria-current="page"] { color: var(--delft-ink); }
+  .tabbar button[aria-current="page"] svg { transform: translateY(-1px) scale(1.06); stroke-width: 2.2; }
+
+  /* The lens: a drop of clearer glass that slides to the open tab, with
+     a little overshoot so it feels like liquid rather than a box. */
+  .tab-lens {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    width: var(--lens-w, 0px);
+    transform: translateX(var(--lens-x, 0px));
+    border-radius: calc(var(--pill) - 5px);
+    background:
+      radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--surface) 70%, transparent), transparent 70%),
+      color-mix(in srgb, var(--delft) 14%, var(--glass-strong));
+    box-shadow:
+      inset 0 1px 0 var(--glass-hi),
+      inset 0 0 0 1px color-mix(in srgb, var(--delft) 16%, transparent),
+      0 6px 16px -8px color-mix(in srgb, var(--delft) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tabbar.lens-on .tab-lens {
+    opacity: 1;
+    transition: transform 0.5s cubic-bezier(0.34, 1.45, 0.52, 1), width 0.5s cubic-bezier(0.34, 1.45, 0.52, 1);
+  }
+
+  /* The For You dot sits on the icon's shoulder. */
+  .tabbar button.has-badge::after {
+    top: 7px;
+    left: calc(50% + 8px);
+    box-shadow: 0 0 0 2px var(--glass-strong);
+  }
+
+  /* Room under the last card for the floating bar and the home indicator. */
+  .view { padding-bottom: calc(var(--tabbar) + 36px + env(safe-area-inset-bottom, 0px)); }
+  .toasts { bottom: calc(var(--tabbar) + 24px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Installed to the home screen, the page runs under the notch: frost
+     the strip behind the clock so scrolled cards blur out under it. */
+  body:not(.display-mode)::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 39;
+    pointer-events: none;
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+
+@media (max-width: 380px) {
+  .tabbar button { font-size: 0.62rem; }
+  .tabbar button svg { width: 20px; height: 20px; }
+}
+
+/* Landscape phone: a slimmer pill, icon beside label. */
+@media (max-width: 899px) and (max-height: 460px) {
+  :root { --tabbar: 48px; }
+  .tabbar { width: min(620px, calc(100% - 24px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .tabbar button { font-size: 0.72rem; }
+  .tabbar button svg { width: 18px; height: 18px; }
+}
+
+/* ============================================================
+   900px and up (the wall, a laptop): a glass side rail.
+   Every tab is here; More is a phone thing.
+   ============================================================ */
+
+@media (min-width: 900px) {
+  .tabbar .tab-more,
+  .tab-lens { display: none; }
+
+  .tabbar {
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur-heavy);
+    backdrop-filter: var(--glass-blur-heavy);
+    border-right: 1px solid var(--glass-edge);
+    box-shadow: inset -1px 0 0 var(--glass-hi);
+  }
+  .tabbar button {
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .tabbar button:hover { background: var(--glass-thin); }
+  .tabbar button:active { transform: scale(0.97); }
+  .tabbar button[aria-current="page"] {
+    background:
+      radial-gradient(120% 120% at 30% 0%, color-mix(in srgb, var(--surface) 65%, transparent), transparent 70%),
+      color-mix(in srgb, var(--delft) 16%, var(--glass-strong));
+    color: var(--delft-ink);
+    box-shadow:
+      inset 0 1px 0 var(--glass-hi),
+      inset 0 0 0 1px color-mix(in srgb, var(--delft) 18%, transparent),
+      0 6px 16px -10px color-mix(in srgb, var(--delft) 60%, transparent);
+  }
+}
+
+/* The wall's clock bar: glass too. */
+.wallbar {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  backdrop-filter: var(--glass-blur-heavy);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: inset 0 -1px 0 var(--glass-lo), 0 8px 24px -18px color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+/* ============================================================
+   More: the sheet with the rest of the tabs.
+   ============================================================ */
+
+.more-body { display: flex; flex-direction: column; gap: 14px; }
+
+.more-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.more-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 118px;
+  padding: 14px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 22px;
+  background: var(--glass);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.more-tile:active { transform: scale(0.96); }
+.more-tile[aria-current="page"] {
+  border-color: color-mix(in srgb, var(--delft) 35%, transparent);
+}
+
+.more-orb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 15px;
+  color: var(--tone, var(--delft));
+  background:
+    radial-gradient(120% 90% at 30% 0%, color-mix(in srgb, var(--surface) 75%, transparent), transparent 65%),
+    color-mix(in srgb, var(--tone, var(--delft)) 18%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--delft)) 20%, transparent);
+}
+.more-orb svg { width: 22px; height: 22px; }
+.more-name { font-weight: 650; font-size: 1rem; }
+.more-hint { font-size: 0.8rem; color: var(--ink-2); line-height: 1.3; }
+.more-tile.has-badge::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tulip);
+}
+
+.tone-delft { --tone: var(--delft); }
+.tone-tulip { --tone: var(--tulip); }
+.tone-leaf { --tone: var(--leaf); }
+.tone-amber { --tone: var(--amber); }
+
+.more-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 18px;
+  background: var(--glass-thin);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  color: var(--ink);
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.more-row svg { width: 20px; height: 20px; color: var(--delft); flex-shrink: 0; }
+.more-row svg:last-child { color: var(--ink-3); width: 18px; height: 18px; }
+.more-row-text { flex: 1; }
+.more-row:active { background: var(--glass); }
+
+.pin-row .pin-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  color: var(--tone, var(--delft));
+  background: color-mix(in srgb, var(--tone, var(--delft)) 15%, transparent);
+  flex-shrink: 0;
+}
+.pin-row .pin-icon svg { width: 18px; height: 18px; }
+.pin-row.pin-full { opacity: 0.55; }
+
+/* ============================================================
+   Fallbacks.
+   ============================================================ */
+
+/* Asked for less transparency (iOS: Reduce Transparency): solid panes.
+   Done with the tokens, so a module's own tinted card keeps its tint. */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="dark"],
+  :root:not([data-theme="light"]) {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+    --glass-thin: var(--surface-2);
+    --glass-blur: none;
+    --glass-blur-heavy: none;
+  }
+  body::before { background: var(--ground); }
+}
+
+/* A browser without backdrop-filter: nearly solid glass so text stays sharp. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme="dark"],
+  :root:not([data-theme="light"]) {
+    --glass: var(--glass-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar.lens-on .tab-lens { transition: none; }
+  .view-enter, .sheet { animation: none; }
 }
 </style>
 </head>
@@ -6942,6 +7405,8 @@ const ICON_PATHS = {
   type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
   refresh:
     '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  sliders: '<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="18" r="2.2"/>',
   dots: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
   cross: '<line x1="12" y1="3" x2="12" y2="21"/><line x1="6" y1="9" x2="18" y2="9"/>',
   sound: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
@@ -7252,6 +7717,7 @@ const Router = (function () {
   let current = "today";
   let host = null;
   let pending = false;
+  let entering = false;
 
   function on(name, render) {
     routes[name] = render;
@@ -7301,6 +7767,13 @@ const Router = (function () {
         UI.empty("alert", "Something in this screen broke. Switching tabs and back usually clears it.")
       );
     }
+    /* A new screen eases in; an ordinary repaint (a store change) does not,
+       or every tick of a chore would make the page jump. Transform only:
+       opacity would cut the glass cards off from the background they blur. */
+    if (entering) {
+      entering = false;
+      view.classList.add("view-enter");
+    }
     host.replaceChildren(view);
     restoreFocus(snap);
     if (scroll) window.scrollTo(0, scroll);
@@ -7308,6 +7781,9 @@ const Router = (function () {
       if (b.dataset.route === current) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
+    /* The phone bar keeps four tabs and a More button; it decides which
+       button lights up and where its glass lens slides. */
+    if (typeof Nav !== "undefined") Nav.sync(current);
   }
 
   /* A repaint rides requestAnimationFrame so several store writes in a row
@@ -7335,7 +7811,10 @@ const Router = (function () {
       if (!routes[name]) return;
       const changed = current !== name;
       current = name;
-      if (changed) window.scrollTo(0, 0);
+      if (changed) {
+        window.scrollTo(0, 0);
+        entering = true;
+      }
       paint();
     },
     current: function () {
@@ -18315,6 +18794,12 @@ const Family = (function () {
     if (!btn) return;
     const n = unseenNotes(onDisplay() ? null : Me.get()).length;
     btn.classList.toggle("has-badge", n > 0);
+    /* On a phone where For You lives under More, the dot rides on More. */
+    const more = document.querySelector(".tabbar button[data-more]");
+    if (more) {
+      const hidden = typeof Nav !== "undefined" && !Nav.inBar("foryou");
+      more.classList.toggle("has-badge", n > 0 && hidden);
+    }
   }
 
   return { render: render, todayCard: todayCard, badge: badge, editReminder: editReminder, tripBar: tripBar, open: open, activeTrip: activeTrip };
@@ -19413,39 +19898,364 @@ const Love = (function () {
    ============================================================ */
 
 const TABS = [
-  { route: "today", label: "Today", icon: "sun" },
-  { route: "foryou", label: "For You", icon: "bell" },
-  { route: "meals", label: "Meals", icon: "pot" },
-  { route: "recipes", label: "Recipes", icon: "book" },
-  { route: "house", label: "House", icon: "home" },
-  { route: "rewards", label: "Stars", icon: "star" },
-  { route: "budget", label: "Budget", icon: "wallet" },
-  { route: "bible", label: "Bible", icon: "cross" },
+  { route: "today", label: "Today", icon: "sun", hint: "The day at a glance", tone: "delft" },
+  { route: "foryou", label: "For You", icon: "bell", hint: "Reminders, notes and the week", tone: "tulip" },
+  { route: "meals", label: "Meals", icon: "pot", hint: "Dinners and the grocery list", tone: "leaf" },
+  { route: "recipes", label: "Recipes", icon: "book", hint: "Every recipe we keep", tone: "amber" },
+  { route: "house", label: "House", icon: "home", hint: "Cleaning, jobs and projects", tone: "delft" },
+  { route: "rewards", label: "Stars", icon: "star", hint: "The girls' chores and the shop", tone: "amber" },
+  { route: "budget", label: "Budget", icon: "wallet", hint: "This month against the plan", tone: "leaf" },
+  { route: "bible", label: "Bible", icon: "cross", hint: "Games and pictures for the girls", tone: "tulip" },
 ];
 
-function buildTabBar() {
-  const bar = document.getElementById("tabbar");
-  bar.textContent = "";
-  bar.appendChild(UI.h("div", { class: "brand", text: "The Solanyk House" }));
-  TABS.forEach(function (t) {
-    bar.appendChild(
-      UI.h(
-        "button",
-        {
-          type: "button",
-          data: { route: t.route },
-          on: {
-            click: function () {
-              Router.go(t.route);
+/* ============================================================
+   Nav — the tab bar.
+
+   Eight tabs never fit across a phone. On a phone the bar is a floating
+   glass pill with four tabs and More; More opens a glass sheet with the
+   rest, plus a way to choose which four ride in the bar on this phone.
+   At 900px and up (the wall, a laptop) it is the side rail with every
+   tab, exactly as before. Every tab button is always in the DOM, so the
+   rail, Family.open and the For You dot need no special cases; CSS hides
+   the ones that live under More on a phone.
+
+   The choice of four is per phone and kept in localStorage, never in the
+   shared store: Chad's bar and Kenzie's bar can differ.
+   ============================================================ */
+
+const Nav = (function () {
+  const KEY = "solanyk.nav.pins";
+  const MAX = 4;
+  const DEFAULT = ["today", "foryou", "meals", "house"];
+  let lens = null;
+  let moreBtn = null;
+  let current = null;
+  let sheet = null;
+
+  function known(route) {
+    return TABS.some(function (t) {
+      return t.route === route;
+    });
+  }
+
+  function tab(route) {
+    return TABS.find(function (t) {
+      return t.route === route;
+    });
+  }
+
+  /* Pinned tabs, always in TABS order so the bar never shuffles. */
+  function pins() {
+    let list = null;
+    try {
+      list = JSON.parse(localStorage.getItem(KEY) || "null");
+    } catch (e) {
+      list = null;
+    }
+    if (!Array.isArray(list)) list = DEFAULT;
+    list = list.filter(known);
+    if (!list.length) list = DEFAULT;
+    return TABS.map(function (t) {
+      return t.route;
+    })
+      .filter(function (r) {
+        return list.indexOf(r) >= 0;
+      })
+      .slice(0, MAX);
+  }
+
+  function savePins(list) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list));
+    } catch (e) {
+      /* private mode: the choice lasts for this visit only */
+    }
+    build();
+    sync(current);
+    if (typeof Family !== "undefined" && Family.badge) Family.badge();
+  }
+
+  function inBar(route) {
+    return pins().indexOf(route) >= 0;
+  }
+
+  function overflow() {
+    const p = pins();
+    return TABS.filter(function (t) {
+      return p.indexOf(t.route) < 0;
+    });
+  }
+
+  function go(route) {
+    if (sheet) sheet.close();
+    Router.go(route);
+  }
+
+  function build() {
+    const bar = document.getElementById("tabbar");
+    if (!bar) return;
+    const p = pins();
+    bar.textContent = "";
+    bar.classList.remove("lens-on");
+    bar.appendChild(UI.h("div", { class: "brand", text: "The Solanyk House" }));
+    lens = UI.h("div", { class: "tab-lens", "aria-hidden": "true" });
+    bar.appendChild(lens);
+    TABS.forEach(function (t) {
+      bar.appendChild(
+        UI.h(
+          "button",
+          {
+            type: "button",
+            class: p.indexOf(t.route) >= 0 ? "tab" : "tab tab-extra",
+            data: { route: t.route },
+            on: {
+              click: function () {
+                go(t.route);
+              },
             },
           },
+          UI.icon(t.icon),
+          UI.h("span", { text: t.label })
+        )
+      );
+    });
+    moreBtn = UI.h(
+      "button",
+      {
+        type: "button",
+        class: "tab tab-more",
+        data: { more: "1" },
+        "aria-haspopup": "dialog",
+        on: { click: openMore },
+      },
+      UI.icon("grid"),
+      UI.h("span", { text: "More" })
+    );
+    bar.appendChild(moreBtn);
+  }
+
+  function phone() {
+    return !window.matchMedia || window.matchMedia("(max-width: 899px)").matches;
+  }
+
+  /* Light the right button and slide the lens under it. A tab that lives
+     under More lights More, which borrows that tab's icon and name so the
+     bar always says where you are. */
+  function sync(route) {
+    if (route) current = route;
+    const bar = document.getElementById("tabbar");
+    if (!bar || !moreBtn) return;
+    const t = tab(current);
+    const under = !!t && !inBar(current);
+    moreBtn.replaceChildren(
+      UI.icon(under ? t.icon : "grid"),
+      UI.h("span", { text: under ? t.label : "More" })
+    );
+    if (under) moreBtn.setAttribute("aria-current", "page");
+    else moreBtn.removeAttribute("aria-current");
+    moreBtn.setAttribute("aria-label", under ? t.label + ", more tabs" : "More tabs");
+
+    if (!lens || !phone()) return;
+    const target = under ? moreBtn : bar.querySelector('.tab[data-route="' + current + '"]');
+    if (!target || !target.offsetWidth) return;
+    bar.style.setProperty("--lens-x", target.offsetLeft + "px");
+    bar.style.setProperty("--lens-w", target.offsetWidth + "px");
+    /* The first placement jumps; every one after it glides. */
+    if (!bar.classList.contains("lens-on")) {
+      requestAnimationFrame(function () {
+        bar.classList.add("lens-on");
+      });
+    }
+  }
+
+  function tile(t) {
+    const here = t.route === current;
+    const badge = t.route === "foryou" && moreBtn && moreBtn.classList.contains("has-badge");
+    return UI.h(
+      "button",
+      {
+        type: "button",
+        class: "more-tile tone-" + t.tone + (badge ? " has-badge" : ""),
+        "aria-current": here ? "page" : null,
+        on: {
+          click: function () {
+            go(t.route);
+          },
         },
-        UI.icon(t.icon),
-        UI.h("span", { text: t.label })
+      },
+      UI.h("span", { class: "more-orb" }, UI.icon(t.icon)),
+      UI.h("span", { class: "more-name", text: t.label }),
+      UI.h("span", { class: "more-hint", text: t.hint })
+    );
+  }
+
+  function moreBody() {
+    const rest = overflow();
+    const grid = UI.h("div", { class: "more-grid" });
+    rest.forEach(function (t) {
+      grid.appendChild(tile(t));
+    });
+    const list = [grid];
+    /* The grocery list is the thing most often opened in a hurry. */
+    list.push(
+        UI.h(
+          "button",
+          {
+            type: "button",
+            class: "more-row",
+            on: {
+              click: function () {
+                if (sheet) sheet.close();
+                if (typeof Family !== "undefined" && Family.open) Family.open("grocery");
+                else Router.go("meals");
+              },
+            },
+          },
+          UI.icon("cart"),
+          UI.h("span", { class: "more-row-text", text: "Grocery list" }),
+          UI.icon("chevron")
+        )
+    );
+    list.push(
+      UI.h(
+        "button",
+        { type: "button", class: "more-row", on: { click: showEditor } },
+        UI.icon("sliders"),
+        UI.h("span", { class: "more-row-text", text: "Choose the tabs in the bar" }),
+        UI.icon("chevron")
       )
     );
-  });
-}
+    return UI.h("div", { class: "more-body" }, ...list);
+  }
+
+  function editorBody() {
+    const p = pins();
+    const rows = UI.h("div", { class: "card rows pin-list" });
+    TABS.forEach(function (t) {
+      const on = p.indexOf(t.route) >= 0;
+      const full = !on && p.length >= MAX;
+      rows.appendChild(
+        UI.h(
+          "button",
+          {
+            type: "button",
+            class: "check pin-row" + (full ? " pin-full" : ""),
+            "aria-pressed": on ? "true" : "false",
+            on: {
+              click: function () {
+                let next = pins();
+                if (next.indexOf(t.route) >= 0) {
+                  if (next.length <= 1) {
+                    UI.toast("Keep at least one tab in the bar");
+                    return;
+                  }
+                  next = next.filter(function (r) {
+                    return r !== t.route;
+                  });
+                } else {
+                  if (next.length >= MAX) {
+                    UI.toast("Four fit in the bar. Take one out first.");
+                    return;
+                  }
+                  next = next.concat([t.route]);
+                }
+                savePins(next);
+                if (sheet) sheet.setBody(editorBody());
+              },
+            },
+          },
+          UI.h("span", { class: "box" }, UI.icon("check")),
+          UI.h("span", { class: "pin-icon tone-" + t.tone }, UI.icon(t.icon)),
+          UI.h("span", { class: "check-text", text: t.label })
+        )
+      );
+    });
+    return UI.h(
+      "div",
+      { class: "more-body" },
+      UI.h("p", {
+        class: "muted tiny",
+        text: "Pick up to four for the bar on this phone. The rest wait under More. Other phones keep their own.",
+      }),
+      rows,
+      UI.h(
+        "div",
+        { class: "btn-row" },
+        UI.h(
+          "button",
+          {
+            type: "button",
+            class: "btn",
+            on: {
+              click: function () {
+                savePins(DEFAULT.slice());
+                if (sheet) sheet.setBody(editorBody());
+              },
+            },
+          },
+          "Reset"
+        ),
+        UI.h(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-primary",
+            on: {
+              click: function () {
+                if (!sheet) return;
+                retitle("More");
+                sheet.setBody(moreBody());
+              },
+            },
+          },
+          "Done"
+        )
+      )
+    );
+  }
+
+  function retitle(text) {
+    const h2 = sheet && sheet.el && sheet.el.querySelector(".sheet-head h2");
+    if (h2) h2.textContent = text;
+  }
+
+  function showEditor() {
+    if (!sheet) return;
+    retitle("Tabs in the bar");
+    sheet.setBody(editorBody());
+  }
+
+  function openMore() {
+    if (sheet) return;
+    sheet = UI.sheet({
+      title: "More",
+      body: moreBody(),
+      onClose: function () {
+        sheet = null;
+      },
+    });
+    if (sheet && sheet.el) sheet.el.classList.add("sheet-more");
+  }
+
+  function start() {
+    build();
+    let t = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        sync(current);
+      }, 80);
+    });
+    /* Web fonts change the label widths after first paint. */
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        sync(current);
+      });
+    }
+  }
+
+  return { start: start, sync: sync, inBar: inBar, pins: pins };
+})();
 
 /* Date-keyed documents are fields, not documents, so they only grow. Trim
    them once per session to keep the store small and the app quick. */
@@ -19501,7 +20311,7 @@ function watchMidnight() {
 }
 
 async function boot() {
-  buildTabBar();
+  Nav.start();
   /* Dashboard Bot sits on every screen. The sheet reads docs.assistant,
      which the existing poll already refreshes. */
   if (typeof Assistant !== "undefined") Assistant.mount();

@@ -806,6 +806,8 @@ const ICON_PATHS = {
   type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
   refresh:
     '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  sliders: '<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="18" r="2.2"/>',
   dots: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
   cross: '<line x1="12" y1="3" x2="12" y2="21"/><line x1="6" y1="9" x2="18" y2="9"/>',
   sound: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
@@ -1116,6 +1118,7 @@ const Router = (function () {
   let current = "today";
   let host = null;
   let pending = false;
+  let entering = false;
 
   function on(name, render) {
     routes[name] = render;
@@ -1165,6 +1168,13 @@ const Router = (function () {
         UI.empty("alert", "Something in this screen broke. Switching tabs and back usually clears it.")
       );
     }
+    /* A new screen eases in; an ordinary repaint (a store change) does not,
+       or every tick of a chore would make the page jump. Transform only:
+       opacity would cut the glass cards off from the background they blur. */
+    if (entering) {
+      entering = false;
+      view.classList.add("view-enter");
+    }
     host.replaceChildren(view);
     restoreFocus(snap);
     if (scroll) window.scrollTo(0, scroll);
@@ -1172,6 +1182,9 @@ const Router = (function () {
       if (b.dataset.route === current) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
+    /* The phone bar keeps four tabs and a More button; it decides which
+       button lights up and where its glass lens slides. */
+    if (typeof Nav !== "undefined") Nav.sync(current);
   }
 
   /* A repaint rides requestAnimationFrame so several store writes in a row
@@ -1199,7 +1212,10 @@ const Router = (function () {
       if (!routes[name]) return;
       const changed = current !== name;
       current = name;
-      if (changed) window.scrollTo(0, 0);
+      if (changed) {
+        window.scrollTo(0, 0);
+        entering = true;
+      }
       paint();
     },
     current: function () {
