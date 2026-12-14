@@ -2831,13 +2831,29 @@ body::before {
     padding: 5px;
     gap: 2px;
     transform: translateX(-50%);
-    border: 1px solid var(--glass-edge);
+    /* A rim that catches light at the top and bottom edges, as real
+       glass does, over the frosted fill. */
+    border: 1px solid transparent;
     border-radius: var(--pill);
-    background: var(--glass);
+    background:
+      linear-gradient(var(--glass), var(--glass)) padding-box,
+      linear-gradient(180deg, var(--glass-hi), var(--glass-lo) 48%, var(--glass-edge)) border-box;
     -webkit-backdrop-filter: var(--glass-blur-heavy);
     backdrop-filter: var(--glass-blur-heavy);
     box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), var(--glass-float);
+    isolation: isolate;
   }
+  /* The soft sheen across the top of the pill. */
+  .tabbar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--glass-hi) 55%, transparent), transparent 42%);
+  }
+  .tabbar .tab-more svg { transition: transform 0.45s cubic-bezier(0.22, 1.2, 0.36, 1); }
+  .tabbar .tab-more.is-open svg { transform: rotate(90deg); }
 
   .tabbar .tab-extra { display: none; }
 
@@ -3106,6 +3122,8 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .tabbar.lens-on .tab-lens { transition: none; }
   .view-enter, .sheet { animation: none; }
+  .tabbar .tab-more svg { transition: none; }
+  .tabbar .tab-more.is-open svg { transform: none; }
 }
 </style>
 </head>
@@ -20026,6 +20044,7 @@ const Nav = (function () {
         class: "tab tab-more",
         data: { more: "1" },
         "aria-haspopup": "dialog",
+        "aria-expanded": "false",
         on: { click: openMore },
       },
       UI.icon("grid"),
@@ -20232,9 +20251,17 @@ const Nav = (function () {
       body: moreBody(),
       onClose: function () {
         sheet = null;
+        if (moreBtn) {
+          moreBtn.classList.remove("is-open");
+          moreBtn.setAttribute("aria-expanded", "false");
+        }
       },
     });
     if (sheet && sheet.el) sheet.el.classList.add("sheet-more");
+    if (sheet && moreBtn) {
+      moreBtn.classList.add("is-open");
+      moreBtn.setAttribute("aria-expanded", "true");
+    }
   }
 
   function start() {
@@ -20246,6 +20273,14 @@ const Nav = (function () {
         sync(current);
       }, 80);
     });
+    /* The bar can change width without the window resizing (a rotated
+       phone settling, the keyboard); keep the lens under its tab. */
+    const bar = document.getElementById("tabbar");
+    if (bar && window.ResizeObserver) {
+      new ResizeObserver(function () {
+        sync(current);
+      }).observe(bar);
+    }
     /* Web fonts change the label widths after first paint. */
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () {

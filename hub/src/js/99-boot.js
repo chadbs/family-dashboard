@@ -132,6 +132,7 @@ const Nav = (function () {
         class: "tab tab-more",
         data: { more: "1" },
         "aria-haspopup": "dialog",
+        "aria-expanded": "false",
         on: { click: openMore },
       },
       UI.icon("grid"),
@@ -338,9 +339,17 @@ const Nav = (function () {
       body: moreBody(),
       onClose: function () {
         sheet = null;
+        if (moreBtn) {
+          moreBtn.classList.remove("is-open");
+          moreBtn.setAttribute("aria-expanded", "false");
+        }
       },
     });
     if (sheet && sheet.el) sheet.el.classList.add("sheet-more");
+    if (sheet && moreBtn) {
+      moreBtn.classList.add("is-open");
+      moreBtn.setAttribute("aria-expanded", "true");
+    }
   }
 
   function start() {
@@ -352,6 +361,14 @@ const Nav = (function () {
         sync(current);
       }, 80);
     });
+    /* The bar can change width without the window resizing (a rotated
+       phone settling, the keyboard); keep the lens under its tab. */
+    const bar = document.getElementById("tabbar");
+    if (bar && window.ResizeObserver) {
+      new ResizeObserver(function () {
+        sync(current);
+      }).observe(bar);
+    }
     /* Web fonts change the label widths after first paint. */
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () {
