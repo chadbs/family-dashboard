@@ -70,6 +70,20 @@
   /* rhythm */
   --gutter: 18px;
   --tabbar: 68px;
+  --tab-pill-h: 64px;
+  --tab-float: 10px;
+
+  /* Liquid glass. Nearly solid until the browser can blur, so labels stay
+     readable when backdrop-filter is missing. */
+  --glass-bar: color-mix(in srgb, var(--surface) 94%, var(--ground));
+  --glass-rim: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(255, 255, 255, 0.28) 42%,
+    rgba(255, 255, 255, 0.62)
+  );
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 38%);
+  --glass-lens: color-mix(in srgb, var(--delft-soft) 84%, var(--surface));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -95,6 +109,13 @@
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-lift: 0 6px 20px -6px rgba(0, 0, 0, 0.5);
     --shadow-sheet: 0 -12px 40px -12px rgba(0, 0, 0, 0.6);
+    --glass-rim: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.38),
+      rgba(255, 255, 255, 0.06) 46%,
+      rgba(255, 255, 255, 0.16)
+    );
+    --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 40%);
   }
 }
 
@@ -120,6 +141,19 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-lift: 0 6px 20px -6px rgba(0, 0, 0, 0.5);
   --shadow-sheet: 0 -12px 40px -12px rgba(0, 0, 0, 0.6);
+  --glass-rim: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.38),
+    rgba(255, 255, 255, 0.06) 46%,
+    rgba(255, 255, 255, 0.16)
+  );
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 40%);
+}
+
+@supports ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  :root {
+    --glass-bar: color-mix(in srgb, var(--surface) 62%, transparent);
+  }
 }
 
 /* ---------- base ---------- */
@@ -494,55 +528,125 @@ a { color: var(--delft); text-underline-offset: 2px; }
 
 .tabbar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
   z-index: 40;
-  height: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  left: max(10px, calc(50% - 230px));
+  right: auto;
+  bottom: calc(var(--tab-float) + env(safe-area-inset-bottom, 0px));
+  width: min(460px, calc(100% - 20px));
+  height: var(--tab-pill-h);
+  padding: 5px;
   display: flex;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
+  align-items: stretch;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background:
+    linear-gradient(var(--glass-bar), var(--glass-bar)) padding-box,
+    var(--glass-rim) border-box;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 72%, transparent),
+    inset 0 -10px 16px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 16px 40px -16px color-mix(in srgb, var(--ink) 42%, transparent),
+    0 3px 10px color-mix(in srgb, var(--ink) 10%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.75);
+  backdrop-filter: blur(28px) saturate(1.75);
+  isolation: isolate;
 }
+.tabbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-sheen);
+  z-index: 0;
+}
+.tab-lens {
+  position: absolute;
+  z-index: 0;
+  left: 5px;
+  top: 5px;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: var(--r-pill);
+  background: var(--glass-lens);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 88%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--ink) 8%, transparent),
+    0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent);
+  transition:
+    left 0.52s cubic-bezier(0.22, 1.28, 0.36, 1),
+    top 0.52s cubic-bezier(0.22, 1.28, 0.36, 1),
+    width 0.52s cubic-bezier(0.22, 1.28, 0.36, 1),
+    height 0.52s cubic-bezier(0.22, 1.28, 0.36, 1),
+    opacity 0.25s ease;
+}
+.tabbar .brand { position: relative; z-index: 1; }
 .tabbar button {
+  position: relative;
+  z-index: 1;
   flex: 1;
+  min-width: 0;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   border: 0;
+  border-radius: var(--r-pill);
   background: none;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  padding: 0;
-  transition: color 0.14s ease;
+  padding: 0 2px;
+  transition: color 0.2s ease, transform 0.45s cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+.tabbar button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tabbar button svg { width: 22px; height: 22px; }
-.tabbar button[aria-current="page"] { color: var(--delft); }
+.tabbar button.tab-more svg { transition: transform 0.45s cubic-bezier(0.22, 1.2, 0.36, 1); }
+.tabbar button.tab-more.is-open svg { transform: rotate(90deg); }
+.tabbar button:active { transform: scale(0.96); }
+.tabbar button[aria-current="page"] { color: var(--delft-ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) {
+  .tabbar button:active { transform: none; }
+  .tabbar button.tab-more.is-open svg { transform: none; }
+}
 
 @media (min-width: 900px) {
   .app { flex-direction: row; }
   .tabbar {
     position: sticky;
     top: 0;
+    right: auto;
     bottom: auto;
-    height: 100dvh;
+    left: auto;
     width: 13rem;
+    max-width: none;
+    height: 100dvh;
+    margin: 0;
     flex-direction: column;
     justify-content: flex-start;
+    align-items: stretch;
     gap: 4px;
     padding: 26px 14px;
-    border-top: 0;
-    border-right: 1px solid var(--line);
-    background: var(--surface);
-    backdrop-filter: none;
+    border: 0;
+    border-right: 1px solid color-mix(in srgb, white 42%, var(--line));
+    border-radius: 0;
+    background: var(--glass-bar);
+    box-shadow: inset -1px 0 0 color-mix(in srgb, white 48%, transparent);
   }
+  .tab-lens { border-radius: 12px; }
+  .tabbar .tab-more { display: none; }
   .tabbar .brand {
     font-family: var(--serif);
     font-size: 1.28rem;
@@ -557,13 +661,12 @@ a { color: var(--delft); text-underline-offset: 2px; }
     gap: 12px;
     min-height: 46px;
     padding: 0 12px;
-    border-radius: var(--r);
+    border-radius: 12px;
     font-size: 0.94rem;
     font-weight: 550;
     letter-spacing: 0;
   }
-  .tabbar button:hover { background: var(--surface-2); color: var(--ink); }
-  .tabbar button[aria-current="page"] { background: var(--delft-soft); color: var(--delft-ink); }
+  .tabbar button[aria-current="page"] { background: none; color: var(--delft-ink); }
   .view {
     max-width: 1080px;
     padding: 34px 32px 60px;
@@ -578,9 +681,132 @@ a { color: var(--delft); text-underline-offset: 2px; }
   .two-col > * { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 }
 @media (max-width: 899px) {
-  .tabbar .brand { display: none; }
+  .tabbar .brand,
+  .tabbar .tab-extra { display: none; }
   .two-col { display: flex; flex-direction: column; gap: 22px; }
   .two-col > * { display: flex; flex-direction: column; gap: 22px; }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .tabbar button:hover:not([aria-current="page"]) {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    color: var(--ink);
+  }
+}
+
+/* The bar stays above its own overflow sheet. */
+body.more-open .tabbar { z-index: 56; }
+
+.more-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 12px calc(var(--tab-pill-h) + var(--tab-float) + env(safe-area-inset-bottom, 0px) + 18px);
+  overscroll-behavior: contain;
+  background: rgba(12, 22, 30, 0.28);
+  animation: fade 0.22s ease;
+}
+.more-sheet {
+  position: relative;
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 28px;
+  background:
+    linear-gradient(var(--glass-bar), var(--glass-bar)) padding-box,
+    var(--glass-rim) border-box;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 70%, transparent),
+    0 24px 60px -20px color-mix(in srgb, var(--ink) 48%, transparent),
+    0 4px 14px color-mix(in srgb, var(--ink) 12%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.75);
+  backdrop-filter: blur(28px) saturate(1.75);
+  animation: more-rise 0.5s cubic-bezier(0.22, 1.22, 0.36, 1);
+}
+.more-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-sheen);
+}
+.more-grip {
+  position: relative;
+  z-index: 1;
+  width: 38px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 18%, var(--line-2));
+  margin: 6px auto 4px;
+}
+.more-head,
+.more-list { position: relative; z-index: 1; }
+.more-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 6px 8px 10px;
+}
+.more-head h2 {
+  font-family: var(--serif);
+  font-size: 1.55rem;
+  font-weight: 400;
+  line-height: 1.05;
+}
+.more-head p { color: var(--ink-2); font-size: 0.88rem; margin-top: 2px; }
+.more-list { display: flex; flex-direction: column; gap: 4px; }
+.more-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.35s cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+.more-row:active { transform: scale(0.985); }
+.more-ico {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--delft) 12%, var(--surface));
+  color: var(--delft);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 75%, transparent);
+}
+.more-ico svg { width: 22px; height: 22px; }
+.more-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.more-label { font-weight: 650; font-size: 1.02rem; letter-spacing: -0.011em; }
+.more-blurb { font-size: 0.8rem; color: var(--ink-2); }
+.more-row > svg { width: 18px; height: 18px; color: var(--ink-3); flex-shrink: 0; }
+.more-row[aria-current="page"] {
+  background: var(--glass-lens);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 75%, transparent);
+}
+.more-row[aria-current="page"] .more-ico {
+  background: color-mix(in srgb, var(--delft) 20%, var(--surface));
+}
+.more-row[aria-current="page"] .more-blurb,
+.more-row[aria-current="page"] > svg { color: var(--delft-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .more-row:active { transform: none; }
+}
+@media (min-width: 900px) {
+  .more-scrim { display: none !important; }
 }
 
 /* ---------- sheet (bottom sheet on phone, modal on desktop) ---------- */
@@ -597,6 +823,10 @@ a { color: var(--delft); text-underline-offset: 2px; }
 }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+@keyframes more-rise {
+  from { transform: translateY(10px) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
 
 .sheet {
   width: 100%;
@@ -1200,9 +1430,15 @@ body { overscroll-behavior-y: none; }
 .view { padding-top: calc(20px + env(safe-area-inset-top, 0px)); }
 
 @media (max-width: 899px) {
-  :root { --gutter: 16px; --tabbar: 64px; }
+  :root { --gutter: 16px; --tabbar: 90px; }
 
-  .view { gap: 20px; }
+  .view {
+    gap: 20px;
+    padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px));
+  }
+  .toasts {
+    bottom: calc(var(--tab-pill-h) + var(--tab-float) + env(safe-area-inset-bottom, 0px) + 14px);
+  }
 
   /* The serif title was set for a desktop column; on a phone it wants to
      be a touch smaller so a long screen name still fits one line. */
@@ -1245,20 +1481,19 @@ body { overscroll-behavior-y: none; }
   .g-sub { font-size: 0.76rem; }
 }
 
-/* Small phones (SE and the like): keep five tabs and the grids legible. */
+/* Small phones (SE and the like): keep the grids legible. */
 @media (max-width: 380px) {
   :root { --gutter: 14px; }
   .page-head .title { font-size: 1.72rem; }
-  .tabbar button { font-size: 0.6rem; }
-  .tabbar button svg { width: 20px; height: 20px; }
   .wx-stats { gap: 0; }
   .wx-stat { min-width: 54px; }
   .chip { font-size: 0.72rem; }
 }
 
-/* Landscape phone: a 68px bar would eat a third of the screen. */
+/* Landscape phone: a tall pill would eat the short screen. */
 @media (max-width: 899px) and (max-height: 460px) {
-  :root { --tabbar: 50px; }
+  :root { --tab-pill-h: 48px; --tab-float: 6px; --tabbar: 70px; }
+  .tabbar { padding: 4px; }
   .tabbar button { flex-direction: row; gap: 6px; font-size: 0.72rem; }
   .tabbar button svg { width: 18px; height: 18px; }
   .view { padding-top: 14px; }
@@ -2050,11 +2285,6 @@ body.display-mode .ask-pantry {
   .pk-finale, .pk-fin-actions, .pk-q-teach, .pk-q-answer.is-wrong, .pk-kid-face { animation: none; }
 }
 
-/* Six tabs; drop the tracking so the labels still fit on a phone. */
-@media (max-width: 899px) {
-  .tabbar button { font-size: 0.64rem; letter-spacing: 0; }
-}
-
 @media (max-width: 380px) {
   .pk-hero { gap: 12px; padding: 12px; }
   .pk-hero-name { font-size: 1.2rem; }
@@ -2241,25 +2471,23 @@ body.display-mode .chore-tile { min-height: 150px; }
    For You — reminders, notes, the week ahead.
    ============================================================ */
 
-/* Eight tabs on a phone: a touch smaller so every label fits. */
-@media (max-width: 440px) {
-  .tabbar button { font-size: 0.62rem; letter-spacing: 0; gap: 2px; }
-  .tabbar button svg { width: 20px; height: 20px; }
-}
-.tabbar button { position: relative; }
 .tabbar button.has-badge::after {
   content: "";
   position: absolute;
-  top: 10px;
-  left: calc(50% + 7px);
+  top: 6px;
+  left: calc(50% + 8px);
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--tulip);
   box-shadow: 0 0 0 2px var(--surface);
+  z-index: 2;
 }
 @media (min-width: 900px) {
   .tabbar button.has-badge::after { top: 50%; left: auto; right: 12px; margin-top: -4px; }
+}
+@media (max-width: 899px) and (max-height: 460px) {
+  .tabbar button.has-badge::after { top: 8px; left: auto; right: 6px; }
 }
 
 .fy-pick { display: flex; flex-direction: column; gap: 10px; }
@@ -6943,6 +7171,7 @@ const ICON_PATHS = {
   refresh:
     '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
   dots: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
   cross: '<line x1="12" y1="3" x2="12" y2="21"/><line x1="6" y1="9" x2="18" y2="9"/>',
   sound: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
   mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>',
@@ -7308,6 +7537,7 @@ const Router = (function () {
       if (b.dataset.route === current) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
+    if (typeof syncNavChrome === "function") syncNavChrome();
   }
 
   /* A repaint rides requestAnimationFrame so several store writes in a row
@@ -19412,39 +19642,269 @@ const Love = (function () {
    Runs last; every view module has registered itself by now.
    ============================================================ */
 
+/* Phone bar stays short: the four things a day actually opens.
+   Today is the morning page, For You is that phone's reminders,
+   Meals is dinner and the grocery list, Stars is the kids' chart.
+   Recipes, House, Budget, and Bible stay one tap away under More.
+   A wide screen has the room, so the rail keeps every section, in
+   this order. primary:false is what More holds. */
 const TABS = [
-  { route: "today", label: "Today", icon: "sun" },
-  { route: "foryou", label: "For You", icon: "bell" },
-  { route: "meals", label: "Meals", icon: "pot" },
-  { route: "recipes", label: "Recipes", icon: "book" },
-  { route: "house", label: "House", icon: "home" },
-  { route: "rewards", label: "Stars", icon: "star" },
-  { route: "budget", label: "Budget", icon: "wallet" },
-  { route: "bible", label: "Bible", icon: "cross" },
+  { route: "today", label: "Today", icon: "sun", primary: true },
+  { route: "foryou", label: "For You", icon: "bell", primary: true },
+  { route: "meals", label: "Meals", icon: "pot", primary: true },
+  { route: "recipes", label: "Recipes", icon: "book", blurb: "The recipe box" },
+  { route: "house", label: "House", icon: "home", blurb: "Cleaning, jobs, and projects" },
+  { route: "rewards", label: "Stars", icon: "star", primary: true },
+  { route: "budget", label: "Budget", icon: "wallet", blurb: "The ledger, behind a PIN" },
+  { route: "bible", label: "Bible", icon: "cross", blurb: "Games for the girls" },
 ];
+
+let moreOpen = false;
+let moreScrim = null;
+let navRoute = null;
+let lensPlaced = false;
+let syncingNav = false;
+
+function tabByRoute(route) {
+  for (let i = 0; i < TABS.length; i++) {
+    if (TABS[i].route === route) return TABS[i];
+  }
+  return null;
+}
+
+function isWideNav() {
+  return window.matchMedia("(min-width: 900px)").matches;
+}
+
+function closeMore(opts) {
+  if (!moreOpen || !moreScrim) return;
+  moreOpen = false;
+  moreScrim.hidden = true;
+  document.body.classList.remove("more-open");
+  if (!document.querySelector(".scrim")) document.body.style.overflow = "";
+  if (!syncingNav) syncNavChrome();
+  if (opts && opts.focus) {
+    const more = document.querySelector(".tab-more");
+    if (more) more.focus();
+  }
+}
+
+function openMore() {
+  if (!moreScrim || isWideNav()) return;
+  if (moreOpen) {
+    closeMore({ focus: true });
+    return;
+  }
+  moreOpen = true;
+  moreScrim.hidden = false;
+  document.body.classList.add("more-open");
+  document.body.style.overflow = "hidden";
+  syncNavChrome();
+  const route = Router.current();
+  const btn =
+    moreScrim.querySelector('.more-row[data-route="' + route + '"]') ||
+    moreScrim.querySelector(".more-row");
+  if (btn) btn.focus();
+}
+
+function lensTarget(bar) {
+  const route = Router.current();
+  const direct = bar.querySelector('button[data-route="' + route + '"]');
+  if (direct && direct.offsetWidth > 0 && direct.offsetHeight > 0) return direct;
+  const more = bar.querySelector(".tab-more");
+  if (more && more.offsetWidth > 0 && more.offsetHeight > 0) return more;
+  return null;
+}
+
+function placeLens(instant) {
+  const bar = document.getElementById("tabbar");
+  const lens = bar && bar.querySelector(".tab-lens");
+  if (!lens) return;
+  const target = lensTarget(bar);
+  const snap = instant || !lensPlaced;
+  if (snap) lens.style.transition = "none";
+  if (!target) {
+    lens.style.opacity = "0";
+  } else {
+    lens.style.opacity = "1";
+    lens.style.left = target.offsetLeft + "px";
+    lens.style.top = target.offsetTop + "px";
+    lens.style.width = target.offsetWidth + "px";
+    lens.style.height = target.offsetHeight + "px";
+  }
+  if (snap) {
+    void lens.offsetWidth;
+    lens.style.transition = "";
+  }
+  lensPlaced = true;
+}
+
+/* Called at the end of every route paint. Keeps the glass lens, the More
+   button, and the overflow sheet on the route that is actually showing. */
+function syncNavChrome() {
+  if (syncingNav) return;
+  syncingNav = true;
+  try {
+    const bar = document.getElementById("tabbar");
+    if (!bar || typeof Router === "undefined") return;
+    const route = Router.current();
+    const tab = tabByRoute(route);
+    const changed = navRoute !== null && navRoute !== route;
+    navRoute = route;
+    if (changed && moreOpen) closeMore();
+    const mobileOverflow = !isWideNav() && tab && !tab.primary;
+    const more = bar.querySelector(".tab-more");
+    if (more) {
+      more.classList.toggle("is-open", moreOpen);
+      more.setAttribute("aria-expanded", moreOpen ? "true" : "false");
+      if (mobileOverflow) {
+        more.setAttribute("aria-current", "page");
+        more.setAttribute("aria-label", "More, " + tab.label);
+      } else {
+        more.removeAttribute("aria-current");
+        more.removeAttribute("aria-label");
+      }
+    }
+    if (moreScrim) {
+      moreScrim.querySelectorAll(".more-row").forEach(function (b) {
+        if (b.dataset.route === route) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      });
+    }
+    placeLens(false);
+  } finally {
+    syncingNav = false;
+  }
+}
+
+function tabButton(t) {
+  return UI.h(
+    "button",
+    {
+      type: "button",
+      class: t.primary ? "tab-link" : "tab-link tab-extra",
+      data: { route: t.route },
+      on: {
+        click: function () {
+          Router.go(t.route);
+          closeMore();
+        },
+      },
+    },
+    UI.icon(t.icon),
+    UI.h("span", { text: t.label })
+  );
+}
+
+function buildMoreSheet() {
+  const rows = TABS.filter(function (t) { return !t.primary; }).map(function (t) {
+    return UI.h(
+      "button",
+      {
+        type: "button",
+        class: "more-row",
+        data: { route: t.route },
+        on: {
+          click: function () {
+            Router.go(t.route);
+            closeMore();
+          },
+        },
+      },
+      UI.h("span", { class: "more-ico", "aria-hidden": "true" }, UI.icon(t.icon)),
+      UI.h(
+        "span",
+        { class: "more-copy" },
+        UI.h("span", { class: "more-label", text: t.label }),
+        UI.h("span", { class: "more-blurb", text: t.blurb })
+      ),
+      UI.icon("chevron", 18)
+    );
+  });
+  const panel = UI.h(
+    "div",
+    {
+      class: "more-sheet",
+      id: "more-sheet",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "more-title",
+    },
+    UI.h("div", { class: "more-grip", "aria-hidden": "true" }),
+    UI.h(
+      "div",
+      { class: "more-head" },
+      UI.h(
+        "div",
+        {},
+        UI.h("h2", { id: "more-title", text: "More" }),
+        UI.h("p", { text: "The rest of the house" })
+      ),
+      UI.h(
+        "button",
+        {
+          class: "ibtn",
+          type: "button",
+          "aria-label": "Close",
+          on: { click: function () { closeMore({ focus: true }); } },
+        },
+        UI.icon("x")
+      )
+    ),
+    UI.h("div", { class: "more-list" }, rows)
+  );
+  const scrim = UI.h(
+    "div",
+    {
+      class: "more-scrim",
+      hidden: true,
+      on: {
+        click: function (e) {
+          if (e.target === scrim) closeMore({ focus: true });
+        },
+      },
+    },
+    panel
+  );
+  document.body.appendChild(scrim);
+  moreScrim = scrim;
+}
 
 function buildTabBar() {
   const bar = document.getElementById("tabbar");
   bar.textContent = "";
+  bar.appendChild(UI.h("div", { class: "tab-lens", "aria-hidden": "true" }));
   bar.appendChild(UI.h("div", { class: "brand", text: "The Solanyk House" }));
-  TABS.forEach(function (t) {
-    bar.appendChild(
-      UI.h(
-        "button",
-        {
-          type: "button",
-          data: { route: t.route },
-          on: {
-            click: function () {
-              Router.go(t.route);
-            },
-          },
-        },
-        UI.icon(t.icon),
-        UI.h("span", { text: t.label })
-      )
-    );
+  TABS.forEach(function (t) { bar.appendChild(tabButton(t)); });
+  bar.appendChild(
+    UI.h(
+      "button",
+      {
+        type: "button",
+        class: "tab-link tab-more",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "more-sheet",
+        on: { click: openMore },
+      },
+      UI.icon("grid"),
+      UI.h("span", { text: "More" })
+    )
+  );
+  buildMoreSheet();
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && moreOpen) closeMore({ focus: true });
   });
+  window.addEventListener("resize", function () {
+    if (isWideNav() && moreOpen) closeMore();
+    placeLens(true);
+  });
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { placeLens(true); }).observe(bar);
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { placeLens(true); });
+  }
 }
 
 /* Date-keyed documents are fields, not documents, so they only grow. Trim

@@ -184,11 +184,6 @@
   .pk-finale, .pk-fin-actions, .pk-q-teach, .pk-q-answer.is-wrong, .pk-kid-face { animation: none; }
 }
 
-/* Six tabs; drop the tracking so the labels still fit on a phone. */
-@media (max-width: 899px) {
-  .tabbar button { font-size: 0.64rem; letter-spacing: 0; }
-}
-
 @media (max-width: 380px) {
   .pk-hero { gap: 12px; padding: 12px; }
   .pk-hero-name { font-size: 1.2rem; }
