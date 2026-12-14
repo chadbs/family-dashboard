@@ -103,15 +103,21 @@ family-wide. Do not use `data/users/` paths.
 ```js
 {
   id, name, emoji,
-  source,        // "Marcella Hazan", "Kenzie", "Pinterest" — who it came from
-  sourceUrl,     // original link, or "" — always shown as "Open the original"
-  time,          // "30 min"
+  source,        // "Marcella Hazan", "Kenzie" — who it came from
+  siteName,      // "Food Network" — the site, for credit next to the cook
+  sourceUrl,     // original link, or "" — always shown as "Original"
+  time,          // total, "45 min"
+  prepTime,      // "15 min", or ""
+  cookTime,      // "30 min", or ""
   servings,      // "4"
   tags,          // ["weeknight","kid-friendly","fall","one-pan","slow-cooker"]
   ingredients,   // [{ item, qty, pantry?:true, store?:"Meijer"|"Aldi" }]
-  steps,         // ["Brown the beef…", …]  concise, our own words
+  steps,         // the steps the family cooks from
   notes,         // "" — family notes, e.g. "Addison eats this"
   fav,           // bool
+  importState,   // "" | "full" | "partial" | "failed" — last link read
+  importNote,    // why a read was only partial, or ""
+  importedAt,    // ISO of the last successful or failed read, or ""
   at             // ISO added
 }
 ```
@@ -129,10 +135,15 @@ read-modify-write.
 
 ## Copyright rule (inherited from this repo, non-negotiable)
 
-Recipes are **attributed and linked, never reproduced**. Ingredient lists are
-functional facts and are fine. Steps must be written concisely in our own
-words — never copied from a source. Every recipe that came from a named cook
-keeps `source` and `sourceUrl` and the UI always offers "Open the original".
+Anything committed to this public repo stays attributed and short. Seed
+recipes in `hub/src/data/` keep rewritten steps. Do not paste a blog's
+instructions into a file that gets committed.
+
+When someone imports a link, the app stores that page's ingredients and steps
+in the family's private store (Deno KV, or the local hub file on the Surface).
+That copy is for cooking at home. It is not committed. Every imported recipe
+keeps `source`, `siteName`, and `sourceUrl`, and the cook view always links
+to the original page.
 
 ---
 

@@ -29,7 +29,7 @@ set the PIN: `cloud/BUDGET-HANDOFF.md` and `cloud/README.md`.
 
 Stars holds the kids' chore chart (tap a chore,
 earn a star, streak bonus every third day) and the reward shop, carried over
-from the wall. Recipes imports straight from a link. The grocery list prices
+from the wall. Recipes reads a link (or a search by name) on the server and keeps the recipe in the app, with the original page credited. The grocery list prices
 every item at Meijer and ALDI, files it under the cheaper store, and can order
 the carts filled. Today opens with the morning word: one KJV verse a day,
 following the church year (Advent, Christmas, Holy Week, Easter, Thanksgiving,

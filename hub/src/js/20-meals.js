@@ -657,6 +657,47 @@
       UI.toast("Added " + trimmed);
     },
 
+    /* One recipe's shopping list. Pantry staples stay off, same as the week
+       builder. Amounts are whatever the caller passes (the cook view can hand
+       over a scaled copy). Hand-added, so a later "build from the week" leaves
+       them alone. */
+    addRecipe: function (recipe) {
+      if (!recipe) return;
+      let added = 0;
+      let already = 0;
+      (recipe.ingredients || []).forEach(function (ing) {
+        if (!ing || !ing.item) return;
+        if (ing.pantry || inPantry(ing.item)) return;
+        const name = String(ing.item).trim();
+        if (!name) return;
+        const existing = Store.list("grocery").find(function (it) {
+          return it.name && it.name.trim().toLowerCase() === name.toLowerCase() && !it.done;
+        });
+        if (existing) {
+          already++;
+          return;
+        }
+        Store.put("grocery", null, {
+          name: name,
+          qty: ing.qty || "",
+          cat: categorize(name),
+          store: ing.store || "",
+          done: false,
+          src: "added",
+          at: new Date().toISOString(),
+          by: (typeof Me !== "undefined" && Me.get()) || "",
+        });
+        added++;
+      });
+      if (!added && !already) UI.toast("Nothing to buy — those are pantry staples, or the recipe has no ingredients.");
+      else {
+        const bits = [];
+        if (added) bits.push(added + " added");
+        if (already) bits.push(already + " already on the list");
+        UI.toast(bits.join(", ") + ".");
+      }
+    },
+
     buildFromWeek: function (date) {
       date = date || new Date();
       const week = Plan.week(date);

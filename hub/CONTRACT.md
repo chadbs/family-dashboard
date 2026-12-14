@@ -48,9 +48,11 @@ const Recipes = {
   all(),                    // -> array, alphabetical by name
   suggest(date, n),         // -> n recipes suited to that date's season, favorites first,
                             //    least-recently-planned first, never repeating
-  openSheet(id, opts),      // the full recipe sheet. opts.onPick(recipe) adds a
-                            //    "Use this one" button in the footer instead of "Add to this week"
-  openAdd(),                // the three-door add flow
+  openSheet(id, opts),      // opens the cook view on the Recipes tab.
+                            //    opts.onPick(recipe) shows "Use this one" instead of "Add to this week"
+  openAdd(),                // add flow: paste, link, search by name, or type it in
+  onRoute(name),            // Router calls this. A tap on Recipes while a cook view
+                            //    is open returns to the list. Other tabs leave the screen awake off.
 };
 ```
 

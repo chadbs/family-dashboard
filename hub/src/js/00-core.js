@@ -1210,6 +1210,10 @@ const Router = (function () {
     },
     go: function (name) {
       if (!routes[name]) return;
+      /* Recipes uses this to leave the cook view when its tab is tapped. */
+      if (typeof Recipes !== "undefined" && Recipes.onRoute) {
+        try { Recipes.onRoute(name); } catch (e) { /* a cook-view hook must not block navigation */ }
+      }
       const changed = current !== name;
       current = name;
       if (changed) {
