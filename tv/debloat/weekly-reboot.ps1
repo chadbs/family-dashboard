@@ -13,10 +13,13 @@ function Log($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content 
 
 $null = & $adb connect $device 2>&1
 $state = (& $adb -s $device get-state 2>&1 | Out-String).Trim()
-if ($state -ne "device") { Log "SKIP: Shield not reachable (state='$state')"; exit 1 }
+# Always stop the adb background server when done, or it lingers on this PC for days using CPU.
+function Stop-Adb { $null = & $adb kill-server 2>&1 }
+if ($state -ne "device") { Log "SKIP: Shield not reachable (state='$state')"; Stop-Adb; exit 1 }
 
 $up = (& $adb -s $device shell uptime 2>&1 | Out-String).Trim()
-if ($DryRun) { Log "DRY RUN ok, would reboot. $up"; exit 0 }
+if ($DryRun) { Log "DRY RUN ok, would reboot. $up"; Stop-Adb; exit 0 }
 
 Log "Rebooting. $up"
 & $adb -s $device reboot
+Stop-Adb
