@@ -14,6 +14,11 @@ vec3 skylight(vec3 n, vec3 at) {
 	return mix(vec3(0.50, 0.54, 0.565), vec3(0.55, 0.615, 0.73), n.y * 0.5 + 0.5) * gain;
 }
 
+// bright whites ease off instead of turning into flat paper
+vec3 soft(vec3 c) {
+	return mix(c, 1.0 - 0.28 * exp(-(c - 0.72) / 0.28), step(0.72, c));
+}
+
 // blurry reflection of the sky plus the sun's glint; r = roughness, f0 = how
 // much is mirrored head-on
 vec3 shine_of(vec3 n, vec3 v, float r, vec3 f0) {

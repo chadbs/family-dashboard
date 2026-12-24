@@ -631,6 +631,8 @@ func _input(e: InputEvent) -> void:
 # ------------------------------------------------------------------ loading
 
 var load_bar: ProgressBar
+var first_note: Label
+const PREPARED := 40      # raise with each version whose shaders changed
 var loading_pic: Control
 
 func _build_loading() -> void:
@@ -647,6 +649,16 @@ func _build_loading() -> void:
 	load_bar.add_theme_stylebox_override("background", bg)
 	load_bar.add_theme_stylebox_override("fill", fg)
 	menu.add_child(load_bar)
+	if int(G.save.get("prepared", 0)) != PREPARED:
+		first_note = Label.new()
+		first_note.text = "Getting everything ready, just this once..."
+		first_note.add_theme_font_size_override("font_size", 30)
+		first_note.add_theme_color_override("font_outline_color", Color(0.2, 0.25, 0.35))
+		first_note.add_theme_constant_override("outline_size", 10)
+		first_note.size = Vector2(900, 40)
+		first_note.position = Vector2(W * 0.5 - 450, H - 112)
+		first_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		menu.add_child(first_note)
 	loading_pic = _icon("bunny", 260)
 	loading_pic.position = Vector2(W * 0.5 - 130, H * 0.5 - 40)
 	loading_pic.visible = false
@@ -655,6 +667,11 @@ func _build_loading() -> void:
 func set_loading(f: float) -> void:
 	load_bar.value = f * 100.0
 	load_bar.visible = f < 1.0
+	if f >= 1.0 and first_note:
+		first_note.queue_free()
+		first_note = null
+		G.save.prepared = PREPARED
+		G.write_save()
 
 ## They chose before the island was ready: a hopping bunny until it is.
 func show_loading_screen() -> void:

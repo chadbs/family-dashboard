@@ -76,5 +76,5 @@ void fragment() {
 	float metal = rm.y * 0.6;
 	vec3 lit = skylight(n, CAMERA_POSITION_WORLD) + SUN * max(dot(n, SUN_DIR), 0.0);
 	vec3 f0 = mix(vec3(0.04) * ao, c * ao, metal);
-	ALBEDO = c * ao * (1.0 - metal) * lit + shine_of(n, normalize(eye), rm.x, f0) + c * glow;
+	ALBEDO = soft(c * ao * (1.0 - metal) * lit + shine_of(n, normalize(eye), rm.x, f0) + c * glow);
 }

@@ -57,7 +57,7 @@ stuff" rather than "make things happen".
    round to watch the families board.
 6. **Smooth first.** Every model is merged, vertex-coloured, soft shapes
    sharing one material. Trees, flowers and grass are MultiMeshes in culled
-   chunks. Shadows come from one sun. It aims for 60 fps on a Tegra X1.
+   chunks. Shadows are painted into the ground. It aims for 60 fps on a Tegra X1.
 
 ## Challenge (Addison and Grown-up)
 
@@ -122,6 +122,15 @@ while it prepared its graphics. Version 4 moves that work to the PC:
   Every voice clip, picture and model that turns up later is loaded then too,
   and one of each effect is drawn once (`_showcase` in `main.gd`), so nothing
   should have to be fetched or prepared in the middle of a ride.
+- **Few materials, simple light.** Each different shader has to be prepared by
+  the graphics driver the first time the game runs after an install (it froze
+  the start for over a minute on this PC). So everything uses `prop`, `fx`,
+  `ground`, `plant`, `critter`, `water` and `sky`, made through `look.gd`.
+  `daylight.gdshaderinc` lights them; Godot's own lighting takes several times
+  longer to prepare. Please don't add a `StandardMaterial3D`, `Sprite3D`, lamp
+  or `global uniform`, or switch fog off (set its density to 0): each means
+  preparing materials again. `_first_look` in `main.gd` prepares them one per
+  frame with a loading bar.
 - **Compatibility renderer** (OpenGL ES 3) everywhere, with no live shadows.
 - **`perf.gd`** watches the frame time and quietly lowers or raises the
   sharpness, edge smoothing and grass distance to stay at 60 fps.
@@ -136,7 +145,8 @@ while it prepared its graphics. Version 4 moves that work to the PC:
 | `beast.gd` + `critter.gdshader` | one animal body with real fur layers, in one draw |
 | `critter.gd`, `animal.gd` | the families; the farm and beach animals |
 | `main.gd`, `hud.gd` | missions and menus |
-| `prop.gdshaderinc` | one material for the train, buildings and plane |
+| `look.gd`, `prop.gdshader`, `fx.gdshader` | the shared materials: solid things; light, smoke, shadows and signs |
+| `daylight.gdshaderinc` | sun and sky light for all of them |
 
 ## Art
 

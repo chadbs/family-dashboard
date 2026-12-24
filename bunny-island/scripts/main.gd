@@ -1497,7 +1497,7 @@ func _parachute() -> Node3D:
 ## pictures of friends (the train, the town, the beach...).
 func _space(_st: Dictionary) -> void:
 	space_mode = true
-	world.env.fog_enabled = false
+	world.env.fog_density = 0.0        # (switching fog off would mean preparing every material again)
 	world.env.background_mode = Environment.BG_COLOR
 	world.env.background_color = Color(0.02, 0.03, 0.1)
 	var stars := _star_field()
@@ -1567,7 +1567,7 @@ func _space(_st: Dictionary) -> void:
 	hud.show_window(false)
 	hud.clear_photos()
 	stars.queue_free()
-	world.env.fog_enabled = true
+	world.env.fog_density = 0.00105
 	world.env.background_mode = Environment.BG_SKY
 	space_mode = false
 	_show_job()

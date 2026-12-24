@@ -92,5 +92,5 @@ void fragment() {
 	}
 	// daylight catching the edges of the coat
 	float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-	ALBEDO = o + c * rim * furry * 0.35;
+	ALBEDO = soft(o + c * rim * furry * 0.35);
 }

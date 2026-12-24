@@ -97,6 +97,7 @@ func run(st: Dictionary) -> void:
 		spin(dt, 30.0)
 		cam.cine_look = plane.global_position
 		cam.cine_pos = cam.cine_pos.lerp(plane.global_position - fwd * 22.0 + Vector3.UP * 8.0, dt * 1.2)
+	_build_colorado()          # piece by piece while they fly
 	await _fly(fwd)
 	await _colorado(riders)
 	# home again
@@ -264,14 +265,21 @@ func _clear_course() -> void:
 # ------------------------------------------------------------------ Colorado
 
 ## Snowy Rockies round a little valley, all made in Blender.
+## Takes about a second of flying time, a little each frame, so the plane
+## never stutters.
+var built := false
 func _build_colorado() -> void:
+	built = false
+	var tree: SceneTree = g.get_tree()
 	colorado = Node3D.new()
+	colorado.visible = false
 	g.add_child(colorado)
 	colorado.global_position = COLORADO
 	var land := MeshInstance3D.new()
 	land.mesh = Look.mesh("colorado")
 	land.material_override = snow_material()
 	colorado.add_child(land)
+	await tree.process_frame
 	var s := Tracks.Strip.new()                                  # the cleared runway
 	s.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, -10)), Vector3(13, 0.16, 190), Color(0.30, 0.31, 0.34), 6, 0.9)
 	for k in 14:
@@ -281,11 +289,16 @@ func _build_colorado() -> void:
 		for k in 16:
 			s.box(Transform3D(Basis.IDENTITY, Vector3(sx * 6.9, 0.35, -100 + k * 12.0)), Vector3(0.16, 0.5, 0.16), Color(1.0, 0.72, 0.25), 10, 0.5)
 	colorado.add_child(s.node("Runway"))
+	await tree.process_frame
 	# the forest: whole trees close by, simple ones up the hillsides
 	var f := FileAccess.open("res://baked/colorado.json", FileAccess.READ)
 	var trees: Array = JSON.parse_string(f.get_as_text()).trees
 	var lots := [[], [], [], []]
-	for q in trees:
+	await tree.process_frame
+	for qi in trees.size():
+		if qi % 250 == 249:
+			await tree.process_frame
+		var q: Array = trees[qi]
 		var near := Vector2(q[0], q[2]).length() < 70.0
 		var k: float = q[3]
 		lots[int(q[4]) + (0 if near else 2)].append(Transform3D(Basis(Vector3.UP, fmod(absf(q[0]) * 7.3, TAU)).scaled(Vector3(k, k, k)), Vector3(q[0], q[1], q[2])))
@@ -296,6 +309,8 @@ func _build_colorado() -> void:
 		mm.mesh = World.plant_mesh(["pine1", "pine2", "pine1_far", "pine2_far"][i])
 		mm.instance_count = lots[i].size()
 		for j in lots[i].size():
+			if j % 250 == 249:
+				await tree.process_frame
 			mm.set_instance_transform(j, lots[i][j])
 			mm.set_instance_color(j, Color(1.15, 1.35, 1.75) * (0.85 + 0.3 * fmod(j * 0.37, 1.0)))
 		var mmi := MultiMeshInstance3D.new()
@@ -309,6 +324,7 @@ func _build_colorado() -> void:
 		n.rotation.y = m[2]
 		n.scale = Vector3.ONE * m[3]
 		colorado.add_child(n)
+		await tree.process_frame
 	var xmas := MeshInstance3D.new()
 	xmas.mesh = World.plant_mesh("pine1")
 	xmas.material_override = World.plant_material()
@@ -325,9 +341,9 @@ func _build_colorado() -> void:
 	qm.size = Vector2(0.09, 0.09)
 	qm.material = Look.fx({"face": 2.0})
 	snow.mesh = qm
-	snow.amount = 260
+	snow.amount = 200
 	snow.lifetime = 7.0
-	snow.preprocess = 7.0
+	snow.preprocess = 3.0
 	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	snow.emission_box_extents = Vector3(22, 1, 22)
 	snow.direction = Vector3(0.2, -1, 0.1)
@@ -337,6 +353,7 @@ func _build_colorado() -> void:
 	snow.initial_velocity_max = 2.6
 	snow.position = Vector3(-3, 13, 14)
 	colorado.add_child(snow)
+	built = true
 
 static var _snow_mat: ShaderMaterial
 
@@ -353,7 +370,9 @@ func _colorado(riders: Array) -> void:
 	var tree: SceneTree = g.get_tree()
 	var cam: CamRig = g.cam
 	_clear_course()
-	_build_colorado()
+	while not built:
+		await tree.process_frame
+	colorado.visible = true
 	g.world.env.fog_density = 0.0005
 	# the welcome party: Grandma, Grandpa and the cousins
 	var party := []
