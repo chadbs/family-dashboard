@@ -1,50 +1,52 @@
 shader_type spatial;
-render_mode cull_disabled, specular_schlick_ggx;
+render_mode unshaded, cull_back;
 
-// Stylised sea: colour from the depth of the land below (a heightmap of the
-// island), soft moving sparkle, and a ring of foam where the waves meet sand.
+// The sea: the real sandy bottom shows through the shallows, deep water goes
+// blue, ripples mirror the sky and the sun, and surf rolls up the beach.
 
-uniform sampler2D heightmap : filter_linear, repeat_disable;
+uniform sampler2D map : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D depth_map : filter_linear, repeat_disable;      // 0..1 = -12 m..+4 m
+uniform sampler2D ripple : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec4 bounds = vec4(-330.0, -380.0, 660.0, 660.0);
-uniform vec3 deep : source_color = vec3(0.05, 0.36, 0.62);
-uniform vec3 shallow : source_color = vec3(0.30, 0.86, 0.86);
-uniform vec3 foam_col : source_color = vec3(1.0, 1.0, 1.0);
+uniform vec3 deep : source_color = vec3(0.012, 0.13, 0.24);
+uniform vec3 shallow : source_color = vec3(0.10, 0.50, 0.52);
+uniform vec3 horizon : source_color = vec3(0.68, 0.80, 0.90);
+uniform vec3 zenith : source_color = vec3(0.20, 0.42, 0.72);
+uniform vec3 sun_dir = vec3(0.4, 0.74, 0.5);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.92, 0.75);
 
-varying vec3 wpos;
-
-float wave(vec2 p, float t) {
-	return sin(p.x * 0.11 + t * 1.1) * 0.5 + sin(p.y * 0.13 - t * 0.9) * 0.5
-		+ sin((p.x + p.y) * 0.21 + t * 1.7) * 0.25;
-}
+varying vec3 wp;
 
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec2 uv = (wpos.xz - bounds.xy) / bounds.zw;
-	float h = -14.0;
-	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
-		h = texture(heightmap, uv).r;
-	}
-	float depth = clamp(-h / 9.0, 0.0, 1.0);
-	vec3 col = mix(shallow, deep, smoothstep(0.0, 1.0, depth));
+	vec2 uv = (wp.xz - bounds.xy) / bounds.zw;
+	float h = texture(depth_map, uv).r * 16.0 - 12.0;
+	float inside = step(0.0, uv.x) * step(0.0, uv.y) * step(uv.x, 1.0) * step(uv.y, 1.0);
+	h = mix(-12.0, h, inside);
+	float d = max(-h, 0.0);
 	float t = TIME;
-	// moving foam lines that hug the shore
-	float shore = smoothstep(2.6, 0.0, -h);
-	float lines = sin(-h * 3.2 + t * 1.6 + sin(wpos.x * 0.07 + wpos.z * 0.05) * 2.0);
-	float foam = shore * smoothstep(0.55, 0.95, lines) * 0.7 + smoothstep(0.7, 0.05, -h) * 0.85;
-	// sparkle
-	float w = wave(wpos.xz, t);
-	float sp = smoothstep(0.97, 1.0, sin(wpos.x * 0.37 + t * 1.3) * sin(wpos.z * 0.31 - t * 1.1)) * (1.0 - shore);
-	col = mix(col, foam_col, clamp(foam, 0.0, 1.0));
-	col += vec3(sp * 0.12);
-	ALBEDO = col;
-	float e = 0.6;
-	float dx = wave(wpos.xz + vec2(e, 0.0), t) - w;
-	float dz = wave(wpos.xz + vec2(0.0, e), t) - w;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-dx * 0.35, 1.0, -dz * 0.35)), 0.0)).xyz);
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.7;
-	METALLIC = 0.0;
+	vec3 a = texture(ripple, wp.xz * 0.045 + vec2(t * 0.012, t * 0.008)).rgb;
+	vec3 b = texture(ripple, wp.xz * 0.13 - vec2(t * 0.017, -t * 0.011)).rgb;
+	vec2 n2 = a.xy + b.xy - 1.0;
+	vec3 V = normalize(CAMERA_POSITION_WORLD - wp);
+	float far = clamp(length(CAMERA_POSITION_WORLD - wp) / 420.0, 0.0, 1.0);
+	vec3 n = normalize(vec3(n2.x * mix(0.5, 0.16, far), 1.0, n2.y * mix(0.5, 0.16, far)));
+	// the bottom, refracted a little and tinted by the water over it
+	vec3 bottom = texture(map, uv + n2 * 0.0016 * min(d, 2.0)).rgb;
+	vec3 body = mix(bottom * vec3(0.72, 0.97, 0.95), mix(shallow, deep, smoothstep(1.0, 9.0, d)), 1.0 - exp(-d * 0.62));
+	float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+	vec3 R = reflect(-V, n);
+	vec3 sky = mix(horizon, zenith, pow(clamp(R.y, 0.0, 1.0), 0.5));
+	vec3 c = mix(body, sky, min(fres, 0.75));
+	float s = max(dot(R, sun_dir), 0.0);
+	c += sun_col * (pow(s, 420.0) * 2.2 + pow(s, 40.0) * 0.10);
+	// surf: broken white lines that wash in and out
+	float wob = a.x * 1.3 + b.y * 0.9;
+	float wash = sin(d * 2.6 + t * 0.9 + wob * 3.0);
+	float foam = smoothstep(0.62, 0.95, wash) * smoothstep(2.3, 0.2, d) * 0.75 + smoothstep(0.42 + 0.18 * sin(t * 0.8 + wp.x * 0.05), 0.0, d);
+	foam *= smoothstep(0.50, 0.72, b.x + a.y * 0.5 + 0.1);
+	ALBEDO = mix(c, vec3(0.93, 0.97, 0.98), clamp(foam, 0.0, 1.0) * 0.85 * inside);
 }

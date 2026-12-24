@@ -121,17 +121,37 @@ def place(src, loc, rot, scale):
 
 
 def scatter(srcs, n, size, reach, zf, sf, tilt=0.0):
-    """n instances over a size x size tile; repeats any that cross an edge."""
+    """n instances over a size x size tile; repeats any that cross an edge.
+    Uses face instancing (one little quad per copy), so tens of thousands are cheap."""
+    quads = {id(s): ([], []) for s in srcs}
     for i in range(n):
         x, y = random.random() * size, random.random() * size
-        r = (random.uniform(-tilt, tilt), random.uniform(-tilt, tilt), random.random() * math.tau)
+        m = Euler((random.uniform(-tilt, tilt), random.uniform(-tilt, tilt), random.random() * math.tau)).to_matrix()
         s = sf()
+        s = s[0] if hasattr(s, "__len__") else s
         src = random.choice(srcs)
         z = zf(x, y)
         for dx in (-size, 0, size):
             for dy in (-size, 0, size):
                 if -reach < x + dx < size + reach and -reach < y + dy < size + reach:
-                    place(src, (x + dx, y + dy, z), r, s)
+                    v, f = quads[id(src)]
+                    b = len(v)
+                    h = s / 2           # instance scale = sqrt(face area)
+                    for q in ((-h, -h, 0), (h, -h, 0), (h, h, 0), (-h, h, 0)):
+                        v.append(m @ Vector(q) + Vector((x + dx, y + dy, z)))
+                    f.append((b, b + 1, b + 2, b + 3))
+    for src in srcs:
+        v, f = quads[id(src)]
+        me = bpy.data.meshes.new("inst")
+        me.from_pydata(v, [], f)
+        o = bpy.data.objects.new("inst", me)
+        sc.collection.objects.link(o)
+        o.instance_type = "FACES"
+        o.use_instance_faces_scale = True
+        o.show_instancer_for_render = False
+        c = bpy.data.objects.new("src", src.data)
+        sc.collection.objects.link(c)
+        c.parent = o
 
 
 # --- periodic noise with numpy ---------------------------------------------
@@ -238,8 +258,10 @@ def leaf_mesh(mat, L=1.0, W=.5, fold=.12, droop=.15, name="leaf"):
 
 if PART == "grass":
     # 2.4 m of real lawn, seen from above
+    sc.cycles.samples = 14
+    sc.cycles.max_bounces = 2
     S = 2.4
-    mats = [material("g1", "#3f6b22", "#7d9a3c", .55, .35), material("g2", "#56802b", "#93a64a", .55, .35), material("dry", "#8f8a4c", "#b5a868", .7, .25)]
+    mats = [material("g1", "#3f6b22", "#7d9a3c", .55), material("g2", "#56802b", "#93a64a", .55), material("dry", "#8f8a4c", "#b5a868", .7)]
     tufts = [blades(34, .055, .05, .13, 1.0, .0022, mats[i % 2], "t%d" % i) for i in range(6)] + [blades(14, .05, .04, .1, 1.3, .002, mats[2], "td")]
     clover = []
     cm = material("cl", "#3d6f2c", "#5e8f3e", .5, .3)
@@ -256,7 +278,7 @@ if PART == "grass":
         clover.append(mesh_obj("clover", v, f, cm, link=False))
     soil = material("soil", "#4a3b26", rough=1)
     mesh_obj("soil", [(-1, -1, 0), (S + 1, -1, 0), (S + 1, S + 1, 0), (-1, S + 1, 0)], [(0, 1, 2, 3)], soil)
-    scatter(tufts, 9000, S, .2, lambda x, y: 0, lambda: random.uniform(.7, 1.35), .15)
+    scatter(tufts, 7000, S, .2, lambda x, y: 0, lambda: random.uniform(.7, 1.35), .15)
     scatter(clover, 1500, S, .05, lambda x, y: random.uniform(.0, .02), lambda: random.uniform(.8, 1.6), .3)
     light(2.6, .9)
     camera(S, res=1024)
@@ -609,3 +631,25 @@ elif PART == "detail":
         chans.append(np.clip((d - 1) / d.std() * .19 + .5, 0, 1))
         print(name, "mean", px.reshape(-1, 4)[:, :3].mean(0))
     save("detail", np.dstack(chans))
+
+elif PART == "ripple":
+    # wind ripples on water, as a normal map
+    n = 512
+    h = fbm(n, 6, 6, 91, .55) + .5 * fbm(n, 5, 10, 92, .5, True)
+    _, nrm = shade(h, 7.0)
+    save("ripple", nrm * .5 + .5)
+
+elif PART == "surfaces":
+    # every building surface in one strip, loaded by the game as a texture array
+    S = 512
+    out = np.ones((S * 9, S, 3), np.float32)
+    for k, name in enumerate((None, "b_siding", "b_shingle", "b_brick", "b_stone", "b_wood", "b_plaster", "bark", "gravel")):
+        if name is None:
+            continue
+        im = bpy.data.images.load(os.path.join(OUT, name + ".png"))
+        im.colorspace_settings.name = "Non-Color"
+        if im.size[0] != S:
+            im.scale(S, S)
+        px = np.empty(S * S * 4, np.float32); im.pixels.foreach_get(px)
+        out[k * S:(k + 1) * S] = px.reshape(S, S, 4)[::-1, :, :3]
+    save("surfaces", out)

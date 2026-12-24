@@ -95,11 +95,6 @@ static func near_track(x: float, z: float) -> float:
 ## [Vector3 point, flag] where flag 1 = tunnel (leave the hill), 2 = bridge.
 static func carve(samples: Array) -> void:
 	_init_noise()
-	if not G.baking() and FileAccess.file_exists("res://baked/terrain.bin"):
-		var f := FileAccess.open("res://baked/terrain.bin", FileAccess.READ)
-		heights = f.get_var()
-		corridor = f.get_var()
-		return
 	heights.resize(RES * RES)
 	corridor.resize(RES * RES)
 	var c := cell()
@@ -147,11 +142,6 @@ static func carve(samples: Array) -> void:
 			var bed := by - 0.35
 			var wgt := smoothstep(17.0, 4.5, d)
 			heights[idx(i, j)] = lerpf(h, bed, wgt)
-	if G.baking():
-		DirAccess.make_dir_recursive_absolute("res://baked")
-		var f := FileAccess.open("res://baked/terrain.bin", FileAccess.WRITE)
-		f.store_var(heights)
-		f.store_var(corridor)
 
 ## Blend weights for the ground shader: r sand, g rock, b dirt, a snow.
 static func ground_color(x: float, z: float, h: float, ny: float, track: float) -> Color:
@@ -181,8 +171,7 @@ static func build_mesh(parent: Node3D) -> void:
 	var per := (RES - 1) / tiles + 1
 	var normals := PackedVector3Array()
 	normals.resize(RES * RES)
-	var all_baked := not G.baking() and ResourceLoader.exists("res://baked/ground_3_3.res")
-	for j in (0 if all_baked else RES):
+	for j in RES:
 		for i in RES:
 			var hl := heights[idx(maxi(i - 1, 0), j)]
 			var hr := heights[idx(mini(i + 1, RES - 1), j)]
@@ -210,14 +199,6 @@ static func build_mesh(parent: Node3D) -> void:
 				if land:
 					break
 			if not land:
-				continue
-			var bp := "res://baked/ground_%d_%d.res" % [ti, tj]
-			if not G.baking() and ResourceLoader.exists(bp):
-				var bm := MeshInstance3D.new()
-				bm.mesh = load(bp)
-				bm.mesh.surface_set_material(0, ground_material())
-				bm.name = "Ground%d_%d" % [ti, tj]
-				parent.add_child(bm)
 				continue
 			var any_land := false
 			for j in range(j0, j1):
@@ -248,8 +229,6 @@ static func build_mesh(parent: Node3D) -> void:
 			arr[Mesh.ARRAY_INDEX] = I
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-			if G.baking():
-				ResourceSaver.save(m, "res://baked/ground_%d_%d.res" % [ti, tj])
 			m.surface_set_material(0, ground_material())
 			var mi := MeshInstance3D.new()
 			mi.mesh = m
@@ -261,26 +240,7 @@ static func ground_material() -> ShaderMaterial:
 	if _ground_mat == null:
 		_ground_mat = ShaderMaterial.new()
 		_ground_mat.shader = load("res://scripts/ground.gdshader")
-		_ground_mat.set_shader_parameter("grass_tex", load("res://textures/grass_alb.jpg"))
-		_ground_mat.set_shader_parameter("grass_nrm", load("res://textures/grass_nrm.png"))
-		_ground_mat.set_shader_parameter("sand_tex", load("res://textures/sand_alb.jpg"))
-		_ground_mat.set_shader_parameter("rock_tex", load("res://textures/redrock_alb.jpg"))
-		_ground_mat.set_shader_parameter("dirt_tex", load("res://textures/road_alb.jpg"))
-		var nt := NoiseTexture2D.new()
-		nt.width = 256
-		nt.height = 256
-		nt.seamless = true
-		var fn := FastNoiseLite.new()
-		fn.frequency = 0.02
-		fn.fractal_octaves = 3
-		nt.noise = fn
-		_ground_mat.set_shader_parameter("noise_tex", nt)
+		_ground_mat.set_shader_parameter("detail", load("res://textures/real/detail.png"))
+		if ResourceLoader.exists("res://baked/ground_map.png"):
+			_ground_mat.set_shader_parameter("map", load("res://baked/ground_map.png"))
 	return _ground_mat
-
-## Heightmap texture for the water shader (foam where land meets sea).
-static func height_texture() -> ImageTexture:
-	var img := Image.create(RES, RES, false, Image.FORMAT_RF)
-	for j in RES:
-		for i in RES:
-			img.set_pixel(i, j, Color(heights[idx(i, j)], 0, 0))
-	return ImageTexture.create_from_image(img)

@@ -362,22 +362,95 @@ func next_split(t: int, d: float, maxd := 1e9):
 			best = s
 	return best
 
-# ------------------------------------------------------------------ meshes
+# ------------------------------------------------------------------ saving
+
+## Everything the game needs to run trains, without rebuilding the railway.
+func dump() -> Dictionary:
+	var out := {"tr": [], "splits": splits, "merges": merges}
+	for tk in tr:
+		out.tr.append({"pts": tk.pts, "flags": tk.flags, "closed": tk.closed, "length": tk.length, "step": tk.step, "name": tk.name})
+	return out
+
+func restore(d: Dictionary) -> void:
+	for x in d.tr:
+		var tk := Trk.new()
+		tk.pts = x.pts
+		tk.flags = x.flags
+		tk.closed = x.closed
+		tk.length = x.length
+		tk.step = x.step
+		tk.name = x.name
+		tr.append(tk)
+	splits = d.splits
+	merges = d.merges
+
+# ------------------------------------------------------------------ meshes (baker only)
+
+## A mesh in the shared "prop" format (see prop.gdshader).
+class Strip:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var u := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	var i := PackedInt32Array()
+
+	func quad(p: Array, uv: Array, col: Color, layer: int, rough: float, metal := false) -> void:
+		var nn: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]).normalized()
+		var b := v.size()
+		for k in 4:
+			v.append(p[k])
+			n.append(nn)
+			c.append(col)
+			u.append(uv[k])
+			u2.append(Vector2(layer, rough + (2.0 if metal else 0.0)))
+		for k in [0, 1, 2, 0, 2, 3]:
+			i.append(b + k)
+
+	func box(xf: Transform3D, s: Vector3, col: Color, layer: int, rough: float, metal := false, bottom := false) -> void:
+		var h := s * 0.5
+		var faces := [[Vector3(0, 1, 0), Vector3(1, 0, 0)], [Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(-1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 0, 1), Vector3(1, 0, 0)], [Vector3(0, 0, -1), Vector3(1, 0, 0)]]
+		if bottom:
+			faces.append([Vector3(0, -1, 0), Vector3(1, 0, 0)])
+		for f in faces:
+			var nn: Vector3 = f[0]
+			var a: Vector3 = f[1]
+			var b := nn.cross(a)
+			var pa: float = absf(a.dot(h))
+			var pb: float = absf(b.dot(h))
+			var o: Vector3 = nn * absf(nn.dot(h))
+			var pts := [o - a * pa - b * pb, o - a * pa + b * pb, o + a * pa + b * pb, o + a * pa - b * pb]
+			var uv := [Vector2(-pa, -pb), Vector2(-pa, pb), Vector2(pa, pb), Vector2(pa, -pb)]
+			var shade := 1.0 if nn.y > 0.5 else 0.72
+			quad([xf * pts[0], xf * pts[1], xf * pts[2], xf * pts[3]], uv, Color(col.r, col.g, col.b, shade), layer, rough, metal)
+
+	func node(nm: String) -> MeshInstance3D:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = n
+		a[Mesh.ARRAY_COLOR] = c
+		a[Mesh.ARRAY_TEX_UV] = u
+		a[Mesh.ARRAY_TEX_UV2] = u2
+		a[Mesh.ARRAY_INDEX] = i
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(0, World.prop_material())
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.name = nm
+		return mi
 
 func build_meshes() -> void:
-	var gravel := Color(0.64, 0.6, 0.56)
-	var gravel2 := Color(0.56, 0.53, 0.5)
-	var steel := Color(0.5, 0.5, 0.56)
-	var shine := Color(0.86, 0.86, 0.9)
-	var wood := Color(0.56, 0.38, 0.24)
-	var stone := Color(0.78, 0.72, 0.64)
-	var sleeper_xf: Array[Transform3D] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var stone := Color(0.62, 0.58, 0.52)
 	for tk in tr:
 		var n: int = tk.pts.size()
 		var last := n if tk.closed else n - 1
-		var chunk := MB.new()
-		var count := 0
+		var s := Strip.new()
 		var prev := []
+		var count := 0
 		for i in range(0, last + 1):
 			var ii: int = i % n
 			var d: float = i * tk.step
@@ -386,71 +459,54 @@ func build_meshes() -> void:
 			var r := f.cross(Vector3.UP).normalized()
 			var up := Vector3.UP
 			var flag: int = tk.flags[ii]
-			var prof := [
-				p - r * 2.3 - up * 0.6, p - r * 1.45 + up * 0.08, p + r * 1.45 + up * 0.08, p + r * 2.3 - up * 0.6,
-			]
-			if flag == 2:
-				prof = [p - r * 1.9 - up * 0.5, p - r * 1.9 + up * 0.08, p + r * 1.9 + up * 0.08, p + r * 1.9 - up * 0.5]
+			var rot := Basis(r, up, -f)
+			var bed := [p - r * 2.25 - up * 0.62, p - r * 1.42 + up * 0.05, p + r * 1.42 + up * 0.05, p + r * 2.25 - up * 0.62]
 			var rails := []
 			for sx: float in [-0.72, 0.72]:
 				var c := p + r * sx
-				rails.append([c - r * 0.07 + up * 0.08, c - r * 0.06 + up * 0.27, c + r * 0.06 + up * 0.27, c + r * 0.07 + up * 0.08])
+				rails.append([c - r * 0.075 + up * 0.10, c - r * 0.035 + up * 0.17, c - r * 0.04 + up * 0.27, c + r * 0.04 + up * 0.27, c + r * 0.035 + up * 0.17, c + r * 0.075 + up * 0.10])
 			if not prev.is_empty():
 				var a: Array = prev[0]
-				var gc := gravel if (i / 3) % 2 == 0 else gravel2
-				if flag == 2:
-					gc = Color(0.62, 0.45, 0.3)
-				chunk.quad(a[0], prof[0], prof[1], a[1], gc * 0.9)
-				chunk.quad(a[1], prof[1], prof[2], a[2], gc)
-				chunk.quad(a[2], prof[2], prof[3], a[3], gc * 0.9)
+				if flag != 2:
+					var acr := [0.0, 1.07, 3.9, 4.97]
+					for k in 3:
+						s.quad([a[k], bed[k], bed[k + 1], a[k + 1]], [Vector2(acr[k], d - tk.step), Vector2(acr[k], d), Vector2(acr[k + 1], d), Vector2(acr[k + 1], d - tk.step)], Color(0.78, 0.74, 0.68, 0.9 if k == 1 else 0.7), 8, 0.95)
 				for k in 2:
 					var ra: Array = prev[1][k]
 					var rb: Array = rails[k]
-					chunk.quad(ra[0], rb[0], rb[1], ra[1], steel)
-					chunk.quad(ra[1], rb[1], rb[2], ra[2], shine)
-					chunk.quad(ra[2], rb[2], rb[3], ra[3], steel)
+					for q in 5:
+						var top := q == 2
+						s.quad([ra[q], rb[q], rb[q + 1], ra[q + 1]], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Color(0.80, 0.81, 0.84) if top else Color(0.30, 0.19, 0.13, 0.85), 0, 0.22 if top else 0.75, top)
 				count += 1
-			prev = [prof, rails]
-			# sleepers every ~0.9 m
-			if i % 1 == 0 and fmod(d, 0.9) < tk.step:
-				var bas := Basis(r, up, -f)
-				sleeper_xf.append(Transform3D(bas, p + up * 0.13))
-			# bridge piers and railings
-			if flag == 2 and i % 7 == 0:
-				var g := Terrain.h0(p.x, p.z)
-				var bottom := minf(g, -1.0) - 1.0
-				var hgt := p.y - 0.4 - bottom
-				chunk.box(Vector3(p.x, bottom + hgt * 0.5, p.z), Vector3(1.4, hgt, 1.4), stone, Vector3(0, atan2(f.x, f.z), 0))
-				chunk.box(p - up * 0.45, Vector3(4.2, 0.35, 1.8), stone * 0.95, Vector3(0, atan2(f.x, f.z), 0))
+			prev = [bed, rails]
+			if fmod(d, 0.72) < tk.step:
+				var tone := rng.randf_range(0.42, 0.62)
+				var xf := Transform3D(rot * Basis(up, rng.randf_range(-0.03, 0.03)), p + up * 0.04 + f * rng.randf_range(-0.03, 0.03))
+				s.box(xf, Vector3(2.45, 0.16, 0.25), Color(tone, tone * 0.82, tone * 0.66), 5, 0.85)
 			if flag == 2:
-				for sx in [-2.0, 2.0]:
-					if i % 3 == 0:
-						chunk.box(p + r * sx + up * 0.55, Vector3(0.14, 1.0, 0.14), Color(0.95, 0.45, 0.3))
-				if count > 0 and i % 1 == 0:
-					var pp: Vector3 = tk.pts[(i - 1 + n) % n] if i > 0 else p
-					for sx in [-2.0, 2.0]:
-						chunk.rod(pp + r * sx + up * 1.0, p + r * sx + up * 1.0, 0.07, Color(1.0, 0.82, 0.3), 4)
+				# a timber trestle on stone piers
+				var deck := Transform3D(rot, p - up * 0.12)
+				s.box(deck, Vector3(3.6, 0.14, tk.step * 1.02), Color(0.62, 0.50, 0.38), 5, 0.8, false, true)
+				for sx: float in [-1.35, 1.35]:
+					s.box(Transform3D(rot, p + r * sx - up * 0.38), Vector3(0.3, 0.4, tk.step * 1.02), Color(0.42, 0.32, 0.24), 5, 0.85, false, true)
+				for sx: float in [-1.75, 1.75]:
+					s.box(Transform3D(rot, p + r * sx + up * 0.92), Vector3(0.09, 0.09, tk.step * 1.02), Color(0.92, 0.90, 0.84), 5, 0.6, false, true)
+					s.box(Transform3D(rot, p + r * sx + up * 0.50), Vector3(0.05, 0.06, tk.step * 1.02), Color(0.92, 0.90, 0.84), 5, 0.6, false, true)
+					if i % 2 == 0:
+						s.box(Transform3D(rot, p + r * sx + up * 0.42), Vector3(0.11, 1.02, 0.11), Color(0.92, 0.90, 0.84), 5, 0.6)
+				if i % 7 == 0:
+					var g := Terrain.h0(p.x, p.z)
+					var bottom := minf(g, -1.0) - 1.0
+					var hgt := p.y - 0.55 - bottom
+					s.box(Transform3D(rot, Vector3(p.x, bottom + hgt * 0.5, p.z)), Vector3(2.4, hgt, 1.0), Color(0.95, 0.92, 0.86), 4, 0.9)
+					s.box(Transform3D(rot, p - up * 0.62), Vector3(3.3, 0.24, 1.3), Color(0.88, 0.85, 0.78), 4, 0.9, false, true)
 			if count >= 90 or i == last:
-				var mi := chunk.node(null, false)
-				mi.name = "Rail_%s_%d" % [tk.name, i]
+				var mi := s.node("Rail_%s_%d" % [tk.name, i])
+				mi.visibility_range_end = 380.0
 				add_child(mi)
-				chunk = MB.new()
+				s = Strip.new()
 				count = 0
 		_build_tunnels(tk)
-	# sleepers: one MultiMesh for the whole railway
-	var sm := MB.new()
-	sm.box(Vector3.ZERO, Vector3(2.5, 0.14, 0.34), wood)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = sm.mesh()
-	mm.instance_count = sleeper_xf.size()
-	for i in sleeper_xf.size():
-		mm.set_instance_transform(i, sleeper_xf[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.name = "Sleepers"
-	add_child(mmi)
 
 func _build_tunnels(tk) -> void:
 	var n: int = tk.pts.size()
@@ -462,49 +518,49 @@ func _build_tunnels(tk) -> void:
 		var j := i
 		while j < n and tk.flags[j] == 1:
 			j += 1
-		# tube from i-3 to j+3, arch radius 3.4
-		var mb := MB.new()
+		var s := Strip.new()
 		var a0 := maxi(i - 4, 0)
 		var a1 := mini(j + 4, n - 1)
-		var rock := Color(0.38, 0.33, 0.3)
 		var prev := []
-		var segs := 9
+		var segs := 12
 		for k in range(a0, a1 + 1):
 			var d: float = k * tk.step
 			var p: Vector3 = tk.pts[k]
 			var f: Vector3 = tk.dir(d)
 			var r := f.cross(Vector3.UP).normalized()
 			var ring := []
-			for s in segs + 1:
-				var ang := PI * float(s) / segs
-				ring.append(p + r * cos(ang) * 3.6 + Vector3.UP * (sin(ang) * 4.2 - 0.6 + 0.6 * (1.0 - absf(cos(ang)))))
+			for q in segs + 1:
+				var ang := PI * float(q) / segs
+				ring.append(p + r * cos(ang) * 3.1 + Vector3.UP * (sin(ang) * 4.6 - 0.6))
 			if not prev.is_empty():
-				for s in segs:
-					var mid: Vector3 = (ring[s] + ring[s + 1]) * 0.5
-					var nrm := (p + Vector3.UP * 1.0 - mid).normalized()
-					var shade := rock * (0.85 + 0.15 * sin(k * 0.9 + s))
-					mb.quad(prev[s], ring[s], ring[s + 1], prev[s + 1], shade, nrm)
+				# brick lining; daylight fades with the distance from the portals
+				var edge := minf(k - a0, a1 - k)
+				var lamp := 0.35 * exp(-pow(fposmod(k - a0 - 12.0, 24.0) - 12.0, 2.0) * 0.0 - pow(minf(fposmod(k - a0 - 12.0, 24.0), 24.0 - fposmod(k - a0 - 12.0, 24.0)) / 4.0, 2.0))
+				var light := clampf(0.14 + 0.86 * exp(-edge / 5.0) + lamp, 0.0, 1.0)
+				for q in segs:
+					var tone := Color(light, light * 0.93, light * 0.84)
+					s.quad([prev[q + 1], ring[q + 1], ring[q], prev[q]], [Vector2(d - tk.step, (q + 1) * 0.95), Vector2(d, (q + 1) * 0.95), Vector2(d, q * 0.95), Vector2(d - tk.step, q * 0.95)], tone, 3, 0.95)
 			prev = ring
 			if (k - a0) % 24 == 12:
-				var lamp := MB.new()
-				lamp.ball(p + Vector3.UP * 3.9, Vector3(0.5, 0.3, 0.5), Color(1, 0.85, 0.5))
-				add_child(lamp.node(MB.glow_material(), false))
-		# portals: a friendly stone arch at each end
+				var bulb := MB.new()
+				bulb.ball(p + Vector3.UP * 3.75, Vector3(0.34, 0.22, 0.34), Color(1, 0.85, 0.5), 8)
+				add_child(bulb.node(MB.glow_material(), false))
+		# dressed-stone portals with a parapet
 		for e in [a0, a1]:
 			var d: float = e * tk.step
 			var p: Vector3 = tk.pts[e]
 			var f: Vector3 = tk.dir(d)
-			var yaw := atan2(f.x, f.z)
-			var arch := MB.new()
-			var stone := Color(0.82, 0.74, 0.62)
-			for sx in [-1, 1]:
-				arch.box(p + f.cross(Vector3.UP).normalized() * sx * 4.3 + Vector3.UP * 1.6, Vector3(1.6, 5.0, 1.8), stone, Vector3(0, yaw, 0))
-			for s in 9:
-				var ang := PI * float(s) / 8.0
-				var rr := f.cross(Vector3.UP).normalized()
-				var q := p + rr * cos(ang) * 4.2 + Vector3.UP * (sin(ang) * 4.6 + 0.2)
-				arch.box(q, Vector3(1.5, 1.2, 1.9), stone * (0.92 + 0.08 * (s % 2)), Vector3(0, yaw, -ang + PI * 0.5) if false else Vector3(0, yaw, 0))
-			arch.ball(p + Vector3.UP * 6.3, Vector3(1.4, 1.4, 0.5), Color(1.0, 0.55, 0.65), 10, Vector3(0, yaw, 0))
-			add_child(arch.node())
-		add_child(mb.node(null, false))
+			var r := f.cross(Vector3.UP).normalized()
+			var rot := Basis(r, Vector3.UP, -f)
+			for sx in [-1.0, 1.0]:
+				s.box(Transform3D(rot, p + r * sx * 4.2 + Vector3.UP * 1.3), Vector3(2.2, 5.4, 1.5), Color(0.95, 0.92, 0.86), 4, 0.9)
+				s.box(Transform3D(rot, p + r * sx * 5.0 + Vector3.UP * 3.0), Vector3(0.9, 9.0, 1.9), Color(0.86, 0.83, 0.77), 4, 0.9)
+			for q in 11:
+				var ang := PI * float(q) / 10.0
+				var c := p + r * cos(ang) * 3.55 + Vector3.UP * (sin(ang) * 5.0 - 0.6)
+				s.box(Transform3D(rot * Basis(Vector3(0, 0, 1), ang - PI * 0.5), c), Vector3(1.15, 0.95, 1.75), Color(1, 0.97, 0.9) if q == 5 else Color(0.9, 0.87, 0.8), 4, 0.85, false, true)
+			for sx in [-1.0, 1.0]:
+				s.box(Transform3D(rot, p + r * sx * 2.7 + Vector3.UP * 5.1), Vector3(3.6, 1.9, 1.4), Color(0.92, 0.89, 0.82), 4, 0.9)
+			s.box(Transform3D(rot, p + Vector3.UP * 6.3), Vector3(11.0, 0.6, 1.9), Color(0.98, 0.95, 0.88), 4, 0.85)
+		add_child(s.node("Tunnel_%s_%d" % [tk.name, i]))
 		i = j
