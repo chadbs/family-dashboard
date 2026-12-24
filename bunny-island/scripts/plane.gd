@@ -5,7 +5,7 @@ extends RefCounted
 ## plane steers itself), and land in snowy Colorado where Grandma, Grandpa
 ## and the cousins are waiting by their cabin for big hugs. Then home again.
 
-const COLORADO := Vector3(0, 0, 5200)    # far beyond the sea, past the fog
+const COLORADO := Vector3(0, 40, 5200)    # far beyond the sea, past the fog
 const FLY_SPEED := 30.0
 
 var g                    # the game (main.gd)
@@ -19,40 +19,18 @@ var flying := false
 
 static func build_plane() -> Node3D:
 	var root := Node3D.new()
-	var m := MB.new()
-	var body := Color(0.98, 0.5, 0.45)
-	var cream := Color(1.0, 0.96, 0.88)
-	var blue := Color(0.3, 0.6, 1.0)
-	m.add("capsule", MB.T(Vector3(0, 1.6, 0), Vector3(2.6, 7.6, 2.6), Vector3(PI * 0.5, 0, 0)), body, 16)
-	m.ball(Vector3(0, 1.6, -3.4), Vector3(1.9, 1.9, 1.4), cream, 14)                 # nose
-	m.box(Vector3(0, 1.3, -0.6), Vector3(10.0, 0.25, 1.9), cream)                     # lower wing
-	m.box(Vector3(0, 3.5, -0.6), Vector3(10.4, 0.25, 1.9), body)                      # upper wing
-	for sx in [-3.8, 3.8]:
-		for z in [-1.2, 0.0]:
-			m.cyl(Vector3(sx, 2.4, z), 0.07, 2.2, cream, 6)                         # struts
-	m.box(Vector3(0, 1.9, 3.4), Vector3(3.6, 0.18, 1.2), body)                        # tail wing
-	m.box(Vector3(0, 2.6, 3.6), Vector3(0.18, 1.6, 1.1), blue)                        # fin
-	m.box(Vector3(0, 2.75, -1.1), Vector3(1.5, 0.6, 0.12), Color(0.75, 0.9, 1.0))     # windscreen
-	for sx in [-1.0, 1.0]:
-		m.rod(Vector3(sx * 0.5, 1.2, -1.2), Vector3(sx * 1.0, 0.45, -1.2), 0.08, cream, 6)
-		m.cyl(Vector3(sx * 1.05, 0.42, -1.2), 0.42, 0.25, Color(0.2, 0.2, 0.24), 12, Vector3(0, 0, PI * 0.5))
-	m.ball(Vector3(0, 0.6, 3.5), Vector3(0.3, 0.3, 0.3), Color(0.2, 0.2, 0.24), 8)
-	for z in [-1.8, 0.0, 1.6]:
-		m.ball(Vector3(0, 2.6, z), Vector3(1.6, 0.4, 1.3), Color(0.55, 0.35, 0.25), 10)   # open seats
-	m.box(Vector3(1.32, 1.7, 0.3), Vector3(0.05, 0.5, 3.5), blue)                    # stripe
-	m.box(Vector3(-1.32, 1.7, 0.3), Vector3(0.05, 0.5, 3.5), blue)
-	root.add_child(m.node())
-	var p := Node3D.new()
-	p.position = Vector3(0, 1.6, -4.15)
-	root.add_child(p)
-	var pm := MB.new()
-	pm.box(Vector3.ZERO, Vector3(3.4, 0.35, 0.08), Color(0.35, 0.25, 0.2))
-	pm.ball(Vector3(0, 0, -0.1), Vector3(0.45, 0.45, 0.4), blue, 10)
-	p.add_child(pm.node())
+	root.add_child(World.model("plane"))
+	var p := World.model("plane_prop")
+	p.position = Vector3(0, 1.6, -3.75)
 	p.name = "Prop"
+	root.add_child(p)
+	var sh := Kit.shadow(9.0, 8.0)
+	sh.name = "Shadow"
+	sh.position.y = 0.06
+	root.add_child(sh)
 	for z in [-1.8, 0.0, 1.6]:
 		var s := Node3D.new()
-		s.position = Vector3(0, 2.55, z)
+		s.position = Vector3(0, 2.3, z)
 		s.name = "Seat"
 		root.add_child(s)
 	return root
@@ -104,6 +82,7 @@ func run(st: Dictionary) -> void:
 	var fwd: Vector3 = st.fwd
 	var spd := 0.0
 	var dist := 0.0
+	plane.get_node("Shadow").visible = false
 	while t < 5.0:
 		await tree.process_frame
 		var dt := tree.root.get_process_delta_time()
@@ -111,7 +90,9 @@ func run(st: Dictionary) -> void:
 		spd = minf(spd + dt * 9.0, FLY_SPEED)
 		dist += spd * dt
 		var lift := maxf(0.0, dist - 35.0) * 0.35
-		plane.global_position = start + fwd * dist + Vector3.UP * lift
+		var at := start + fwd * dist + Vector3.UP * lift
+		at.y = maxf(at.y, Terrain.height(at.x, at.z) + minf(12.0, dist * 0.1))
+		plane.global_position = at
 		plane.rotation.x = -clampf(lift * 0.02, 0.0, 0.25) if lift > 0.0 else 0.0
 		spin(dt, 30.0)
 		cam.cine_look = plane.global_position
@@ -126,6 +107,9 @@ func run(st: Dictionary) -> void:
 		colorado.queue_free()
 		colorado = null
 	park()
+	plane.get_node("Shadow").visible = true
+	for h in g.world.island.find_children("Headland*", "MeshInstance3D", true, false):
+		h.visible = true
 	for i in riders.size():
 		var c: Critter = riders[i]
 		if is_instance_valid(c):
@@ -136,7 +120,8 @@ func run(st: Dictionary) -> void:
 	cam.cine_pos = plane.global_position + st.right * 14.0 + st.fwd * 8.0 + Vector3.UP * 6.0
 	cam.cine_look = plane.global_position + Vector3.UP * 2.0
 	cam.snap()
-	g.world.env.fog_enabled = true
+	g.world.env.fog_density = 0.00105
+	g.world.env.ambient_light_energy = 1.0
 	g.hud.fade(0.0, 0.6)
 	G.say("We're home! What a great trip!", true)
 	for i in riders.size():
@@ -165,6 +150,10 @@ func _fly(fwd: Vector3) -> void:
 	var pos := plane.global_position
 	pos.y = maxf(pos.y, 30.0)
 	_build_course(pos, fwd)
+	# no far-off headland may sit in the way
+	for h in g.world.island.find_children("Headland*", "MeshInstance3D", true, false):
+		var c: Vector3 = h.global_transform * h.get_aabb().get_center() - pos
+		h.visible = c.dot(fwd) < 0.0 or absf(c.dot(fwd.cross(Vector3.UP))) > 420.0
 	G.say("Fly through the golden rings!" if not G.little() else "Wheee! We're flying!", true)
 	var t := 0.0
 	var bank := 0.0
@@ -192,6 +181,9 @@ func _fly(fwd: Vector3) -> void:
 		var dir := Vector3(sin(heading), 0, cos(heading))
 		pos += dir * FLY_SPEED * dt
 		pos.y = clampf(pos.y + climb * 14.0 * dt, 18.0, 95.0)
+		var over := maxf(Terrain.height(pos.x, pos.z), Terrain.height(pos.x + dir.x * 25.0, pos.z + dir.z * 25.0)) + 14.0
+		if pos.y < over:
+			pos.y = move_toward(pos.y, over, 22.0 * dt)
 		plane.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.FORWARD, bank) * Basis(Vector3.RIGHT, climb * 0.25), pos)
 		spin(dt, 40.0)
 		cam.cine_rate = 4.0
@@ -239,7 +231,7 @@ func _build_course(start: Vector3, fwd: Vector3) -> void:
 		lat = clampf(lat, -40.0, 40.0)
 		y = clampf(y + randf_range(-10.0, 10.0), 25.0, 80.0)
 		var c := start + fwd * (90.0 + i * 70.0) + side * lat
-		c.y = y
+		c.y = maxf(y, Terrain.height(c.x, c.z) + 18.0)
 		var n := MeshInstance3D.new()
 		n.mesh = mesh
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -248,14 +240,30 @@ func _build_course(start: Vector3, fwd: Vector3) -> void:
 		rings.append([n, c, false])
 	# a few clouds to swoop past
 	for i in 10:
-		var cm := MB.new()
-		for k in 5:
-			var s := randf_range(10.0, 18.0)
-			cm.ball(Vector3(k * 7.0 - 14.0, randf_range(-2, 3), randf_range(-4, 4)), Vector3(s, s * 0.6, s * 0.8), Color(1, 1, 1), 10)
-		var cn := cm.node(null, false)
+		var cn := MeshInstance3D.new()
+		cn.mesh = puff_mesh()
+		cn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cn.scale = Vector3(1, 0.62, 1) * randf_range(60.0, 105.0)
 		g.add_child(cn)
-		cn.global_position = start + fwd * (120.0 + i * 95.0) + side * randf_range(-70.0, 70.0) + Vector3.UP * randf_range(10.0, 60.0)
+		cn.global_position = start + fwd * (160.0 + i * 100.0) + side * randf_range(28.0, 85.0) * (1.0 if i % 2 == 0 else -1.0) + Vector3.UP * randf_range(0.0, 50.0)
 		rings.append([cn, Vector3(0, -9999, 0), true])
+
+static var _puff: QuadMesh
+
+static func puff_mesh() -> QuadMesh:
+	if _puff == null:
+		_puff = QuadMesh.new()
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://baked/puff.png")
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		m.distance_fade_min_distance = 6.0
+		m.distance_fade_max_distance = 40.0
+		_puff.material = m
+	return _puff
 
 func _clear_course() -> void:
 	for r in rings:
@@ -265,67 +273,100 @@ func _clear_course() -> void:
 
 # ------------------------------------------------------------------ Colorado
 
+## Snowy Rockies round a little valley, all made in Blender.
 func _build_colorado() -> void:
 	colorado = Node3D.new()
 	g.add_child(colorado)
 	colorado.global_position = COLORADO
-	# snowy valley floor
-	var gm := MB.new()
-	gm.cyl(Vector3(0, -0.5, 0), 520.0, 1.0, Color(0.93, 0.95, 1.0), 48)
-	gm.box(Vector3(0, 0.05, 0), Vector3(14, 0.1, 160), Color(0.45, 0.45, 0.5))    # runway
-	for k in 12:
-		gm.box(Vector3(0, 0.12, -70 + k * 12.0), Vector3(0.6, 0.05, 5.0), Color(1, 1, 1))
-	var r := RandomNumberGenerator.new()
-	r.seed = 1876
-	# the Rocky Mountains all around
-	for i in 22:
-		var a := TAU * i / 22.0 + r.randf_range(-0.1, 0.1)
-		var dist := r.randf_range(300.0, 400.0)
-		var h := r.randf_range(90.0, 190.0)
-		var base := Vector3(cos(a) * dist, 0, sin(a) * dist)
-		var w := h * r.randf_range(0.5, 0.75)
-		gm.cone(base + Vector3.UP * h * 0.5, w, h, Color(0.45, 0.48, 0.55), 7, Vector3(0, r.randf() * TAU, 0))
-		gm.cone(base + Vector3.UP * h * 0.82, w * 0.36, h * 0.36, Color(0.98, 0.99, 1.0), 7, Vector3(0, r.randf() * TAU, 0))
-	colorado.add_child(gm.node())
-	# pine forest
-	var pine := Kit.merged("res://models/nature/tree_pineTallA_detailed.glb")
-	var ph := maxf(pine.get_aabb().size.y, 0.1)
-	var xfs := []
-	for i in 260:
-		var a := r.randf() * TAU
-		var d := r.randf_range(30.0, 190.0)
-		var p := Vector3(cos(a) * d, 0, sin(a) * d)
-		if absf(p.x) < 14.0:
-			continue
-		var s := r.randf_range(7.0, 12.0) / ph
-		xfs.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s, s)), p))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = pine
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	colorado.add_child(mmi)
-	# Grandma and Grandpa's cabin, with a snowman
-	Kit.spawn("res://models/gemini/cabin.glb", colorado, COLORADO + Vector3(-24, 0, 40), PI * 0.5, 2.0)
-	var sm := MB.new()
-	sm.ball(Vector3(0, 1.0, 0), Vector3(2.2, 2.0, 2.2), Color(1, 1, 1), 14)
-	sm.ball(Vector3(0, 2.6, 0), Vector3(1.6, 1.5, 1.6), Color(1, 1, 1), 14)
-	sm.ball(Vector3(0, 3.8, 0), Vector3(1.1, 1.1, 1.1), Color(1, 1, 1), 14)
-	sm.cone(Vector3(0, 3.8, 0.75), 0.12, 0.6, Color(1, 0.5, 0.1), 8, Vector3(PI * 0.5, 0, 0))
-	sm.cyl(Vector3(0, 4.45, 0), 0.5, 0.6, Color(0.15, 0.15, 0.2), 12)
-	var smn := sm.node()
-	colorado.add_child(smn)
-	smn.global_position = COLORADO + Vector3(-14, 0, 30)
+	var land: Node3D = load("res://models/real/colorado.glb").instantiate()
+	World.dress(land, snow_material())
+	colorado.add_child(land)
+	var s := Tracks.Strip.new()                                  # the cleared runway
+	s.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, -10)), Vector3(13, 0.16, 190), Color(0.30, 0.31, 0.34), 6, 0.9)
+	for k in 14:
+		s.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.11, -96 + k * 13.0)), Vector3(0.5, 0.02, 5.0), Color(0.92, 0.92, 0.90), 0, 0.8)
+	for sx in [-1.0, 1.0]:
+		s.box(Transform3D(Basis.IDENTITY, Vector3(sx * 6.1, 0.11, -10)), Vector3(0.22, 0.02, 188), Color(0.92, 0.92, 0.90), 0, 0.8)
+		for k in 16:
+			s.box(Transform3D(Basis.IDENTITY, Vector3(sx * 6.9, 0.35, -100 + k * 12.0)), Vector3(0.16, 0.5, 0.16), Color(1.0, 0.72, 0.25), 10, 0.5)
+	colorado.add_child(s.node("Runway"))
+	# the forest: whole trees close by, simple ones up the hillsides
+	var f := FileAccess.open("res://baked/colorado.json", FileAccess.READ)
+	var trees: Array = JSON.parse_string(f.get_as_text()).trees
+	var lots := [[], [], [], []]
+	for q in trees:
+		var near := Vector2(q[0], q[2]).length() < 70.0
+		var k: float = q[3]
+		lots[int(q[4]) + (0 if near else 2)].append(Transform3D(Basis(Vector3.UP, fmod(absf(q[0]) * 7.3, TAU)).scaled(Vector3(k, k, k)), Vector3(q[0], q[1], q[2])))
+	for i in 4:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = World.plant_mesh(["pine1", "pine2", "pine1_far", "pine2_far"][i])
+		mm.instance_count = lots[i].size()
+		for j in lots[i].size():
+			mm.set_instance_transform(j, lots[i][j])
+			mm.set_instance_color(j, Color(1.15, 1.35, 1.75) * (0.85 + 0.3 * fmod(j * 0.37, 1.0)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = World.plant_material()
+		colorado.add_child(mmi)
+	# Grandma and Grandpa's cabin, a snowman and a Christmas tree
+	for m in [["cabin", Vector3(-24, 0, 34), -PI * 0.5, 1.0], ["snowman", Vector3(-14.5, 0, 27), -PI * 0.62, 0.72], ["baubles", Vector3(-15.5, 0, 9), 0.0, 1.0]]:
+		var n := World.model(m[0])
+		n.position = m[1]
+		n.rotation.y = m[2]
+		n.scale = Vector3.ONE * m[3]
+		colorado.add_child(n)
+	var xmas := MeshInstance3D.new()
+	xmas.mesh = World.plant_mesh("pine1")
+	xmas.material_override = World.plant_material()
+	xmas.scale = Vector3.ONE * (6.4 / xmas.mesh.get_aabb().size.y)
+	xmas.position = Vector3(-15.5, 0, 9)
+	colorado.add_child(xmas)
+	for q in [[Vector3(-24, 0.05, 34), 13.0], [Vector3(-14.5, 0.05, 27), 2.6], [Vector3(-15.5, 0.05, 9), 5.0]]:
+		var sh := Kit.shadow(q[1], q[1])
+		sh.position = q[0]
+		colorado.add_child(sh)
+	# gentle snowfall
+	var snow := CPUParticles3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.09, 0.09)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	qm.material = sm
+	snow.mesh = qm
+	snow.amount = 260
+	snow.lifetime = 7.0
+	snow.preprocess = 7.0
+	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	snow.emission_box_extents = Vector3(22, 1, 22)
+	snow.direction = Vector3(0.2, -1, 0.1)
+	snow.spread = 12.0
+	snow.gravity = Vector3.ZERO
+	snow.initial_velocity_min = 1.6
+	snow.initial_velocity_max = 2.6
+	snow.position = Vector3(-3, 13, 14)
+	colorado.add_child(snow)
+
+static var _snow_mat: ShaderMaterial
+
+static func snow_material() -> ShaderMaterial:
+	if _snow_mat == null:
+		_snow_mat = ShaderMaterial.new()
+		_snow_mat.shader = load("res://scripts/snow.gdshader")
+		_snow_mat.set_shader_parameter("map", load("res://baked/colorado_map.png"))
+		_snow_mat.set_shader_parameter("detail", load("res://textures/real/detail.png"))
+	return _snow_mat
 
 func _colorado(riders: Array) -> void:
 	var tree: SceneTree = g.get_tree()
 	var cam: CamRig = g.cam
 	_clear_course()
 	_build_colorado()
-	g.world.env.fog_enabled = false
+	g.world.env.fog_density = 0.0005
+	g.world.env.ambient_light_energy = 1.55        # snow throws light everywhere
 	# the welcome party: Grandma, Grandpa and the cousins
 	var party := []
 	var spots := [Vector3(-9, 0, 26), Vector3(-11, 0, 22), Vector3(-8, 0, 19), Vector3(-12, 0, 17), Vector3(-9, 0, 14)]
@@ -355,16 +396,16 @@ func _colorado(riders: Array) -> void:
 		p.y = lerpf(from.y, to.y, smoothstep(0.0, 0.85, t / dur))
 		plane.global_transform = Transform3D(Basis.looking_at(land_dir, Vector3.UP) * Basis(Vector3.RIGHT, -0.08 * (1.0 - a)), p)
 		spin(dt, 30.0 * (1.2 - a))
-		cam.cine_pos = p + Vector3(16, 6, 18)
-		cam.cine_look = p + Vector3.UP * 2.0
+		cam.cine_pos = p + Vector3(15, 3.5 + 3.0 * a, -20).lerp(Vector3(13, 5, 14), a)
+		cam.cine_look = p + Vector3.UP * (2.0 + 5.0 * (1.0 - a))
 		if t < 0.1:
 			cam.snap()
 	g.sfx.play("boing", -4.0, 0.7)
 	for c in party:
 		c.cheer(3.0)
 	G.say("We made it to Colorado! Hugs for Grandma and Grandpa and the cousins!", true)
-	cam.cine_pos = COLORADO + Vector3(10, 5, 4)
-	cam.cine_look = COLORADO + Vector3(-8, 1.5, 18)
+	cam.cine_pos = COLORADO + Vector3(1.5, 3.4, 9)
+	cam.cine_look = COLORADO + Vector3(-12, 2.0, 22)
 	for i in riders.size():
 		var c: Critter = riders[i]
 		if not is_instance_valid(c):

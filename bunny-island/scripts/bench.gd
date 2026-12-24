@@ -13,6 +13,9 @@ func run(game) -> void:
 	g = game
 	var args := OS.get_cmdline_user_args()
 	var quick := "--bench=quick" in args
+	if "--bench=cards" in args:
+		await _cards()
+		return
 	if "--bench=zoo" in args:
 		await _zoo()
 		return
@@ -246,3 +249,54 @@ func _zoo() -> void:
 		for c in made: c.queue_free()
 		i += 1
 	get_tree().quit()
+
+## Photographs the Train and Colorado menu cards: --bench=cards --views=DIR
+func _cards() -> void:
+	var dir := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--views="): dir = a.substr(8)
+	g.state = "bench"
+	g.hud.close_menu()
+	g.hud.visible = false
+	g.cam.set_process(false)
+	g.train.smoke.emitting = true
+	var st: Dictionary = g.places.by_id.home
+	for i in 3:
+		var c := Critter.make(["bunny", "turtle", "bunny"][i], 1.5, ["white", "white", "cream"][i], Critter.ACCENTS[i], i)
+		g.add_child(c)
+		c.global_position = g.train.engine.global_position + st.right * (3.0 + 0.4 * i) + st.fwd * (4.0 + i * 2.0)
+		c.global_position.y = st.platform.y
+		c.face(c.global_position + st.fwd * 5.0 + st.right * 1.0)
+		c.rotation.y = c.face_yaw
+		c.wave(20.0)
+	var e: Vector3 = g.train.engine.global_position
+	await _card(e + st.fwd * 14.5 + st.right * 5.4 + Vector3.UP * 2.9, e + st.fwd * 1.5 + st.right * 1.4 + Vector3.UP * 2.1, dir + "/card_train.jpg")
+	var pt: PlaneTrip = g.plane_trip
+	pt._build_colorado()
+	g.world.env.fog_density = 0.0005
+	g.world.env.ambient_light_energy = 1.55
+	var o := PlaneTrip.COLORADO
+	pt.plane.get_node("Shadow").visible = false
+	pt.plane.global_transform = Transform3D(Basis.looking_at(Vector3(-0.55, 0.05, -1), Vector3.UP) * Basis(Vector3.FORWARD, 0.22), o + Vector3(-7.5, 6.2, 17))
+	for i in 3:
+		var c := Critter.make("bunny", [0.62, 0.55, 0.5][i], ["white", "brown", "grey"][i], Critter.ACCENTS[i], i)
+		pt.seats[i].add_child(c)
+	for i in 4:
+		var c := Critter.make(["bunny", "bunny", "turtle", "bunny"][i], [1.25, 1.3, 0.8, 0.8][i], ["grey", "brown", "white", "cream"][i], Critter.ACCENTS[i], 9 + i)
+		g.add_child(c)
+		c.global_position = o + Vector3(-8.5 + i * 1.7, 0.0, 8.5 + (i % 2) * 0.8)
+		c.face(o + Vector3(-4, 0, -4))
+		c.rotation.y = c.face_yaw
+		c.wave(20.0)
+	await _card(o + Vector3(-2.5, 2.3, -3.5), o + Vector3(-10.5, 3.9, 16), dir + "/card_rockies.jpg")
+	get_tree().quit()
+
+func _card(from: Vector3, at: Vector3, file: String) -> void:
+	g.cam.global_position = from
+	g.cam.fov = 52.0
+	g.cam.look_at(at, Vector3.UP)
+	await _frames(70)
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	im.resize(1024, 576, Image.INTERPOLATE_LANCZOS)
+	im.save_jpg(file, 0.9)

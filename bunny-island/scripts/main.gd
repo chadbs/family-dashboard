@@ -89,7 +89,53 @@ func _ready() -> void:
 	else:
 		open_title()
 	ResourceLoader.load_threaded_request(World.ISLAND, "", true)
+	if _keep.is_empty():
+		for f in _later_files():
+			if ResourceLoader.load_threaded_request(f) == OK:
+				_queue.append(f)
 	_load_world()
+
+var _queue: Array[String] = []
+
+## Everything that only turns up later in the game: voices, pictures, models.
+## Loading it all behind the title means nothing has to be fetched mid-ride.
+func _later_files() -> Array:
+	var out := []
+	for v in G.voice_index.values():
+		out.append("res://voice/" + str(v))
+	for i in Icons.IDS:
+		out.append("res://baked/icon_%s.png" % i)
+		out.append("res://baked/icon_b-%s.png" % i)
+	for m in ["bunny", "turtle", "giraffe", "plane", "plane_prop", "rocket", "colorado", "cabin", "snowman", "baubles", "pine1", "pine2", "pine1_far", "pine2_far", "poppies", "daisies"]:
+		out.append("res://models/real/%s.glb" % m)
+	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "gemini/lighthouse", "nature/rock_largeA", "nature/rock_largeC", "nature/stone_largeB", "nature/log_large"]:
+		out.append("res://models/%s.glb" % m)
+	out.append_array(["res://baked/colorado_map.png", "res://baked/puff.png", "res://scripts/snow.gdshader"])
+	return out
+
+## One of everything that has its own look, shown for a moment behind the
+## title so the graphics chip prepares it now and not in the middle of play.
+func _showcase(at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	n.global_position = at
+	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "gemini/lighthouse", "nature/rock_largeA", "nature/log_large"]:
+		Kit.spawn("res://models/%s.glb" % m, n, at, 0.0, 0.5)
+	var b := Buggy.new()
+	for q in [_rocket_flame(), b._flames(), b._dust(), _parachute(), b.beacon_mesh()]:
+		n.add_child(q)
+		if q is CPUParticles3D:
+			q.preprocess = 0.2
+			q.emitting = true
+	b.free()
+	var puff := MeshInstance3D.new()
+	puff.mesh = PlaneTrip.puff_mesh()
+	n.add_child(puff)
+	var snow := MeshInstance3D.new()
+	snow.mesh = QuadMesh.new()
+	snow.material_override = PlaneTrip.snow_material()
+	n.add_child(snow)
+	return n
 
 var ready_3d := false
 var _step_t := 0
@@ -129,7 +175,8 @@ func _load_world() -> void:
 		await get_tree().process_frame
 	_step("file")
 	var ps: PackedScene = ResourceLoader.load_threaded_get(World.ISLAND)
-	_keep = [ps]
+	if _keep.is_empty():
+		_keep = [ps]
 	world.show_island(ps)
 	_step("island")
 	hud.set_loading(0.65)
@@ -167,6 +214,17 @@ func _load_world() -> void:
 	_step("train")
 	# show every material once behind the title, so nothing stalls mid-ride
 	get_viewport().disable_3d = false
+	while not _queue.is_empty():
+		var f: String = _queue[-1]
+		if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			continue
+		_keep.append(ResourceLoader.load_threaded_get(f))
+		_queue.pop_back()
+	for i in Icons.IDS:
+		Icons.tex(i)
+		Icons.tex("b:" + i)
+	_step("later")
 	var tour := ["home", "farm", "grandma", "beach", "icecream", "rocket"]
 	var fam := []
 	for i in 3:
@@ -174,6 +232,7 @@ func _load_world() -> void:
 		add_child(c)
 		c.global_position = home.spots[1 + i]
 		fam.append(c)
+	var show_all := _showcase(home.platform)
 	train.smoke.emitting = true
 	if _open_at != "":
 		tour = ["home"]      # already warm
@@ -188,6 +247,7 @@ func _load_world() -> void:
 	_step("warm-up")
 	for c in fam:
 		c.queue_free()
+	show_all.queue_free()
 	cam.set_process(true)
 	cam.snap()
 	get_viewport().disable_3d = hud.menu.visible

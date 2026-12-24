@@ -24,6 +24,8 @@ var _frames := 0
 var _slow := 0
 var _quit_at := -1.0
 var _start := 0
+var _last_us := 0
+var _snapped := false
 
 func setup(game) -> void:
 	g = game
@@ -36,6 +38,7 @@ func setup(game) -> void:
 		if a.begins_with("--pics="): pics = a.substr(7)
 		if a.begins_with("--every="): every = float(a.substr(8))
 		if a == "--quit-trip": quit_trip = true
+	G._tts_voice = ""          # the PC's own voice stalls the game; the TV's does not run here
 	_start = Time.get_ticks_msec()
 
 func key(k: int, down: bool) -> void:
@@ -64,7 +67,12 @@ func steer(turn: float, vert: float) -> void:
 	key(KEY_UP, vert > 0.15)
 
 func _process(dt: float) -> void:
-	var real := dt / maxf(Engine.time_scale, 0.01)
+	var now_us := Time.get_ticks_usec()
+	var real := (now_us - _last_us) / 1000000.0 if _last_us > 0 and not _snapped else dt / maxf(Engine.time_scale, 0.01)
+	if _snapped:
+		real = 0.0          # saving a picture is not the game stalling
+	_last_us = now_us
+	_snapped = false
 	_t = (Time.get_ticks_msec() - _start) / 1000.0
 	_frames += 1
 	_worst = maxf(_worst, real)
@@ -100,6 +108,8 @@ func _snap() -> void:
 	im.convert(Image.FORMAT_RGB8)
 	im.save_png("%s/%s_%s_%02d.png" % [pics, mode, who, _n])
 	_n += 1
+	_last_us = 0
+	_snapped = true
 
 func _act() -> void:
 	var hud = g.hud

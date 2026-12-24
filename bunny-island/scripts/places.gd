@@ -405,32 +405,18 @@ func _beach() -> void:
 
 func _rocket() -> void:
 	var st: Dictionary = by_id.rocket
-	var m := MB.new()
 	var out: Vector3 = st.right
 	var p: Vector3 = st.pos + out * 18.0
 	p.y = _ground(p.x, p.z)
 	rocket_pad = p
-	m.cyl(p + Vector3.UP * 0.5, 7.0, 1.0, Color(0.75, 0.75, 0.78), 6)
-	m.cyl(p + Vector3.UP * 1.05, 4.0, 0.1, Color(1, 0.85, 0.2), 6)
-	# gantry tower
-	var gp: Vector3 = p + st.fwd * 6.0
-	for k in 7:
-		m.box(gp + Vector3.UP * (1.5 + k * 2.4), Vector3(2.2, 0.25, 2.2), Color(0.9, 0.25, 0.2))
-	for q in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
-		m.cyl(gp + q + Vector3.UP * 9.0, 0.12, 17.0, Color(0.9, 0.25, 0.2), 5)
-	m.box(gp - st.fwd * 2.4 + Vector3.UP * 12.0, Vector3(0.3, 0.3, 3.4), Color(0.9, 0.25, 0.2), Vector3(0, atan2(st.fwd.x, st.fwd.z), 0))
-	# mission control hut
+	_model("launchpad", p, -st.fwd)
 	var hp: Vector3 = p - st.fwd * 14.0 + out * 4.0
 	hp.y = _ground(hp.x, hp.z)
-	m.box(hp + Vector3.UP * 1.6, Vector3(5, 3.2, 4), Color(0.92, 0.94, 1.0))
-	m.cyl(hp + Vector3.UP * 3.6, 1.6, 0.3, Color(0.85, 0.85, 0.9), 12, Vector3(0.6, 0, 0))
-	_add(m, "RocketPad")
+	_model("control", hp, -out)
 
 static func make_rocket() -> Node3D:
 	var root := Node3D.new()
-	var r: Node3D = Kit.scene("res://models/gemini/rocket.glb").instantiate()
-	r.scale = Vector3.ONE * 1.5
-	root.add_child(r)
+	root.add_child(World.model("rocket"))
 	var seat := Node3D.new()
 	seat.name = "Seat"
 	seat.position = Vector3.UP * 6.5
@@ -479,16 +465,22 @@ func build_gift(i: int, pop := true) -> Vector3:
 		"flowers":
 			var st: Dictionary = by_id.home
 			at = st.pos
-			var cols := [Color(1, 0.4, 0.55), Color(1, 0.85, 0.3), Color(0.75, 0.55, 1), Color(1, 0.6, 0.3)]
-			for k in 40:
-				var q: Vector3 = st.pos + st.fwd * rng.randf_range(-30, 30) + st.right * rng.randf_range(-12, -5) * (1 if k % 2 == 0 else -1.8)
-				q.y = _ground(q.x, q.z)
-				q -= at
-				m.cyl(q + Vector3.UP * 0.6, 0.06, 1.2, Color(0.3, 0.6, 0.25), 4)
-				for pp in 5:
-					var a := TAU * pp / 5.0
-					m.ball(q + Vector3(cos(a) * 0.35, 1.25, sin(a) * 0.35), Vector3(0.45, 0.18, 0.45), cols[k % 4], 5)
-				m.ball(q + Vector3.UP * 1.28, Vector3(0.3, 0.2, 0.3), Color(1, 0.9, 0.3), 5)
+			var beds := {"poppies": [], "daisies": []}
+			for k in 170:
+				var q: Vector3 = st.pos + st.fwd * rng.randf_range(-32, 32) + st.right * rng.randf_range(-13, -5) * (1.0 if k % 2 == 0 else -1.9)
+				q.y = _ground(q.x, q.z) - 0.03
+				beds["poppies" if k % 3 else "daisies"].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.0, 1.6)), q - at))
+			for b in beds:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = World.plant_mesh(b)
+				mm.instance_count = beds[b].size()
+				for k in beds[b].size():
+					mm.set_instance_transform(k, beds[b][k])
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.material_override = World.plant_material()
+				node.add_child(mmi)
 		"playground":
 			var st: Dictionary = by_id.home
 			at = st.pos + st.right * 14.0 - st.fwd * 42.0

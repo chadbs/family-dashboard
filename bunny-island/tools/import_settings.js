@@ -2,7 +2,7 @@
 // (a quarter of the memory or less) with mipmaps. Run after adding one, then --import.
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-const vram = ['baked/strands.png', 'textures/real/plants.png', 'textures/real/detail.png', 'textures/real/ripple.png', 'baked/ground_map.png'];
+const vram = ['baked/colorado_map.png', 'baked/strands.png', 'textures/real/plants.png', 'textures/real/detail.png', 'textures/real/ripple.png', 'baked/ground_map.png'];
 const plain = ['baked/depth_map.png'];
 const arrays = { 'textures/real/surfaces.png': 9 };
 for (const f of [...vram, ...plain, ...Object.keys(arrays)]) {

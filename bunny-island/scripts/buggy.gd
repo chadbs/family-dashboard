@@ -181,8 +181,7 @@ func _dust() -> CPUParticles3D:
 	p.mesh = sm
 	return p
 
-func _beacon_and_crumbs() -> void:
-	beacon = Node3D.new()
+func beacon_mesh() -> MeshInstance3D:
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(0.25, 0.94, 1.0, 0.24)
 	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -199,7 +198,11 @@ func _beacon_and_crumbs() -> void:
 	bmi.mesh = cyl
 	bmi.position.y = 15.0
 	bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beacon.add_child(bmi)
+	return bmi
+
+func _beacon_and_crumbs() -> void:
+	beacon = Node3D.new()
+	beacon.add_child(beacon_mesh())
 	add_child(beacon)
 	var cm := MB.new()
 	cm.ball(Vector3.ZERO, Vector3.ONE * 0.7, Color(1.0, 0.85, 0.3), 10)

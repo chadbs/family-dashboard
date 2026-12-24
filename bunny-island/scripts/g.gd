@@ -127,15 +127,25 @@ func say(text: String, force := false) -> void:
 		if s:
 			_voice_player.stream = s
 			_voice_player.play()
-			DisplayServer.tts_stop()
+			_hush_tts()
 			return
 	if _tts_voice != "":
 		_voice_player.stop()
-		DisplayServer.tts_stop()
+		_hush_tts()
 		DisplayServer.tts_speak(text, _tts_voice, 80, 1.15, 1.05)
+		_tts_used = true
+
+var _tts_used := false
+
+## Stopping the device voice can hold the whole game up for a quarter of a
+## second, so only do it when that voice is really talking.
+func _hush_tts() -> void:
+	if _tts_used and DisplayServer.tts_is_speaking():
+		DisplayServer.tts_stop()
+	_tts_used = false
 
 func is_speaking() -> bool:
-	return _voice_player.playing or DisplayServer.tts_is_speaking()
+	return _voice_player.playing or (_tts_used and DisplayServer.tts_is_speaking())
 
 func little() -> bool:
 	return player == "little"
