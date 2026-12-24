@@ -8,7 +8,8 @@ extends CanvasLayer
 var root: Control
 var card: PanelContainer
 var card_rider: Icons
-var card_arrow: Label
+var card_arrow: Control
+var dim: ColorRect
 var card_target: Icons
 var card_wait: Icons
 var star_label: Label
@@ -46,7 +47,6 @@ func _ready() -> void:
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_build_card()
@@ -58,7 +58,6 @@ func _ready() -> void:
 	_build_photos()
 	fade_rect = ColorRect.new()
 	fade_rect.color = Color(1, 1, 1, 0)
-	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade_rect)
 	confetti = CPUParticles2D.new()
@@ -84,6 +83,37 @@ func _ready() -> void:
 	_build_menu()
 	_build_loading()
 	build_touch()
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+## The menus are laid out on a 1920 x 1080 stage. A phone is wider (or taller)
+## than that, so the stage sits in the middle, backgrounds stretch to the edges
+## and the touch buttons move out to the corners.
+func _fit() -> void:
+	var v := get_viewport().get_visible_rect().size
+	var o := ((v - Vector2(W, H)) * 0.5).max(Vector2.ZERO)
+	root.position = o
+	root.size = Vector2(W, H)
+	menu.size = Vector2(W, H)
+	for c in [fade_rect, dim, splash]:
+		c.position = -o
+		c.size = v.max(Vector2(W, H))
+	for b in touch.get_children():
+		var at: Vector2 = b.get_meta("at")
+		var push := -1.0 if at.x < W * 0.4 else (1.0 if at.x > W * 0.6 else 0.0)
+		b.position = at + o + Vector2(push * maxf(0.0, o.x - 50.0), o.y if at.y > H * 0.4 else 0.0)
+
+## An arrow drawn by hand: phones' browsers have no font with one in it.
+func _arrow(dir: float, col: Color, box: Vector2) -> Control:
+	var a := Control.new()
+	a.custom_minimum_size = box
+	a.draw.connect(func():
+		var c := a.size * 0.5
+		var pts := PackedVector2Array()
+		for q in [Vector2(-34, -9), Vector2(2, -9), Vector2(2, -32), Vector2(38, 0), Vector2(2, 32), Vector2(2, 9), Vector2(-34, 9)]:
+			pts.append(c + Vector2(q.x * dir, q.y))
+		a.draw_colored_polygon(pts, col))
+	return a
 
 func _style(col: Color, radius := 36, border := Color(0.18, 0.12, 0.2), bw := 6) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -136,8 +166,7 @@ func _build_card() -> void:
 	card_wait = _icon("home", 64)
 	card_wait.position = Vector2(76, 76)
 	rider_box.add_child(card_wait)
-	card_arrow = _label("➜", 84, Color(1, 0.55, 0.2))
-	card_arrow.custom_minimum_size = Vector2(80, 130)
+	card_arrow = _arrow(1.0, Color(1, 0.55, 0.2), Vector2(80, 130))
 	hb.add_child(card_arrow)
 	card_target = _icon("beach", 150)
 	hb.add_child(card_target)
@@ -287,7 +316,7 @@ func _build_chooser() -> void:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 6)
 		b.add_child(hb)
-		var arrow := _label("◀" if side < 0 else "▶", 80, Color(0.3, 0.55, 1.0))
+		var arrow := _arrow(side, Color(0.3, 0.55, 1.0), Vector2(84, 130))
 		var ic := _icon("home", 130)
 		if side < 0:
 			hb.add_child(arrow)
@@ -436,6 +465,8 @@ func _build_window() -> void:
 
 func show_window(on: bool) -> void:
 	window_rect.visible = on
+	if touch:
+		touch.layer = 6 if on else 4      # keep the buttons in front of the porthole
 	reticle.visible = on
 
 func set_reticle(p: Vector2, locked: bool) -> void:
@@ -480,16 +511,13 @@ func clear_photos() -> void:
 
 func _build_menu() -> void:
 	menu = Control.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
 	root.add_child(menu)
-	var dim := ColorRect.new()
+	dim = ColorRect.new()
 	dim.color = Color(0.1, 0.15, 0.3, 0.28)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(dim)
 	splash = TextureRect.new()
 	splash.texture = load("res://art/title_splash.jpg")
-	splash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	splash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	splash.visible = false
@@ -760,6 +788,7 @@ func build_touch() -> void:
 		shape.radius = 128.0
 		b.shape = shape
 		b.shape_centered = true
+		b.set_meta("at", sp[2])
 		touch.add_child(b)
 	var down := TouchScreenButton.new()
 	down.texture_normal = Icons.tex("b:down")
@@ -768,4 +797,5 @@ func build_touch() -> void:
 	down.position = Vector2(560, H - 210)
 	down.scale = Vector2.ONE * 150.0 / 256.0
 	down.modulate = Color(1, 1, 1, 0.85)
+	down.set_meta("at", down.position)
 	touch.add_child(down)

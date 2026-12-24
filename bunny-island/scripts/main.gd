@@ -1529,13 +1529,12 @@ func _space(_st: Dictionary) -> void:
 		var mv := Vector2(Input.get_axis("left", "right"), Input.get_axis("up", "down"))
 		ret += mv * 620.0 * dt
 		ret = ret.clamp(Vector2(400, 150), Vector2(1520, 930))
-		var vp_scale := get_viewport().get_visible_rect().size / Vector2(1920, 1080)
 		var best := ret
 		var bd := INF
 		for tp in targets:
 			if cam.is_position_behind(tp):
 				continue
-			var sp := cam.unproject_position(tp) / vp_scale
+			var sp := cam.unproject_position(tp) - hud.root.position
 			var dd := sp.distance_to(ret)
 			if dd < bd:
 				bd = dd

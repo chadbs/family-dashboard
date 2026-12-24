@@ -84,7 +84,6 @@ func _process(dt: float) -> void:
 	if _snapped:
 		real = 0.0          # saving a picture is not the game stalling
 	_last_us = now_us
-	_last_proc = now_us
 	_snapped = false
 	_t = (Time.get_ticks_msec() - _start) / 1000.0
 	_frames += 1
@@ -93,6 +92,7 @@ func _process(dt: float) -> void:
 		_slow += 1
 	if real > 0.05 and _t > 0.5:
 		say("HITCH %d ms: scripts %d, drawing %d, showing %d (%s)" % [real * 1000, (_pre - _last_proc) / 1000.0, (_post - _pre) / 1000.0, (now_us - _post) / 1000.0, G._last_line])
+	_last_proc = now_us
 	var now := "%s/%s job=%s:%s stars=%d hearts=%d" % [g.state, g.hud.menu_name if g.hud.menu.visible else "-", g.job.get("type", "-"), g.job.get("phase", "-"), int(G.save.stars), g.hearts]
 	if g.job.has("to"):
 		now += " %s>%s" % [g.job.from, g.job.to]
