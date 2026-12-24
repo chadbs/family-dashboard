@@ -105,6 +105,11 @@ func _ready() -> void:
 	print("[bunny] world built in %d ms" % (Time.get_ticks_msec() - t0))
 	_update_stars()
 	var args := OS.get_cmdline_user_args()
+	if _has_arg("--bench"):
+		var b := preload("res://scripts/bench.gd").new()
+		add_child(b)
+		b.run(self)
+		return
 	if "--play" in args or (_has_arg("--shot=") and not "--title" in args):
 		for a in args:
 			if a.begins_with("--player="):
@@ -479,7 +484,7 @@ func _process(dt: float) -> void:
 	if state == "title":
 		_title_cam(dt)
 		return
-	if state == "paused":
+	if state == "paused" or state == "bench":
 		return
 	sfx.tick_train(dt, train.speed)
 	if bubble and is_instance_valid(bubble):
