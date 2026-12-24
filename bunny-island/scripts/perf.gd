@@ -56,6 +56,7 @@ func _process(dt: float) -> void:
 	if world == null or get_viewport().disable_3d or get_tree().paused:
 		_hold = maxf(_hold, 1.5)
 		return
+	dt /= maxf(Engine.time_scale, 0.01)
 	_log_t += dt
 	_log_n += 1
 	_log_worst = maxf(_log_worst, dt)

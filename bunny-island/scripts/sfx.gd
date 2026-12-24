@@ -1,6 +1,6 @@
 class_name Sfx
 extends Node
-## Every sound is synthesised when the game starts (no audio files): a
+## Every sound was synthesised by synth() (run while baking): a
 ## two-note steam whistle, chuffs, bells, chimes, pops, a camera click, a
 ## rocket rumble, and a gentle marimba tune that loops.
 
@@ -11,7 +11,7 @@ var pool: Array[AudioStreamPlayer] = []
 var music: AudioStreamPlayer
 var rumble: AudioStreamPlayer
 var chuff_acc := 0.0
-var _music_thread: Thread
+const NAMES := ["whistle", "chuff", "chime", "tada", "coin", "pop", "boing", "click", "bell", "whoosh", "plop", "rumble", "music"]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -19,6 +19,19 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		pool.append(p)
+	for k in NAMES:
+		streams[k] = load("res://baked/snd_%s.res" % k)
+	rumble = AudioStreamPlayer.new()
+	rumble.stream = streams.rumble
+	rumble.volume_db = -6.0
+	add_child(rumble)
+	music = AudioStreamPlayer.new()
+	music.volume_db = -13.0
+	add_child(music)
+	_music_ready(streams.music)
+
+## (Baking.) Work out every sound and the tune.
+func synth() -> void:
 	streams.whistle = _wav(_whistle())
 	streams.chuff = _wav(_chuff())
 	streams.chime = _wav(_arp([1046.5, 1318.5, 1568.0], 0.09, 0.9))
@@ -31,19 +44,7 @@ func _ready() -> void:
 	streams.whoosh = _wav(_whoosh(1.1))
 	streams.plop = _wav(_sweep(420.0, 260.0, 0.09))
 	streams.rumble = _wav(_rumble(2.0), true)
-	rumble = AudioStreamPlayer.new()
-	rumble.stream = streams.rumble
-	rumble.volume_db = -6.0
-	add_child(rumble)
-	music = AudioStreamPlayer.new()
-	music.volume_db = -13.0
-	add_child(music)
-	_music_thread = Thread.new()
-	_music_thread.start(_make_music)
-
-func _exit_tree() -> void:
-	if _music_thread and _music_thread.is_started():
-		_music_thread.wait_to_finish()
+	streams.music = _make_music()
 
 func play(name: String, vol_db := 0.0, pitch := 1.0) -> void:
 	if not streams.has(name):
@@ -190,7 +191,7 @@ func _rumble(dur: float) -> PackedFloat32Array:
 
 # A gentle tune: I - V - vi - IV in C, marimba melody on the pentatonic
 # scale, soft bass. Made on a thread so the game starts straight away.
-func _make_music() -> void:
+func _make_music() -> AudioStreamWAV:
 	var bpm := 96.0
 	var beat := 60.0 / bpm
 	var bars := 16
@@ -225,7 +226,7 @@ func _make_music() -> void:
 		mx = maxf(mx, absf(v))
 	for i in n:
 		s[i] = s[i] / mx * 0.8
-	call_deferred("_music_ready", _wav(s, true))
+	return _wav(s, true)
 
 func _note(s: PackedFloat32Array, start: int, f: float, dur: float, vol: float, decay: float) -> void:
 	var len_s := mini(int(RATE * dur), s.size() - start)

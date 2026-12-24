@@ -167,8 +167,8 @@ static func ambient(i: int, j: int) -> float:
 ## The ground mesh, cut into tiles so the camera only draws what it sees.
 static func build_mesh(parent: Node3D) -> void:
 	var c := cell()
-	var tiles := 8
-	var per := (RES - 1) / tiles + 1
+	var tiles := 5
+	var per := ceili(float(RES - 1) / tiles) + 1
 	var normals := PackedVector3Array()
 	normals.resize(RES * RES)
 	for j in RES:
@@ -184,6 +184,8 @@ static func build_mesh(parent: Node3D) -> void:
 			var j0 := tj * (per - 1)
 			var i1 := mini(i0 + per, RES)
 			var j1 := mini(j0 + per, RES)
+			if i1 - i0 < 2 or j1 - j0 < 2:
+				continue
 			var V := PackedVector3Array()
 			var N := PackedVector3Array()
 			var C := PackedColorArray()

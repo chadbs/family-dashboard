@@ -15,6 +15,7 @@ var seats: Array[Node3D] = []
 var colorado: Node3D
 var rings: Array = []    # [node, centre, passed]
 var got := 0
+var flying := false
 
 static func build_plane() -> Node3D:
 	var root := Node3D.new()
@@ -169,6 +170,7 @@ func _fly(fwd: Vector3) -> void:
 	var bank := 0.0
 	var climb := 0.0
 	var course_len := 34.0
+	flying = true
 	while t < course_len:
 		await tree.process_frame
 		if g.state == "paused":
@@ -208,6 +210,7 @@ func _fly(fwd: Vector3) -> void:
 				tw.tween_property(n, "scale", Vector3.ONE * 1.8, 0.25)
 				tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.2)
 				g.hud.bump_carrot()
+	flying = false
 	G.say("Here comes Colorado!", true)
 	g.hud.fade(1.0, 0.8)
 	await tree.create_timer(0.9, false).timeout

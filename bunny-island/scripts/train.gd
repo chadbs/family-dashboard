@@ -20,10 +20,7 @@ var trail_acc := 0.0
 var engine: Node3D
 var cars: Array[Node3D] = []
 var car_offsets: Array[float] = []
-var wheels: Array[Node3D] = []
-var wheel_r: Array[float] = []
-var rods: Array[Node3D] = []
-var rod_home: Array[Vector3] = []
+var mats: Array[ShaderMaterial] = []
 var shades: Array[Node3D] = []
 var smoke: CPUParticles3D
 var steam: CPUParticles3D
@@ -72,11 +69,9 @@ func _process(delta: float) -> void:
 	_place()
 	# wheels turn at the right speed for their size; the rods swing with them
 	travel += ds
-	for i in wheels.size():
-		wheels[i].rotation.x = -travel / wheel_r[i]
-	for i in rods.size():
-		var ph := -travel / 0.56 + (0.0 if i == 0 else PI * 0.5)
-		rods[i].position = rod_home[i] + Vector3(0, sin(ph), cos(ph)) * 0.235
+	if ds > 0.0:
+		for m in mats:
+			m.set_shader_parameter("travel", fmod(travel, 3518.584))
 	smoke.emitting = speed > 0.3 or toot_t > 0.0
 	toot_t = maxf(0.0, toot_t - delta)
 	bob += delta * (2.0 + speed)
@@ -138,17 +133,63 @@ const PAINTS := [
 	[Color(0.78, 0.24, 0.02), Color(0.03, 0.20, 0.09)],     # carrot orange & green
 ]
 
-func _real(nm: String, parent: Node3D, col: Color) -> Node3D:
+## One car, one mesh (baked by merge_model), one material per paint.
+func _real(nm: String, parent: Node3D, col: Color) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = load("res://baked/%s.res" % nm)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _mat(col)
+	parent.add_child(mi)
+
+func _mat(col: Color) -> ShaderMaterial:
+	for m in mats:
+		if m.get_shader_parameter("paint") == col:
+			return m
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/train.gdshader")
+	m.set_shader_parameter("tex", load("res://textures/real/surfaces.png"))
+	m.set_shader_parameter("paint", col)
+	mats.append(m)
+	return m
+
+## (Baking.) Join a car, its wheels and rods, noting where each one turns.
+static func merge_model(nm: String) -> ArrayMesh:
 	var n: Node3D = load("res://models/real/%s.glb" % nm).instantiate()
-	parent.add_child(n)
-	World.dress(n, World.prop_material(col))
-	for c in n.find_children("wheel*", "MeshInstance3D", true, false):
-		wheels.append(c)
-		wheel_r.append(c.position.y)
-	for c in n.find_children("rod*", "MeshInstance3D", true, false):
-		rods.append(c)
-		rod_home.append(c.position)
-	return n
+	var v := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var c := PackedColorArray()
+	var u := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	var cu := PackedFloat32Array()
+	var ix := PackedInt32Array()
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var a: Array = mi.mesh.surface_get_arrays(0)
+		var o: Vector3 = mi.position
+		var kind := 1.0 if String(mi.name).begins_with("wheel") else (2.0 if String(mi.name).begins_with("rod") else 0.0)
+		var third := o.y if kind == 1.0 else (PI * 0.5 if String(mi.name).begins_with("rod_r") else 0.0)
+		var base := v.size()
+		for i in a[Mesh.ARRAY_VERTEX].size():
+			v.append(a[Mesh.ARRAY_VERTEX][i] + o)
+			cu.append_array(PackedFloat32Array([o.y, o.z, third, kind]))
+		nn.append_array(a[Mesh.ARRAY_NORMAL])
+		c.append_array(a[Mesh.ARRAY_COLOR])
+		u.append_array(a[Mesh.ARRAY_TEX_UV])
+		u2.append_array(a[Mesh.ARRAY_TEX_UV2])
+		for i in a[Mesh.ARRAY_INDEX]:
+			ix.append(base + i)
+	n.free()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = u
+	arr[Mesh.ARRAY_TEX_UV2] = u2
+	arr[Mesh.ARRAY_CUSTOM0] = cu
+	arr[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return m
 
 func _shade(parent: Node3D, w: float, l: float) -> void:
 	var s := Kit.shadow(w, l, false)

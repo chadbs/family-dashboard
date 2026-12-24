@@ -13,6 +13,9 @@ func run(game) -> void:
 	g = game
 	var args := OS.get_cmdline_user_args()
 	var quick := "--bench=quick" in args
+	if "--bench=cpu" in args:
+		await _cpu()
+		return
 	var shots := ""
 	for a in args:
 		if a.begins_with("--views="):
@@ -103,3 +106,91 @@ func _measure() -> Vector2:
 	gpu.sort()
 	cpu.sort()
 	return Vector2(gpu[FRAMES / 2], cpu[FRAMES / 2])
+
+## Where the processor time goes while the train drives: switches one part of
+## the game off at a time. `--bench=cpu`
+func _cpu() -> void:
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	g._pick_adventure("train")
+	await _frames(60)
+	var kids := {}
+	for c in g.places.get_children():
+		if c is Animal: kids[c] = true
+	var parts := {
+		"nothing": [], "places": [g.places], "animals": kids.keys(), "hud": [g.hud], "train": [g.train], "camera": [g.cam], "carrots": [g.carrots], "main": [g], "music": [g.sfx],
+		"critters": g.find_children("*", "Critter", true, false), "particles": g.find_children("*", "CPUParticles3D", true, false), "sprites": g.find_children("*", "Sprite3D", true, false),
+	}
+	for k in parts:
+		var l: Array = parts[k]
+		for n in l:
+			if not is_instance_valid(n): continue
+			if n is CPUParticles3D or n is Sprite3D: n.visible = false
+			else: n.process_mode = Node.PROCESS_MODE_DISABLED
+		await _frames(10)
+		var tot := 0.0
+		var proc := 0.0
+		var ren := 0.0
+		var t0 := Time.get_ticks_usec()
+		for i in 90:
+			await get_tree().process_frame
+			proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+			ren += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
+		tot = (Time.get_ticks_usec() - t0) / 1000.0 / 90.0
+		print("[cpu] without %-10s (%3d)  frame %5.2f ms  process %5.2f  render cpu %5.2f  gpu %5.2f  draws %d objects %d" % [k, l.size(), tot, proc / 90.0, ren / 90.0, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+		for n in l:
+			if not is_instance_valid(n): continue
+			if n is CPUParticles3D or n is Sprite3D: n.visible = true
+			else: n.process_mode = Node.PROCESS_MODE_INHERIT
+	_who()
+	g.hud.visible = false
+	await _frames(5)
+	print("[cpu] draws without hud ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	var svs := get_tree().root.find_children("*", "SubViewport", true, false)
+	print("[cpu] subviewports ", svs.size(), " updating ", svs.filter(func(v): return v.render_target_update_mode in [SubViewport.UPDATE_ALWAYS, SubViewport.UPDATE_WHEN_VISIBLE]).size())
+	print("[cpu] nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " video mem MB ", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, " tex MB ", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, " buf MB ", Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, " static MB ", Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6)
+	get_tree().quit()
+
+## Which things are being drawn right now, by kind.
+func _who() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var planes := cam.get_frustum()
+	var n := {}
+	var tri := {}
+	for gi in g.find_children("*", "GeometryInstance3D", true, false):
+		if not gi.is_visible_in_tree(): continue
+		var bb: AABB = gi.global_transform * gi.get_aabb()
+		var d := cam.global_position.distance_to(bb.get_center())
+		if gi.visibility_range_end > 0.0 and d > gi.visibility_range_end: continue
+		if d < gi.visibility_range_begin: continue
+		var inside := true
+		for pl in planes:
+			var c := bb.get_center()
+			var e := bb.size * 0.5
+			if pl.distance_to(c) > absf(pl.normal.x) * e.x + absf(pl.normal.y) * e.y + absf(pl.normal.z) * e.z:
+				inside = false
+				break
+		if not inside: continue
+		var own: String = gi.name
+		var q: Node = gi
+		while q and q != g:
+			if q is Critter: own = "critter"
+			elif q is Animal: own = "animal"
+			elif q is Train and own != "critter": own = "train"
+			q = q.get_parent()
+		own = own.rstrip("0123456789_-@").split("_")[0]
+		var m = gi.mesh if gi is MeshInstance3D else (gi.multimesh.mesh if gi is MultiMeshInstance3D else null)
+		var t := 0
+		var su := 1
+		if m:
+			su = m.get_surface_count()
+			for i in su:
+				var a: Array = m.surface_get_arrays(i)
+				t += (a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX] else a[Mesh.ARRAY_VERTEX].size()) / 3
+			if gi is MultiMeshInstance3D: t *= gi.multimesh.instance_count
+		n[own] = n.get(own, 0) + su
+		tri[own] = tri.get(own, 0) + t
+	var ks := n.keys()
+	ks.sort_custom(func(a, b): return n[a] > n[b])
+	for k in ks: print("[who] %-20s draws %3d  tris %d" % [k, n[k], tri[k]])

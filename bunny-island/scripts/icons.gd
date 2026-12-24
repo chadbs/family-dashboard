@@ -32,7 +32,10 @@ static func setup(holder: Node) -> void:
 		_tex[i] = vp.get_texture()
 
 static func tex(i: String) -> Texture2D:
-	return _tex.get(i, _tex.get("star"))
+	if not _tex.has(i):
+		var p := "res://baked/icon_%s.png" % i.replace(":", "-")
+		_tex[i] = load(p if ResourceLoader.exists(p) else "res://baked/icon_star.png")
+	return _tex[i]
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

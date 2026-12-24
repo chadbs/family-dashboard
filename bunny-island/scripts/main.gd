@@ -80,12 +80,14 @@ func _ready() -> void:
 		bk.run(self)
 		return
 	get_viewport().disable_3d = true
-	Icons.setup(self)
 	hud = Hud.new()
 	add_child(hud)
 	hud.back_pressed.connect(_on_hud_back)
 	_update_stars()
-	open_title()
+	if _open_at == "adventures":
+		open_adventures()
+	else:
+		open_title()
 	ResourceLoader.load_threaded_request(World.ISLAND, "", true)
 	_load_world()
 
@@ -126,7 +128,9 @@ func _load_world() -> void:
 		hud.set_loading(0.15 + 0.45 * float(prog[0]))
 		await get_tree().process_frame
 	_step("file")
-	world.show_island(ResourceLoader.load_threaded_get(World.ISLAND))
+	var ps: PackedScene = ResourceLoader.load_threaded_get(World.ISLAND)
+	_keep = [ps]
+	world.show_island(ps)
 	_step("island")
 	hud.set_loading(0.65)
 	await get_tree().process_frame
@@ -171,6 +175,8 @@ func _load_world() -> void:
 		c.global_position = home.spots[1 + i]
 		fam.append(c)
 	train.smoke.emitting = true
+	if _open_at != "":
+		tour = ["home"]      # already warm
 	for i in tour.size():
 		var st: Dictionary = places.by_id[tour[i]]
 		cam.set_process(false)
@@ -199,6 +205,15 @@ func _test_start() -> void:
 		var b := preload("res://scripts/bench.gd").new()
 		add_child(b)
 		b.run(self)
+		return
+	if "--bot" in args and not get_tree().root.has_node("Bot"):
+		var bot := preload("res://scripts/bot.gd").new()
+		bot.name = "Bot"
+		get_tree().root.add_child(bot)
+		bot.setup(self)
+		return
+	if "--bot" in args:
+		get_tree().root.get_node("Bot").g = self
 		return
 	if "--play" in args or (_has_arg("--shot=") and not "--title" in args):
 		var m := "train"
@@ -412,12 +427,18 @@ func _menu_act(a: String) -> void:
 			_resume()
 			_pause()
 		"adventures":
+			if paused_from == "busy":
+				_start_over("adventures")
+				return
 			get_tree().paused = false
 			hud.close_menu()
 			_stop_buggy()
 			_clear_job()
 			open_adventures()
 		"player":
+			if paused_from == "busy":
+				_start_over("title")
+				return
 			_stop_buggy()
 			get_tree().paused = false
 			hud.close_menu()
@@ -426,6 +447,17 @@ func _menu_act(a: String) -> void:
 		"quit":
 			G.write_save()
 			get_tree().quit()
+
+## Leaving in the middle of a flight or a rocket ride: start the scene afresh
+## (quick, the island is still in memory), so the old trip truly ends.
+static var _open_at := ""
+static var _keep: Array = []
+
+func _start_over(menu: String) -> void:
+	G.write_save()
+	_open_at = menu
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:

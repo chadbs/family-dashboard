@@ -28,6 +28,11 @@ func run(game) -> void:
 		await _clouds()
 		get_tree().quit()
 		return
+	if only == "assets" or only == "":
+		await _assets()
+		if only == "assets":
+			get_tree().quit()
+			return
 	root = Node3D.new()
 	root.name = "Island"
 	world.add_child(root)
@@ -133,6 +138,7 @@ func _plants(zones: Array) -> void:
 		placed += 1
 	for m in bins:
 		_forest(m, bins[m])
+	_far_forest(bins)
 	# grass and flowers: thickest beside the line, where the camera goes
 	var small := {"grass": [], "poppies": [], "daisies": []}
 	var patch := FastNoiseLite.new()
@@ -178,7 +184,6 @@ func _model(m: String) -> Mesh:
 ## Trees in 72 m squares: real branches up close, the light version beyond.
 func _forest(m: String, xfs: Array) -> void:
 	var near := _model(m)
-	var far := _model(m + "_far")
 	var cells := {}
 	for x in xfs:
 		var k := Vector2i(floori(x.origin.x / 72.0), floori(x.origin.z / 72.0))
@@ -186,17 +191,66 @@ func _forest(m: String, xfs: Array) -> void:
 			cells[k] = []
 		cells[k].append(x)
 	for k in cells:
-		for lod in 2:
-			var mi := _multi(far if lod else near, cells[k])
-			mi.name = "Trees%s_%s_%d_%d" % ["Far" if lod else "", m, k.x, k.y]
-			if lod == 0:
-				mi.visibility_range_end = 78.0
-				mi.visibility_range_end_margin = 6.0
-			else:
-				mi.visibility_range_begin = 78.0
-				mi.visibility_range_begin_margin = 6.0
-				mi.visibility_range_end = 420.0
-			root.add_child(mi)
+		var mi := _multi(near, cells[k])
+		mi.name = "Trees_%s_%d_%d" % [m, k.x, k.y]
+		mi.set_meta("cell", k)
+		root.add_child(mi)
+
+## Beyond that, all the trees of a square, whatever their kind, are one mesh.
+func _far_forest(bins: Dictionary) -> void:
+	var cells := {}
+	for m in bins:
+		var arr: Array = _model(m + "_far").surface_get_arrays(0)
+		for x: Transform3D in bins[m]:
+			var k := Vector2i(floori(x.origin.x / 72.0), floori(x.origin.z / 72.0))
+			if not cells.has(k):
+				cells[k] = _bin()
+			_put(cells[k], arr, x, Vector3((k.x + 0.5) * 72.0, 0, (k.y + 0.5) * 72.0), Color.WHITE, false)
+	for k in cells:
+		var mi := _binned(cells[k])
+		mi.name = "TreesFar_%d_%d" % [k.x, k.y]
+		mi.position = Vector3((k.x + 0.5) * 72.0, 0, (k.y + 0.5) * 72.0)
+		mi.visibility_range_end = 460.0
+		root.add_child(mi)
+	# near and far swap at exactly the same distance from the same point
+	for k in cells:
+		var far: MeshInstance3D = root.get_node("TreesFar_%d_%d" % [k.x, k.y])
+		var bb := AABB(far.position, Vector3.ZERO)
+		bb = far.transform * far.get_aabb()
+		for mi in root.get_children():
+			if mi is MultiMeshInstance3D and mi.get_meta("cell", Vector2i(9999, 0)) == k:
+				mi.custom_aabb = bb
+				mi.visibility_range_end = 82.0
+				mi.remove_meta("cell")
+		far.visibility_range_begin = 82.0
+
+func _bin() -> Dictionary:
+	return {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
+
+func _put(c: Dictionary, arr: Array, x: Transform3D, o: Vector3, tint: Color, flat: bool) -> void:
+	var base: int = c.v.size()
+	for i in arr[Mesh.ARRAY_VERTEX].size():
+		c.v.append(x * arr[Mesh.ARRAY_VERTEX][i] - o)
+		c.n.append(Vector3.UP if flat else (x.basis * arr[Mesh.ARRAY_NORMAL][i]).normalized())
+		c.u.append(arr[Mesh.ARRAY_TEX_UV][i])
+		c.c.append(arr[Mesh.ARRAY_COLOR][i] * tint)
+	for i in arr[Mesh.ARRAY_INDEX]:
+		c.i.append(base + i)
+
+func _binned(c: Dictionary) -> MeshInstance3D:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = c.v
+	a[Mesh.ARRAY_NORMAL] = c.n
+	a[Mesh.ARRAY_TEX_UV] = c.u
+	a[Mesh.ARRAY_COLOR] = c.c
+	a[Mesh.ARRAY_INDEX] = c.i
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.surface_set_material(0, World.plant_material())
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	return mi
 
 func _multi(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
@@ -218,31 +272,10 @@ func _meadow(small: Dictionary) -> void:
 		for x in small[kind]:
 			var k := Vector2i(floori(x.origin.x / 26.0), floori(x.origin.z / 26.0))
 			if not cells.has(k):
-				cells[k] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
-			var c: Dictionary = cells[k]
-			var o := Vector3((k.x + 0.5) * 26.0, 0, (k.y + 0.5) * 26.0)
-			var base: int = c.v.size()
-			for i in arr[Mesh.ARRAY_VERTEX].size():
-				c.v.append(x * arr[Mesh.ARRAY_VERTEX][i] - o)
-				c.n.append(Vector3.UP)
-				c.u.append(arr[Mesh.ARRAY_TEX_UV][i])
-				c.c.append(arr[Mesh.ARRAY_COLOR][i] * tint)
-			for i in arr[Mesh.ARRAY_INDEX]:
-				c.i.append(base + i)
+				cells[k] = _bin()
+			_put(cells[k], arr, x, Vector3((k.x + 0.5) * 26.0, 0, (k.y + 0.5) * 26.0), tint, true)
 	for k in cells:
-		var c: Dictionary = cells[k]
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = c.v
-		a[Mesh.ARRAY_NORMAL] = c.n
-		a[Mesh.ARRAY_TEX_UV] = c.u
-		a[Mesh.ARRAY_COLOR] = c.c
-		a[Mesh.ARRAY_INDEX] = c.i
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		m.surface_set_material(0, World.plant_material())
-		var mi := MeshInstance3D.new()
-		mi.mesh = m
+		var mi := _binned(cells[k])
 		mi.name = "Grass_%d_%d" % [k.x, k.y]
 		mi.position = Vector3((k.x + 0.5) * 26.0, 0, (k.y + 0.5) * 26.0)
 		mi.visibility_range_end = 62.0
@@ -462,6 +495,26 @@ func _clouds() -> void:
 	prev.save_jpg(OS.get_environment("TEMP") + "/clouds.jpg")
 	ResourceSaver.save(ImageTexture.create_from_image(out), "res://baked/clouds.res", ResourceSaver.FLAG_COMPRESS)
 	_step("clouds")
+
+# ------------------------------------------------------------------ small things
+
+## Sounds, music, picture signs and train cars, so nothing is made at start-up.
+func _assets() -> void:
+	for nm in ["loco", "tender", "coach", "wagon"]:
+		ResourceSaver.save(Train.merge_model(nm), "res://baked/%s.res" % nm, ResourceSaver.FLAG_COMPRESS)
+	var sfx := Sfx.new()
+	sfx.synth()
+	for k in sfx.streams:
+		ResourceSaver.save(sfx.streams[k], "res://baked/snd_%s.res" % k, ResourceSaver.FLAG_COMPRESS)
+	sfx.free()
+	Icons.setup(g)
+	for i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	for i in Icons._tex:
+		var im: Image = Icons._tex[i].get_image()
+		im.save_png("res://baked/icon_%s.png" % i.replace(":", "-"))
+	_step("sounds, icons, train")
 
 # ------------------------------------------------------------------ save
 
