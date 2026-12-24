@@ -198,6 +198,7 @@ func _load_world() -> void:
 	sfx = Sfx.new()
 	add_child(sfx)
 	hud.sfx = sfx
+	G.wake_voice()
 	_step("sounds")
 	await get_tree().process_frame
 	world = World.new()

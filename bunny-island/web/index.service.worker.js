@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797130270|30910714';
+const CACHE_VERSION = '1798139645|18721299';
 /** @type {string} */
 const CACHE_PREFIX = 'Bunny World-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;

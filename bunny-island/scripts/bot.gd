@@ -70,12 +70,21 @@ func steer(turn: float, vert: float) -> void:
 	key(KEY_DOWN, vert < -0.15)
 	key(KEY_UP, vert > 0.15)
 
+var _pre := 0
+var _post := 0
+var _last_proc := 0
+
+func _enter_tree() -> void:
+	RenderingServer.frame_pre_draw.connect(func(): _pre = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func(): _post = Time.get_ticks_usec())
+
 func _process(dt: float) -> void:
 	var now_us := Time.get_ticks_usec()
 	var real := (now_us - _last_us) / 1000000.0 if _last_us > 0 and not _snapped else dt / maxf(Engine.time_scale, 0.01)
 	if _snapped:
 		real = 0.0          # saving a picture is not the game stalling
 	_last_us = now_us
+	_last_proc = now_us
 	_snapped = false
 	_t = (Time.get_ticks_msec() - _start) / 1000.0
 	_frames += 1
@@ -83,7 +92,7 @@ func _process(dt: float) -> void:
 	if real > 0.034:
 		_slow += 1
 	if real > 0.05 and _t > 0.5:
-		say("HITCH %d ms (%s)" % [real * 1000, G._last_line])
+		say("HITCH %d ms: scripts %d, drawing %d, showing %d (%s)" % [real * 1000, (_pre - _last_proc) / 1000.0, (_post - _pre) / 1000.0, (now_us - _post) / 1000.0, G._last_line])
 	var now := "%s/%s job=%s:%s stars=%d hearts=%d" % [g.state, g.hud.menu_name if g.hud.menu.visible else "-", g.job.get("type", "-"), g.job.get("phase", "-"), int(G.save.stars), g.hearts]
 	if g.job.has("to"):
 		now += " %s>%s" % [g.job.from, g.job.to]

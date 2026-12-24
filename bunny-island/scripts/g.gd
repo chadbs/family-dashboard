@@ -135,6 +135,12 @@ func say(text: String, force := false) -> void:
 		DisplayServer.tts_speak(text, _tts_voice, 80, 1.15, 1.05)
 		_tts_used = true
 
+## The first words a device voice says can hold the game up for half a second,
+## so it says a silent one behind the title.
+func wake_voice() -> void:
+	if save.voice and _tts_voice != "":
+		DisplayServer.tts_speak("a", _tts_voice, 0)
+
 var _tts_used := false
 
 ## Stopping the device voice can hold the whole game up for a quarter of a
