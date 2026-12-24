@@ -3,7 +3,8 @@ extends Node
 ## sends, plays one adventure, notes everything that happens and takes
 ## pictures. tools/play.sh runs several at once.
 ##   --bot --mode=train|buggy|colorado|space --player=little|big|grown
-##   --for=SECONDS --speed=N --pics=DIR --every=SECONDS --job=cargo:farm:home
+##   --for=SECONDS --speed=N --pics=DIR --every=SECONDS --job=cargo (starts with a cargo run)
+##   --clumsy      never brakes or toots, to see hearts lost and trying again
 ##   --quit-trip   opens the pause menu mid-trip and goes back to Adventures
 
 var g
@@ -13,6 +14,7 @@ var secs := 50.0
 var pics := ""
 var every := 4.0
 var quit_trip := false
+var clumsy := false       # never brakes or toots, to test losing hearts
 var _t := 0.0
 var _last := ""
 var _held := {}
@@ -38,6 +40,8 @@ func setup(game) -> void:
 		if a.begins_with("--pics="): pics = a.substr(7)
 		if a.begins_with("--every="): every = float(a.substr(8))
 		if a == "--quit-trip": quit_trip = true
+		if a == "--clumsy": clumsy = true
+		if a == "--job=cargo": g.job_count = 2
 	G._tts_voice = ""          # the PC's own voice stalls the game; the TV's does not run here
 	_start = Time.get_ticks_msec()
 
@@ -139,7 +143,9 @@ func _act() -> void:
 	if g.state == "drive":
 		if hud.chooser.visible and hud.hint_side != 0 and hud.sel_side != hud.hint_side:
 			await tap(KEY_LEFT if hud.hint_side < 0 else KEY_RIGHT)
-		elif g.obstacle and g.obstacle_warned:
+		elif clumsy and g.trip_on and g.patience > 12.0:
+			g.patience = 12.0        # as if they had waited a long time
+		elif g.obstacle and g.obstacle_warned and not clumsy:
 			if g.obstacle_kind == "animal":
 				await tap(KEY_ENTER)
 			elif g.speed_level > 0:

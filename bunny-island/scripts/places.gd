@@ -446,6 +446,22 @@ func toot_at(p: Vector3) -> void:
 func build_gift(i: int, pop := true) -> Vector3:
 	if gifts_built.has(i):
 		return Vector3.ZERO
+	var node: Node3D = load("res://baked/gift_%d.scn" % i).instantiate()
+	add_child(node)
+	gifts_built[i] = node
+	for n in [node] + node.find_children("*", "Node3D", true, false):
+		if n.has_meta("spin"):
+			var s: Array = n.get_meta("spin")
+			spinners.append([n, s[0], s[1]])
+	if pop:
+		node.scale = Vector3.ONE * 0.01
+		var tw := create_tween()
+		tw.tween_property(node, "scale", Vector3.ONE * 1.15, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(node, "scale", Vector3.ONE, 0.25)
+	return node.position
+
+## Models gift i. Only the baker calls this; the game loads the result.
+func make_gift(i: int) -> Node3D:
 	var node := Node3D.new()
 	var m := MB.new()
 	var at := Vector3.ZERO
@@ -461,7 +477,7 @@ func build_gift(i: int, pop := true) -> Vector3:
 				var a := TAU * k / 4.0 + 0.4
 				m.rod(Vector3(cos(a) * 2.6, 2.0, sin(a) * 2.6), Vector3(cos(a) * 1.0, -1.0, sin(a) * 1.0), 0.05, Color(0.5, 0.35, 0.2), 3)
 			m.box(Vector3(0, -1.6, 0), Vector3(2.2, 1.4, 2.2), Color(0.7, 0.48, 0.3))
-			spinners.append([node, "balloon", 1.0])
+			node.set_meta("spin", ["balloon", 1.0])
 		"flowers":
 			var st: Dictionary = by_id.home
 			at = st.pos
@@ -514,7 +530,7 @@ func build_gift(i: int, pop := true) -> Vector3:
 			var bn := beam.node(MB.glow_material(), false)
 			bn.position = Vector3.UP * 19.5
 			node.add_child(bn)
-			spinners.append([bn, "y", 1.2])
+			bn.set_meta("spin", ["y", 1.2])
 		"ferris":
 			var st: Dictionary = by_id.icecream
 			at = st.pos + st.right * 30.0 - st.fwd * 14.0
@@ -540,7 +556,7 @@ func build_gift(i: int, pop := true) -> Vector3:
 				var cn := cab.node(null, false)
 				cn.position = Vector3(0, cos(a), sin(a)) * 9.0
 				wheel.add_child(cn)
-			spinners.append([wheel, "ferris", 0.25])
+			wheel.set_meta("spin", ["ferris", 0.25])
 		"rainbow":
 			at = Vector3(-110, 0, 30)
 			at.y = _ground(at.x, at.z)
@@ -568,7 +584,7 @@ func build_gift(i: int, pop := true) -> Vector3:
 				bm.box(Vector3(cos(a), sin(a), 0) * 3.4, Vector3(1.4, 6.2, 0.15), Color(1, 1, 1), Vector3(0, 0, a - PI * 0.5))
 			bm.ball(Vector3.ZERO, Vector3(0.9, 0.9, 0.9), Color(0.85, 0.3, 0.25), 8)
 			blades.add_child(bm.node())
-			spinners.append([blades, "z", 0.8])
+			blades.set_meta("spin", ["z", 0.8])
 		"bouncy":
 			var st: Dictionary = by_id.home
 			at = st.pos + st.right * 30.0 - st.fwd * 44.0
@@ -578,7 +594,7 @@ func build_gift(i: int, pop := true) -> Vector3:
 				m.cyl(q + Vector3.UP * 2.6, 0.8, 5.2, Color(0.4, 0.65, 1), 10)
 				m.cone(q + Vector3.UP * 6.0, 1.0, 1.8, Color(1, 0.85, 0.2), 10)
 			m.ball(Vector3(0, 2.4, 0), Vector3(6, 1.6, 6), Color(1, 0.85, 0.3), 12)
-			spinners.append([node, "bounce", 1.0])
+			node.set_meta("spin", ["bounce", 1.0])
 		"fountain":
 			var st: Dictionary = by_id.home
 			at = st.pos + st.right * 9.0 - st.fwd * 18.0
@@ -609,14 +625,7 @@ func build_gift(i: int, pop := true) -> Vector3:
 	if not m.is_empty():
 		node.add_child(m.node())
 	node.position = at
-	add_child(node)
-	gifts_built[i] = node
-	if pop:
-		node.scale = Vector3.ONE * 0.01
-		var tw := create_tween()
-		tw.tween_property(node, "scale", Vector3.ONE * 1.15, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(node, "scale", Vector3.ONE, 0.25)
-	return at
+	return node
 
 func next_gift_index() -> int:
 	for i in GIFTS.size():

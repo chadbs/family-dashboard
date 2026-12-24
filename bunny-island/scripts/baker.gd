@@ -59,6 +59,13 @@ func run(game) -> void:
 	places.tracks = tracks
 	places.compute_stations()
 	places.build_static()
+	for i in Places.GIFTS.size():
+		var gift := places.make_gift(i)
+		_own(gift, gift)
+		var gs := PackedScene.new()
+		gs.pack(gift)
+		ResourceSaver.save(gs, "res://baked/gift_%d.scn" % i, ResourceSaver.FLAG_COMPRESS)
+		gift.free()
 	_step("places")
 	_sea()
 	_far_islands()
@@ -543,16 +550,16 @@ func _save(tracks: Tracks) -> void:
 	# strip scripts and anything the game makes itself
 	tracks.set_script(null)
 	places.set_script(null)
-	_own(root)
+	_own(root, root)
 	var ps := PackedScene.new()
 	ps.pack(root)
 	ResourceSaver.save(ps, "res://baked/island.scn", ResourceSaver.FLAG_COMPRESS)
 	var count := root.find_children("*", "GeometryInstance3D", true, false).size()
 	print("[bake] %d objects" % count)
 
-func _own(n: Node) -> void:
+func _own(n: Node, top: Node) -> void:
 	for c in n.get_children():
-		c.owner = root
+		c.owner = top
 		if c.scene_file_path != "":
 			c.scene_file_path = ""
-		_own(c)
+		_own(c, top)

@@ -264,8 +264,8 @@ func _cards() -> void:
 	for i in 3:
 		var c := Critter.make(["bunny", "turtle", "bunny"][i], 1.5, ["white", "white", "cream"][i], Critter.ACCENTS[i], i)
 		g.add_child(c)
-		c.global_position = g.train.engine.global_position + st.right * (3.0 + 0.4 * i) + st.fwd * (4.0 + i * 2.0)
-		c.global_position.y = st.platform.y
+		c.global_position = g.train.engine.global_position + st.right * (3.4 + 1.5 * i) + st.fwd * (6.6 + (i % 2) * 0.7)
+		c.global_position.y = Terrain.height(c.global_position.x, c.global_position.z)
 		c.face(c.global_position + st.fwd * 5.0 + st.right * 1.0)
 		c.rotation.y = c.face_yaw
 		c.wave(20.0)
@@ -284,7 +284,7 @@ func _cards() -> void:
 	for i in 4:
 		var c := Critter.make(["bunny", "bunny", "turtle", "bunny"][i], [1.25, 1.3, 0.8, 0.8][i], ["grey", "brown", "white", "cream"][i], Critter.ACCENTS[i], 9 + i)
 		g.add_child(c)
-		c.global_position = o + Vector3(-8.5 + i * 1.7, 0.0, 8.5 + (i % 2) * 0.8)
+		c.global_position = o + Vector3(-8.6 + i * 1.45, 0.05, 3.6 + (i % 2) * 0.8)
 		c.face(o + Vector3(-4, 0, -4))
 		c.rotation.y = c.face_yaw
 		c.wave(20.0)

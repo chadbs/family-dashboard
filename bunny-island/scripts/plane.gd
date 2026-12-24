@@ -28,10 +28,10 @@ static func build_plane() -> Node3D:
 	sh.name = "Shadow"
 	sh.position.y = 0.06
 	root.add_child(sh)
-	for z in [-1.8, 0.0, 1.6]:
+	for i in 3:
 		var s := Node3D.new()
-		s.position = Vector3(0, 2.3, z)
-		s.name = "Seat"
+		s.position = Vector3(0, 2.3, [-1.8, 0.0, 1.6][i])
+		s.name = "Seat%d" % i
 		root.add_child(s)
 	return root
 

@@ -40,7 +40,7 @@ stuff" rather than "make things happen".
 ## First principles
 
 1. **Agency, not avoidance.** Every button makes something good happen.
-   Nothing to fail, no hearts, no game over.
+   (Hearts and trying again came later, at Chad's request: see Challenge.)
 2. **Real choices a 4-year-old can make.** The railway is a loop with three
    branches. At each switch, two big picture buttons show where each way
    goes (Grandma's or the Farm), and you pick. The hint sparkles on the
@@ -109,41 +109,55 @@ no hints).
   crabs.
 - **Rocket:** the pad on the south cape.
 
-## How it's built
+## How it's built (version 4)
 
-All in GDScript, with no imported 3D models, textures or sound files:
+Version 3 opened with about 18 seconds of black on the Shield, then stalled
+while it prepared its graphics. Version 4 moves that work to the PC:
 
-- `terrain.gd`: island heightmap, track corridors carved in, and the
-  painted ground mesh.
-- `tracks.gd`: the track network as Hermite splines, switches, routing
-  (shortest way to any station), and rail, sleeper, bridge and tunnel
-  meshes.
-- `world.gd`: sky, sun, sea shader, trees, flowers, rocks and clouds.
-- `places.gd`: stations, the six places, and the island gifts.
-- `train.gd`: the engine with its bunny-ear cab, carrot tender, open cars
-  and cargo wagon, driven by a breadcrumb trail so cars follow exactly.
-- `critter.gd`: bunny, turtle and giraffe families.
-- `animal.gd`: island animals.
-- `main.gd`: missions, stations, switches, cargo, rocket and rewards.
-- `hud.gd` + `icons.gd`: picture UI and icons drawn in code.
-- `sfx.gd`: every sound and the music, synthesised at start-up.
-- The voice is the same recorded "Jessica" clips as Bunny Express
-  (`node tools/voice_index.js` copies them). Lines without a clip use the
-  device's text-to-speech.
+- **Nothing is built on the TV.** `tools/bake.sh` (`scripts/baker.gd`) builds the
+  island on the PC and saves it in `baked/`: the land and railway, a painted
+  ground map with sunlight and every tree's shadow in it, clouds, sounds,
+  music, icons, the train cars and the gifts.
+- **The title shows at once.** The island loads behind it on another thread.
+  Every voice clip, picture and model that turns up later is loaded then too,
+  and one of each effect is drawn once (`_showcase` in `main.gd`), so nothing
+  should have to be fetched or prepared in the middle of a ride.
+- **Compatibility renderer** (OpenGL ES 3) everywhere, with no live shadows.
+- **`perf.gd`** watches the frame time and quietly lowers or raises the
+  sharpness, edge smoothing and grass distance to stay at 60 fps.
+- **Speech:** `tts_stop()` can block the game for 200 ms or more, so `g.gd`
+  only calls it when the device voice is really talking.
+
+| File | What it does |
+|---|---|
+| `baker.gd`, `terrain.gd`, `tracks.gd` | make the island (PC only, apart from height and track lookups) |
+| `world.gd`, `places.gd` | load it; sky, sun, sea; signs, animals, gifts |
+| `train.gd`, `buggy.gd`, `plane.gd` | the vehicles |
+| `beast.gd` + `critter.gdshader` | one animal body with real fur layers, in one draw |
+| `critter.gd`, `animal.gd` | the families; the farm and beach animals |
+| `main.gd`, `hud.gd` | missions and menus |
+| `prop.gdshaderinc` | one material for the train, buildings and plane |
 
 ## Art
 
-- **Gemini:**
-  - Pixar-style title art, hero portraits and painted ground textures
-  - the bunny, turtle and giraffe models
-  - the cottage, rocket, lighthouse, palm and cherry trees
+- **Blender** (`tools/blender/*.py`, run with no window, no downloads):
+  `train.py`, `town.py`, `trees.py`, `critters.py` (animals), `wings.py`
+  (plane, rocket, launch tower, cabin, snowman, the Colorado Rockies) and
+  `textures.py`. The top of each file has its command.
+- **Gemini:** the title picture, hero portraits, the Buggy and Space cards, and
+  the buggy, ramp, prize chest and lighthouse models.
+- **Kenney** (CC0): rocks and logs on the line. **Fredoka font:** SIL OFL.
 
-  These come from `shared-assets/` and `bunny-buggy/assets/`.
-- **Kenney** (CC0, kenney.nl): Train Kit, City Kit Suburban houses, and the Nature Kit rocks, pines and logs.
-- **Quaternius** (CC0, quaternius.com): Ultimate Stylized Nature trees, bushes, flowers and grass. The leaves were recoloured from autumn to green by `tools/green_leaves.gd`.
-- **Fredoka font:** SIL OFL.
+## Testing without the TV
 
-The originals live in `%LOCALAPPDATA%\AndroidBuild\art-src`. `tools/shrink_textures.gd` keeps textures Shield-sized. Models are merged into one draw call where possible, and trees get distance detail levels (`scripts/kit.gd`).
+```
+tools/play.sh OUT "--mode=buggy --player=little --for=30 --speed=2"   # a robot plays, notes stalls, takes pictures
+tools/play.sh OUT "--mode=train --player=grown --clumsy"              # loses on purpose
+tools/look.sh OUT                                                     # six views, with timings
+```
+
+Always pass `--disable-vsync` on this PC (the scripts do). On the Shield:
+`adb logcat -s godot | grep -E "perf|load"`.
 
 ## Building
 
@@ -164,6 +178,3 @@ adb -s 192.168.1.172:5555 install -r bunny-island/build/bunny-island.apk
 - **Signing key:** `%LOCALAPPDATA%\AndroidBuild\bunny-island-release.jks`,
   with its password in `bunny-island-keystore.txt` next to it. Never commit
   either.
-- **Measuring speed:** run with `--perf` to print fps, draw calls and
-  triangles every 2 s. `--noshadow`, `--nomsaa` and `--scale=0.75`
-  measure what each feature costs.

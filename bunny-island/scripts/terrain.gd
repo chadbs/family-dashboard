@@ -136,6 +136,7 @@ static func carve(samples: Array) -> void:
 			var h := heights[idx(i, j)]
 			corridor[idx(i, j)] = smoothstep(6.0, 2.6, d)
 			if bflag == 1 and h > by + 5.0:
+				corridor[idx(i, j)] = 0.0      # no gravel on top of a tunnel
 				continue   # inside the mountain: leave it, the train goes through
 			if bflag == 2 and h < by - 3.0:
 				continue   # under a bridge: leave the valley / water alone

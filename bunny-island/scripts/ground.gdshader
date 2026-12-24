@@ -21,5 +21,5 @@ void fragment() {
 	// COLOR: how much sand, rock, gravel; the rest is grass
 	vec4 w = vec4(COLOR.rgb, max(0.0, 1.0 - COLOR.r - COLOR.g - COLOR.b));
 	float d = dot(texture(detail, p * 0.42), w) + dot(texture(detail, p.yx * 0.083), w) * 0.6 - 0.8;
-	ALBEDO = c * (1.0 + d * 1.5) * gain;
+	ALBEDO = c * (1.0 + d * (1.5 - COLOR.r * 1.05)) * gain;
 }

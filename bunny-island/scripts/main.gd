@@ -110,6 +110,10 @@ func _later_files() -> Array:
 		out.append("res://models/real/%s.glb" % m)
 	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "gemini/lighthouse", "nature/rock_largeA", "nature/rock_largeC", "nature/stone_largeB", "nature/log_large"]:
 		out.append("res://models/%s.glb" % m)
+	for i in Places.GIFTS.size():
+		out.append("res://baked/gift_%d.scn" % i)
+	for m in ["card_train", "card_florida", "card_rockies", "card_space", "hero_sophie", "hero_addie"]:
+		out.append("res://art/%s.jpg" % m)
 	out.append_array(["res://baked/colorado_map.png", "res://baked/puff.png", "res://scripts/snow.gdshader"])
 	return out
 
@@ -371,7 +375,7 @@ func open_adventures() -> void:
 	get_viewport().disable_3d = ready_3d
 	hud.hide_job()
 	hud.show_trip(false)
-	hud.open_menu("adventures", "Pick an adventure!", [["Train", "res://art/card_michigan.jpg"], ["Buggy", "res://art/card_florida.jpg"], ["Colorado", "res://art/card_colorado.jpg"], ["Space", "res://art/card_space.jpg"]], true, true)
+	hud.open_menu("adventures", "Pick an adventure!", [["Train", "res://art/card_train.jpg"], ["Buggy", "res://art/card_florida.jpg"], ["Colorado", "res://art/card_rockies.jpg"], ["Space", "res://art/card_space.jpg"]], true, true)
 	var modes := ["train", "buggy", "colorado", "space"]
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_pick_adventure.bind(modes[i]))
@@ -910,7 +914,7 @@ func _nudge_obstacle() -> void:
 	tw.tween_interval(6.0)
 	tw.tween_callback(o.queue_free)
 
-func _fly_off(o: Node3D, start: Vector3, side: Vector3, a: float) -> void:
+func _fly_off(a: float, o: Node3D, start: Vector3, side: Vector3) -> void:
 	if is_instance_valid(o):
 		o.global_position = start + side * 14.0 * a + Vector3.UP * sin(a * PI) * 6.0
 		o.rotation.z = a * 6.0
@@ -933,7 +937,7 @@ func _bump() -> void:
 	train.speed = 1.5
 	trip_bumps += 1
 	var side := train.engine.global_transform.basis.x * (1.0 if randf() < 0.5 else -1.0)
-	var tw := create_tween()
+	var tw := o.create_tween()
 	tw.tween_method(_fly_off.bind(o, o.global_position, side), 0.0, 1.0, 0.9)
 	if o is Animal:
 		tw.tween_callback(_settle_animal.bind(o))
