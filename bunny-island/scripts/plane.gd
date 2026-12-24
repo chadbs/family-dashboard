@@ -121,7 +121,6 @@ func run(st: Dictionary) -> void:
 	cam.cine_look = plane.global_position + Vector3.UP * 2.0
 	cam.snap()
 	g.world.env.fog_density = 0.00105
-	g.world.env.ambient_light_energy = 1.0
 	g.hud.fade(0.0, 0.6)
 	G.say("We're home! What a great trip!", true)
 	for i in riders.size():
@@ -356,7 +355,6 @@ func _colorado(riders: Array) -> void:
 	_clear_course()
 	_build_colorado()
 	g.world.env.fog_density = 0.0005
-	g.world.env.ambient_light_energy = 1.55        # snow throws light everywhere
 	# the welcome party: Grandma, Grandpa and the cousins
 	var party := []
 	var spots := [Vector3(-9, 0, 26), Vector3(-11, 0, 22), Vector3(-8, 0, 19), Vector3(-12, 0, 17), Vector3(-9, 0, 14)]

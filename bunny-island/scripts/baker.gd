@@ -95,7 +95,7 @@ func _plants(zones: Array) -> void:
 	var bins := {}          # model -> transforms
 	var spots := {}         # keeps trunks apart
 	var placed := 0
-	var kinds := {"round": ["oak1", "oak2", "oak3"], "pine": ["pine1", "pine2"], "palm": ["palm1", "palm2"], "cherry": ["cherry"], "bush": ["bush1", "bush1", "bush2"]}
+	var kinds := {"round": ["oak1", "oak2", "oak3"], "pine": ["pine1", "pine2"], "palm": ["palm1", "palm2"], "cherry": ["cherry"], "bush": ["bush1"]}
 	for attempt in 16000:
 		if placed > 900:
 			break

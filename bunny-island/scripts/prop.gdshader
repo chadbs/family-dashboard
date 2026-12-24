@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx;
+render_mode unshaded;
+
+#include "daylight.gdshaderinc"
 
 // The one material for every solid man-made thing: train, buildings, plane,
 // buggy, carrots. Sharing it matters: each different shader costs the TV a
@@ -23,6 +25,8 @@ uniform float spin = 0.0;
 varying flat float layer;
 varying flat float glow;
 varying vec2 rm;
+varying vec3 world_n;
+varying vec3 eye;
 
 void vertex() {
 	if (rolling > 0.5) {
@@ -61,14 +65,16 @@ void vertex() {
 		const float LIFT[9] = float[9](1.0, 1.22, 1.75, 1.6, 2.0, 1.45, 1.12, 2.2, 1.25);
 		COLOR.rgb *= LIFT[int(layer)];
 	}
+	world_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	eye = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb * texture(tex, vec3(UV * 0.5, layer)).rgb;
 	float ao = COLOR.a;
-	ALBEDO = c * ao;
-	METALLIC = rm.y * 0.6;
-	ROUGHNESS = rm.x;
-	SPECULAR = 0.5 * ao;
-	EMISSION = c * glow;
+	vec3 n = normalize(FRONT_FACING ? world_n : -world_n);
+	float metal = rm.y * 0.6;
+	vec3 lit = skylight(n, CAMERA_POSITION_WORLD) + SUN * max(dot(n, SUN_DIR), 0.0);
+	vec3 f0 = mix(vec3(0.04) * ao, c * ao, metal);
+	ALBEDO = c * ao * (1.0 - metal) * lit + shine_of(n, normalize(eye), rm.x, f0) + c * glow;
 }

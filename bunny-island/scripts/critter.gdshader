@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_schlick_ggx;
+render_mode unshaded;
+
+#include "daylight.gdshaderinc"
 
 // Every animal. The same mesh is drawn a few times, each copy a little
 // further out (a MultiMesh), and only the strands that reach that far are
@@ -21,6 +23,8 @@ varying flat float h;
 varying flat float mask;
 varying float shine;
 varying float fur;
+varying vec3 world_n;
+varying vec3 eye;
 
 mat2 rot(float a) { return mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))); }
 
@@ -64,6 +68,8 @@ void vertex() {
 	}
 	VERTEX = v;
 	NORMAL = n;
+	world_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	eye = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -75,10 +81,16 @@ void fragment() {
 	c *= mask > 1.5 ? accent : (mask > 0.5 ? fur_tint : vec3(1.0));
 	float furry = smoothstep(0.004, 0.03, fur);
 	c *= mix(1.0, mix(0.80, 1.28, h) * (0.88 + 0.3 * s), furry);
-	ALBEDO = c * mix(0.5, 1.08, COLOR.a);
-	ROUGHNESS = mix(0.85, 0.08, shine);
-	SPECULAR = mix(0.15, 0.6, shine);
+	vec3 n = normalize(world_n);
+	vec3 v = normalize(eye);
+	float r = mix(0.85, 0.08, shine);
+	// light wraps softly round the coat
+	float wrap = max(0.0, (dot(n, SUN_DIR) + r) / ((1.0 + r) * (1.0 + r)));
+	vec3 o = c * mix(0.5, 1.08, COLOR.a) * (skylight(n, CAMERA_POSITION_WORLD) + SUN * wrap);
+	if (shine > 0.02) {
+		o += shine_of(n, v, r, vec3(mix(0.004, 0.058, shine)));
+	}
 	// daylight catching the edges of the coat
-	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
-	EMISSION = c * rim * furry * 0.35;
+	float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+	ALBEDO = o + c * rim * furry * 0.35;
 }

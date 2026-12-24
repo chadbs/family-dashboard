@@ -274,7 +274,6 @@ func _cards() -> void:
 	var pt: PlaneTrip = g.plane_trip
 	pt._build_colorado()
 	g.world.env.fog_density = 0.0005
-	g.world.env.ambient_light_energy = 1.55
 	var o := PlaneTrip.COLORADO
 	pt.plane.get_node("Shadow").visible = false
 	pt.plane.global_transform = Transform3D(Basis.looking_at(Vector3(-0.55, 0.05, -1), Vector3.UP) * Basis(Vector3.FORWARD, 0.22), o + Vector3(-7.5, 6.2, 17))

@@ -141,6 +141,44 @@ func _showcase(at: Vector3) -> Node3D:
 	n.add_child(snow)
 	return n
 
+## The very first start: the graphics chip has to prepare each material once.
+## One per frame, so the picture and the loading bar never stand still for long.
+func _first_look() -> void:
+	var at := Vector3(0, 900, 0)
+	cam.set_process(false)
+	cam.global_position = at
+	cam.look_at(at + Vector3.FORWARD)
+	hud.set_loading(0.76)
+	await get_tree().process_frame        # the sky by itself
+	await get_tree().process_frame
+	_step("look sky")
+	var beast := Beast.make("bunny", Color.WHITE, Color.WHITE)
+	var sea: Material = world.island.get_node("Sea").material_override
+	# on a single thing, then on a crowd (which counts as another material)
+	var looks := [[Look.fx(), 0], [Look.fx(), 1], [World.prop_material(), 0], [World.prop_material(), 1], [World.plant_material(), 0], [World.plant_material(), 1], [beast.mat, 1], [Terrain.ground_material(), 0], [sea, 0]]
+	for i in looks.size():
+		var it: GeometryInstance3D
+		if looks[i][1] == 1:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = QuadMesh.new()
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D.IDENTITY)
+			it = MultiMeshInstance3D.new()
+			it.multimesh = mm
+		else:
+			it = MeshInstance3D.new()
+			it.mesh = QuadMesh.new()
+		it.material_override = looks[i][0]
+		add_child(it)
+		it.global_position = at + Vector3(0, 0, -3)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		it.queue_free()
+		hud.set_loading(0.76 + 0.015 * (i + 1))
+		_step("look %d" % i)
+	beast.free()
+
 var ready_3d := false
 var _step_t := 0
 
@@ -229,6 +267,7 @@ func _load_world() -> void:
 		Icons.tex(i)
 		Icons.tex("b:" + i)
 	_step("later")
+	await _first_look()
 	var tour := ["home", "farm", "grandma", "beach", "icecream", "rocket"]
 	var fam := []
 	for i in 3:
@@ -247,7 +286,8 @@ func _load_world() -> void:
 		cam.look_at(st.platform, Vector3.UP)
 		for f in 2:
 			await get_tree().process_frame
-		hud.set_loading(0.78 + 0.22 * (i + 1) / tour.size())
+		hud.set_loading(0.90 + 0.10 * (i + 1) / tour.size())
+		_step("see " + tour[i])
 	_step("warm-up")
 	for c in fam:
 		c.queue_free()
