@@ -5,23 +5,6 @@ extends MultiMeshInstance3D
 ## a treat for exploring. They bob and spin in the shader, so a whole island of
 ## carrots costs the processor nothing.
 
-const SPIN := """
-shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx;
-varying float up;
-void vertex() {
-	float a = TIME * 2.0 + float(INSTANCE_ID) * 0.5;
-	mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
-	VERTEX.xz = r * VERTEX.xz;
-	NORMAL.xz = r * NORMAL.xz;
-	VERTEX.y += sin(TIME * 3.0 + float(INSTANCE_ID)) * 0.14;
-}
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.35;
-	EMISSION = COLOR.rgb * 0.28;
-}
-"""
 
 var pts := PackedVector3Array()
 var gone := {}          # index -> seconds until it grows back
@@ -44,13 +27,7 @@ func build(tracks: Tracks) -> void:
 	for k in 7:
 		var a := TAU * k / 7.0
 		m.rod(Vector3(0, 0.44, 0), Vector3(cos(a) * 0.26, 0.98 - 0.12 * (k % 2), sin(a) * 0.26), 0.035, Color(0.36, 0.66, 0.20), 4)
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = SPIN
-	var col := m.C
-	for i in col.size():
-		col[i] = col[i].srgb_to_linear()
-	m.C = col
+	var mat := Look.plain({"spin": 1.0, "plain_rough": 0.35, "plain_glow": 0.28})
 	for ti in tracks.tr.size():
 		var tk: Tracks.Trk = tracks.tr[ti]
 		var gap := 110.0 if ti == 0 else 62.0

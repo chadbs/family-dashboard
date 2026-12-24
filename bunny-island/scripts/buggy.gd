@@ -147,11 +147,7 @@ func _flames() -> CPUParticles3D:
 	sm.height = 0.6
 	sm.radial_segments = 8
 	sm.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.material = mat
+	sm.material = Look.fx()
 	p.mesh = sm
 	return p
 
@@ -174,19 +170,12 @@ func _dust() -> CPUParticles3D:
 	sm.height = 0.68
 	sm.radial_segments = 8
 	sm.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.76, 0.58, 0.5)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.material = mat
+	sm.material = Look.fx({"tint": Color(0.85, 0.76, 0.58, 0.5)})
 	p.mesh = sm
 	return p
 
 func beacon_mesh() -> MeshInstance3D:
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.25, 0.94, 1.0, 0.24)
-	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bmat := Look.fx({"tint": Color(0.25, 0.94, 1.0, 0.24)})
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 1.1
 	cyl.bottom_radius = 2.0

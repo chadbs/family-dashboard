@@ -6,52 +6,20 @@ extends RefCounted
 ## shares ONE material. That is what keeps the Shield at 60 fps.
 
 static var _cache := {}
-static var _mat: StandardMaterial3D
-static var _mat_glow: StandardMaterial3D
-static var _mat_glass: StandardMaterial3D
 
 var V := PackedVector3Array()
 var N := PackedVector3Array()
 var C := PackedColorArray()
 var I := PackedInt32Array()
 
-static func material() -> StandardMaterial3D:
-	if _mat == null:
-		_mat = StandardMaterial3D.new()
-		_mat.vertex_color_use_as_albedo = true
-		_mat.vertex_color_is_srgb = true
-		_mat.roughness = 0.8
-		_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	return _mat
+static func material() -> Material:
+	return Look.plain()
 
-static var _mat_shiny: StandardMaterial3D
-static func shiny_material() -> StandardMaterial3D:
-	if _mat_shiny == null:
-		_mat_shiny = material().duplicate()
-		_mat_shiny.roughness = 0.12
-	return _mat_shiny
+static func shiny_material() -> Material:
+	return Look.plain({"plain_rough": 0.12})
 
-static func glow_material() -> StandardMaterial3D:
-	if _mat_glow == null:
-		_mat_glow = StandardMaterial3D.new()
-		_mat_glow.vertex_color_use_as_albedo = true
-		_mat_glow.vertex_color_is_srgb = true
-		_mat_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat_glow.emission_enabled = true
-		_mat_glow.emission = Color(1, 0.85, 0.5)
-		_mat_glow.emission_energy_multiplier = 1.5
-	return _mat_glow
-
-static func glass_material() -> StandardMaterial3D:
-	if _mat_glass == null:
-		_mat_glass = StandardMaterial3D.new()
-		_mat_glass.albedo_color = Color(0.7, 0.9, 1.0, 0.35)
-		_mat_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat_glass.roughness = 0.05
-		_mat_glass.metallic_specular = 1.0
-		_mat_glass.rim_enabled = true
-		_mat_glass.rim = 0.8
-	return _mat_glass
+static func glow_material() -> Material:
+	return Look.fx()
 
 static func prim(kind: String, seg := 12) -> Array:
 	var key := "%s%d" % [kind, seg]

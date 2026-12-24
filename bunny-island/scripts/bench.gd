@@ -126,13 +126,13 @@ func _cpu() -> void:
 		if c is Animal: kids[c] = true
 	var parts := {
 		"nothing": [], "places": [g.places], "animals": kids.keys(), "hud": [g.hud], "train": [g.train], "camera": [g.cam], "carrots": [g.carrots], "main": [g], "music": [g.sfx],
-		"critters": g.find_children("*", "Critter", true, false), "particles": g.find_children("*", "CPUParticles3D", true, false), "sprites": g.find_children("*", "Sprite3D", true, false),
+		"critters": g.find_children("*", "Critter", true, false), "particles": g.find_children("*", "CPUParticles3D", true, false), "sprites": g.find_children("Picture*", "MeshInstance3D", true, false),
 	}
 	for k in parts:
 		var l: Array = parts[k]
 		for n in l:
 			if not is_instance_valid(n): continue
-			if n is CPUParticles3D or n is Sprite3D: n.visible = false
+			if n is CPUParticles3D or n.name == "Picture": n.visible = false
 			else: n.process_mode = Node.PROCESS_MODE_DISABLED
 		await _frames(10)
 		var tot := 0.0
@@ -147,7 +147,7 @@ func _cpu() -> void:
 		print("[cpu] without %-10s (%3d)  frame %5.2f ms  process %5.2f  render cpu %5.2f  gpu %5.2f  draws %d objects %d" % [k, l.size(), tot, proc / 90.0, ren / 90.0, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 		for n in l:
 			if not is_instance_valid(n): continue
-			if n is CPUParticles3D or n is Sprite3D: n.visible = true
+			if n is CPUParticles3D or n.name == "Picture": n.visible = true
 			else: n.process_mode = Node.PROCESS_MODE_INHERIT
 	_who()
 	g.hud.visible = false

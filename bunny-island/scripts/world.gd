@@ -99,19 +99,14 @@ static func plant_material() -> ShaderMaterial:
 ## Put the shared material on every mesh of a Blender-built model.
 ## A Blender prop (plane, rocket, cabin...) as one mesh with the shared material.
 static func model(nm: String) -> MeshInstance3D:
-	var n: Node3D = load("res://models/real/%s.glb" % nm).instantiate()
 	var mi := MeshInstance3D.new()
-	mi.mesh = n.find_children("*", "MeshInstance3D", true, false)[0].mesh
-	n.free()
+	mi.mesh = Look.mesh(nm)
 	mi.material_override = prop_material()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
 static func plant_mesh(nm: String) -> Mesh:
-	var n: Node3D = load("res://models/real/%s.glb" % nm).instantiate()
-	var m: Mesh = n.find_children("*", "MeshInstance3D", true, false)[0].mesh
-	n.free()
-	return m
+	return Look.mesh(nm)
 
 static func dress(n: Node, mat: Material) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):

@@ -146,7 +146,8 @@ func _mat(col: Color) -> ShaderMaterial:
 		if m.get_shader_parameter("paint") == col:
 			return m
 	var m := ShaderMaterial.new()
-	m.shader = load("res://scripts/train.gdshader")
+	m.shader = load("res://scripts/prop.gdshader")
+	m.set_shader_parameter("rolling", 1.0)
 	m.set_shader_parameter("tex", load("res://textures/real/surfaces.png"))
 	m.set_shader_parameter("paint", col)
 	mats.append(m)
@@ -264,14 +265,7 @@ func _puffs(col: Color, size: float, life: float, amount: int) -> CPUParticles3D
 	var p := CPUParticles3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2.ONE
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.albedo_texture = _puff_tex
-	qm.material = mat
+	qm.material = Look.fx({"tex": _puff_tex, "face": 2.0})
 	p.mesh = qm
 	p.amount = amount
 	p.lifetime = life

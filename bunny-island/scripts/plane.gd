@@ -253,16 +253,7 @@ static var _puff: QuadMesh
 static func puff_mesh() -> QuadMesh:
 	if _puff == null:
 		_puff = QuadMesh.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://baked/puff.png")
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.billboard_keep_scale = true
-		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		m.distance_fade_min_distance = 6.0
-		m.distance_fade_max_distance = 40.0
-		_puff.material = m
+		_puff.material = Look.fx({"tex": load("res://baked/puff.png"), "face": 1.0, "near_fade": 34.0})
 	return _puff
 
 func _clear_course() -> void:
@@ -278,8 +269,9 @@ func _build_colorado() -> void:
 	colorado = Node3D.new()
 	g.add_child(colorado)
 	colorado.global_position = COLORADO
-	var land: Node3D = load("res://models/real/colorado.glb").instantiate()
-	World.dress(land, snow_material())
+	var land := MeshInstance3D.new()
+	land.mesh = Look.mesh("colorado")
+	land.material_override = snow_material()
 	colorado.add_child(land)
 	var s := Tracks.Strip.new()                                  # the cleared runway
 	s.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, -10)), Vector3(13, 0.16, 190), Color(0.30, 0.31, 0.34), 6, 0.9)
@@ -332,10 +324,7 @@ func _build_colorado() -> void:
 	var snow := CPUParticles3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.09, 0.09)
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	qm.material = sm
+	qm.material = Look.fx({"face": 2.0})
 	snow.mesh = qm
 	snow.amount = 260
 	snow.lifetime = 7.0
@@ -355,7 +344,8 @@ static var _snow_mat: ShaderMaterial
 static func snow_material() -> ShaderMaterial:
 	if _snow_mat == null:
 		_snow_mat = ShaderMaterial.new()
-		_snow_mat.shader = load("res://scripts/snow.gdshader")
+		_snow_mat.shader = load("res://scripts/ground.gdshader")
+		_snow_mat.set_shader_parameter("snowy", 1.0)
 		_snow_mat.set_shader_parameter("map", load("res://baked/colorado_map.png"))
 		_snow_mat.set_shader_parameter("detail", load("res://textures/real/detail.png"))
 	return _snow_mat

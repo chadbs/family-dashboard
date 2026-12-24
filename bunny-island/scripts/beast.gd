@@ -28,9 +28,7 @@ static func make(k: String, fur := Color.WHITE, accent := Color.WHITE) -> Beast:
 	var b := Beast.new()
 	b.kind = k
 	if not _mm.has(k):
-		var n: Node3D = load("res://models/real/%s.glb" % k).instantiate()
-		_mm[k] = n.find_children("*", "MeshInstance3D", true, false)[0].mesh
-		n.free()
+		_mm[k] = Look.mesh(k)
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.mesh = _mm[k]

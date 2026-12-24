@@ -509,6 +509,18 @@ func _clouds() -> void:
 func _assets() -> void:
 	for nm in ["loco", "tender", "coach", "wagon"]:
 		ResourceSaver.save(Train.merge_model(nm), "res://baked/%s.res" % nm, ResourceSaver.FLAG_COMPRESS)
+	for nm in ["bunny", "turtle", "giraffe", "sheep", "cow", "chick", "seaturtle", "crab", "plane", "plane_prop", "rocket", "colorado", "cabin", "snowman", "baubles", "pine1", "pine2", "pine1_far", "pine2_far", "poppies", "daisies"]:
+		var m: Mesh = Look.mesh(nm).duplicate()
+		for k in m.get_surface_count():
+			m.surface_set_material(k, null)
+		ResourceSaver.save(m, "res://baked/mesh_%s.res" % nm, ResourceSaver.FLAG_COMPRESS)
+	for f in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "nature/rock_largeA", "nature/rock_largeC", "nature/stone_largeB", "nature/log_large"]:
+		var k := Kit.simplify("res://models/%s.glb" % f)
+		_own(k, k)
+		var ks := PackedScene.new()
+		ks.pack(k)
+		ResourceSaver.save(ks, Kit.baked_path(f), ResourceSaver.FLAG_COMPRESS)
+		k.free()
 	_strands()
 	var sfx := Sfx.new()
 	sfx.synth()
@@ -550,6 +562,7 @@ func _save(tracks: Tracks) -> void:
 	# strip scripts and anything the game makes itself
 	tracks.set_script(null)
 	places.set_script(null)
+	_strip(root)
 	_own(root, root)
 	var ps := PackedScene.new()
 	ps.pack(root)
@@ -563,3 +576,17 @@ func _own(n: Node, top: Node) -> void:
 		if c.scene_file_path != "":
 			c.scene_file_path = ""
 		_own(c, top)
+
+## Drop the models' own unused materials, which the TV would otherwise have to
+## prepare, and complain about anything not using the shared ones.
+func _strip(n: Node) -> void:
+	for gi in n.find_children("*", "GeometryInstance3D", true, false):
+		var m: Mesh = gi.mesh if gi is MeshInstance3D else (gi.multimesh.mesh if gi is MultiMeshInstance3D else null)
+		if m == null:
+			continue
+		for k in m.get_surface_count():
+			if gi.material_override:
+				if m is ArrayMesh:
+					m.surface_set_material(k, null)
+			elif not m.surface_get_material(k) is ShaderMaterial:
+				push_error("unshared material on %s" % gi.name)

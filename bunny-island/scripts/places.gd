@@ -146,12 +146,8 @@ func _platform(st: Dictionary) -> void:
 ## The light pillar and round picture sign that say "come here".
 func _beam(st: Dictionary) -> void:
 	var sp: Vector3 = st.pos + st.right * 5.6 + st.fwd * 9.0
-	var sign := Sprite3D.new()
-	sign.texture = Icons.tex("b:" + st.icon)
-	sign.pixel_size = 0.0125
-	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	var sign := Look.picture(Icons.tex("b:" + st.icon), 3.2)
 	sign.position = sp + Vector3.UP * 7.4
-	sign.shaded = false
 	add_child(sign)
 	var col: Color = st.color.lightened(0.45)
 	var bm := CylinderMesh.new()
@@ -162,13 +158,7 @@ func _beam(st: Dictionary) -> void:
 	bm.rings = 1
 	bm.cap_top = false
 	bm.cap_bottom = false
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.22)
-	bm.material = mat
+	bm.material = Look.fx({"tint": Color(col.r, col.g, col.b, 0.28)})
 	var beam := MeshInstance3D.new()
 	beam.mesh = bm
 	beam.position = st.platform + Vector3.UP * 30.0
@@ -338,11 +328,7 @@ func _chimney_smoke() -> CPUParticles3D:
 	sm.height = 1.0
 	sm.radial_segments = 6
 	sm.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	sm.material = mat
+	sm.material = Look.fx()
 	pp.mesh = sm
 	pp.amount = 8
 	pp.lifetime = 4.0
@@ -522,7 +508,7 @@ func make_gift(i: int) -> Node3D:
 			var st: Dictionary = by_id.beach
 			at = st.pos + st.right * 34.0 + st.fwd * 26.0
 			at.y = maxf(_ground(at.x, at.z), 0.0)
-			var lh: Node3D = Kit.scene("res://models/gemini/lighthouse.glb").instantiate()
+			var lh: Node3D = Kit.simplify("res://models/gemini/lighthouse.glb")
 			lh.scale = Vector3.ONE * 1.9
 			node.add_child(lh)
 			var beam := MB.new()
@@ -609,10 +595,7 @@ func make_gift(i: int) -> Node3D:
 			sm.height = 0.3
 			sm.radial_segments = 6
 			sm.rings = 3
-			var wmat := StandardMaterial3D.new()
-			wmat.albedo_color = Color(0.6, 0.85, 1.0)
-			wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			sm.material = wmat
+			sm.material = Look.fx({"tint": Color(0.6, 0.85, 1.0)})
 			water.mesh = sm
 			water.amount = 40
 			water.lifetime = 1.2

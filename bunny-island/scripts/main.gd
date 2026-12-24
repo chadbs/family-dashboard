@@ -40,7 +40,7 @@ var job := {}
 var job_count := 0
 var riders: Array = []
 var cargo_items: Array = []
-var bubble: Sprite3D
+var bubble: MeshInstance3D
 var speed_level := 1
 var turbo_t := 0.0
 var turbo_cd := 0.0
@@ -107,14 +107,14 @@ func _later_files() -> Array:
 		out.append("res://baked/icon_%s.png" % i)
 		out.append("res://baked/icon_b-%s.png" % i)
 	for m in ["bunny", "turtle", "giraffe", "plane", "plane_prop", "rocket", "colorado", "cabin", "snowman", "baubles", "pine1", "pine2", "pine1_far", "pine2_far", "poppies", "daisies"]:
-		out.append("res://models/real/%s.glb" % m)
-	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "gemini/lighthouse", "nature/rock_largeA", "nature/rock_largeC", "nature/stone_largeB", "nature/log_large"]:
-		out.append("res://models/%s.glb" % m)
+		out.append("res://baked/mesh_%s.res" % m)
+	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "nature/rock_largeA", "nature/rock_largeC", "nature/stone_largeB", "nature/log_large"]:
+		out.append(Kit.baked_path(m))
 	for i in Places.GIFTS.size():
 		out.append("res://baked/gift_%d.scn" % i)
 	for m in ["card_train", "card_florida", "card_rockies", "card_space", "hero_sophie", "hero_addie"]:
 		out.append("res://art/%s.jpg" % m)
-	out.append_array(["res://baked/colorado_map.png", "res://baked/puff.png", "res://scripts/snow.gdshader"])
+	out.append_array(["res://baked/colorado_map.png", "res://baked/puff.png"])
 	return out
 
 ## One of everything that has its own look, shown for a moment behind the
@@ -123,7 +123,7 @@ func _showcase(at: Vector3) -> Node3D:
 	var n := Node3D.new()
 	add_child(n)
 	n.global_position = at
-	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "gemini/lighthouse", "nature/rock_largeA", "nature/log_large"]:
+	for m in ["gemini/buggy", "gemini/ramp", "gemini/prize_crate", "nature/rock_largeA", "nature/log_large"]:
 		Kit.spawn("res://models/%s.glb" % m, n, at, 0.0, 0.5)
 	var b := Buggy.new()
 	for q in [_rocket_flame(), b._flames(), b._dust(), _parachute(), b.beacon_mesh()]:
@@ -599,7 +599,7 @@ func new_job() -> void:
 			job.merge({ "species": "bunny", "from": from, "to": "rocket", "phase": "pickup", "rider": "bunny" })
 			_spawn_family("bunny", from, "rocket")
 			if bubble:
-				bubble.texture = Icons.tex("b:plane")
+				bubble.material_override = Look.fx({"tex": Icons.tex("b:plane"), "face": 1.0})
 			G.say("Airplane mission! Let's fly to Colorado to see Grandma, Grandpa and the cousins!", true)
 		"cargo":
 			var keys := CARGO.keys()
@@ -660,11 +660,7 @@ func _spawn_family(sp: String, at: String, dest: String) -> void:
 		var tw := create_tween()
 		tw.tween_interval(0.15 * i)
 		tw.tween_property(c, "scale", Vector3.ONE * c.size, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	bubble = Sprite3D.new()
-	bubble.texture = Icons.tex("b:" + places.by_id[dest].icon)
-	bubble.pixel_size = 0.008
-	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bubble.shaded = false
+	bubble = Look.picture(Icons.tex("b:" + places.by_id[dest].icon), 2.05)
 	add_child(bubble)
 	bubble.global_position = st.spots[2] + Vector3.UP * 3.6
 
@@ -1428,11 +1424,7 @@ func _rocket_flame() -> CPUParticles3D:
 	sm.height = 1.2
 	sm.radial_segments = 8
 	sm.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.material = mat
+	sm.material = Look.fx()
 	p.mesh = sm
 	p.amount = 60
 	p.lifetime = 1.4

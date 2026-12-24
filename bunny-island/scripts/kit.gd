@@ -8,9 +8,13 @@ static var _scenes := {}
 static var _merged := {}
 static var _tex := {}
 
+static func baked_path(path: String) -> String:
+	return "res://baked/kit_%s.scn" % path.get_file().get_basename()
+
 static func scene(path: String) -> PackedScene:
 	if not _scenes.has(path):
-		_scenes[path] = load(path)
+		var bp := baked_path(path)
+		_scenes[path] = load(bp if not G.baking() and ResourceLoader.exists(bp) else path)
 	return _scenes[path]
 
 ## Instance a model under parent at pos, turned yaw, scaled s (uniform).
@@ -198,14 +202,8 @@ static func _flatten(src: ArrayMesh) -> ArrayMesh:
 		out.surface_set_material(kept, _plain_material())
 	return out
 
-static var _plain_mat: StandardMaterial3D
-static func _plain_material() -> StandardMaterial3D:
-	if _plain_mat == null:
-		_plain_mat = StandardMaterial3D.new()
-		_plain_mat.vertex_color_use_as_albedo = true
-		_plain_mat.vertex_color_is_srgb = true
-		_plain_mat.roughness = 0.8
-	return _plain_mat
+static func _plain_material() -> Material:
+	return Look.plain()
 
 ## Simpler versions for the distance, picked automatically by Godot.
 static func _with_lods(src: ArrayMesh) -> ArrayMesh:
@@ -276,25 +274,18 @@ static func bake_children(pivot: Node3D, keep: Array) -> void:
 
 # ------------------------------------------------------------------ soft shadows
 
-static var _blob_mat: StandardMaterial3D
-static var _slab_mat: StandardMaterial3D
+static var _blob_mat: Material
+static var _slab_mat: Material
 
-static func _shadow_mat(round: bool) -> StandardMaterial3D:
-	var im := Image.create(64, 64, true, Image.FORMAT_RGB8)
+static func _shadow_mat(round: bool) -> Material:
+	var im := Image.create(64, 64, true, Image.FORMAT_RGBA8)
 	for y in 64:
 		for x in 64:
 			var p := Vector2(x - 31.5, y - 31.5) / 32.0
 			var a := smoothstep(1.0, 0.15, p.length()) if round else smoothstep(0.98, 0.62, absf(p.x)) * smoothstep(0.98, 0.80, absf(p.y))
-			var k := 1.0 - a * (0.55 if round else 0.62)
-			im.set_pixel(x, y, Color(k, lerpf(k, 1.0, 0.06), lerpf(k, 1.0, 0.14)))
+			im.set_pixel(x, y, Color(0.0, 0.02, 0.05, a * (0.55 if round else 0.62)))
 	im.generate_mipmaps()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = ImageTexture.create_from_image(im)
-	m.disable_fog = true
-	return m
+	return Look.fx({"tex": ImageTexture.create_from_image(im)})
 
 ## A soft shadow lying on the ground: a round blob, or a slab for train cars.
 ## Far cheaper than live shadows, and it never flickers.
@@ -309,3 +300,58 @@ static func shadow(w: float, l: float, round := true) -> MeshInstance3D:
 	mi.material_override = _blob_mat if round else _slab_mat
 	mi.name = "Shade"
 	return mi
+
+## (Baking.) A model turned into the shared material's format: one mesh, plus
+## one for each road wheel, so it draws in a handful of calls.
+static func simplify(path: String) -> Node3D:
+	var src: Node3D = load(path).instantiate()
+	var root := Node3D.new()
+	var parts := {}       # node -> Strip arrays
+	for mi in src.find_children("*", "MeshInstance3D", true, false):
+		var home: Node = src
+		var q: Node = mi
+		while q != src:
+			if q.name in ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]:
+				home = q
+			q = q.get_parent()
+		if not parts.has(home):
+			parts[home] = Tracks.Strip.new()
+		var st: Tracks.Strip = parts[home]
+		var xf := Transform3D.IDENTITY
+		q = mi
+		while q != home:
+			xf = (q as Node3D).transform * xf
+			q = q.get_parent()
+		var nb := xf.basis.inverse().transposed()
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s) as BaseMaterial3D
+			var wild := NATURE.has(m.resource_name.to_lower())
+			natural(m)
+			var col := m.albedo_color
+			col.a = 1.0
+			var glows := m.emission_enabled
+			var uv2 := Vector2(10.0 if glows else 0.0, 0.85 if wild else clampf(m.roughness, 0.08, 1.0) + (2.0 if m.metallic > 0.5 else 0.0))
+			var arr: Array = mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var base := st.v.size()
+			for i in v.size():
+				st.v.append(xf * v[i])
+				st.n.append((nb * n[i]).normalized())
+				st.c.append(col)
+				st.u.append(Vector2.ZERO)
+				st.u2.append(uv2)
+			for j in arr[Mesh.ARRAY_INDEX]:
+				st.i.append(base + j)
+	for home in parts:
+		var mi: MeshInstance3D = parts[home].node("Body" if home == src else String(home.name))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var xf := Transform3D.IDENTITY
+		var q: Node = home
+		while q != src:
+			xf = (q as Node3D).transform * xf
+			q = q.get_parent()
+		mi.transform = xf
+		root.add_child(mi)
+	src.free()
+	return root
