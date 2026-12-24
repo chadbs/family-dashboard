@@ -39,7 +39,7 @@ func build(tracks: Tracks) -> void:
 			var c1 := Vector3(cos(a1), 0, sin(a1))
 			var lo: Array = prof[k]
 			var hi: Array = prof[k + 1]
-			var nrm := ((c0 + c1).normalized() * (hi[1] - lo[1]) + Vector3.UP * (lo[0] - hi[0])).normalized()
+			var nrm: Vector3 = ((c0 + c1).normalized() * (hi[1] - lo[1]) + Vector3.UP * (lo[0] - hi[0])).normalized()
 			m.quad(c0 * lo[0] + Vector3.UP * lo[1], c1 * lo[0] + Vector3.UP * lo[1], c1 * hi[0] + Vector3.UP * hi[1], c0 * hi[0] + Vector3.UP * hi[1], Color(0.98, 0.56 if k % 3 else 0.50, 0.10), nrm)
 	for k in 7:
 		var a := TAU * k / 7.0
