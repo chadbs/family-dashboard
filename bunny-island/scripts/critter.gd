@@ -34,13 +34,17 @@ var cheer_t := 0.0
 var wave_t := 0.0
 var face_yaw := 0.0
 var sitting := false
+var shade: MeshInstance3D      # soft shadow, left on the ground during a hop
 
-static func make(sp: String, sz: float, fur_name: String, accent: Color, seed_i: int) -> Critter:
+static func make(sp: String, sz: float, fur_name: String, accent: Color, seed_i: int, shade := true) -> Critter:
 	var c := Critter.new()
 	c.species = sp
 	c.size = sz
 	c.phase = float(seed_i) * 1.7
 	c._build(fur_name, accent)
+	if shade:
+		c.shade = Kit.shadow(2.3, 2.3)
+		c.add_child(c.shade)
 	return c
 
 func _mesh(key: String, builder: Callable) -> ArrayMesh:
@@ -186,10 +190,14 @@ func _process(dt: float) -> void:
 			var p := minf(hop_p, 1.0)
 			var arc := 4.0 * p * (1.0 - p)
 			global_position = hop_from.lerp(hop_to, p) + Vector3.UP * arc * hop_h * size
+			if shade:
+				shade.position.y = 0.04 - arc * hop_h * size / maxf(scale.y, 0.01)
 			var sq := sin(p * PI)
 			body.scale = Vector3(1.0 - sq * 0.08, 1.0 + sq * 0.14, 1.0 - sq * 0.08)
 			body.position.y = 0.0
 			if hop_p >= 1.0:
+				if shade:
+					shade.position.y = 0.04
 				global_position = hop_to
 				body.scale = Vector3(1.15, 0.82, 1.15)
 				_next_hop()

@@ -560,7 +560,9 @@ func _build_tunnels(tk) -> void:
 				var c := p + r * cos(ang) * 3.55 + Vector3.UP * (sin(ang) * 5.0 - 0.6)
 				s.box(Transform3D(rot * Basis(Vector3(0, 0, 1), ang - PI * 0.5), c), Vector3(1.15, 0.95, 1.75), Color(1, 0.97, 0.9) if q == 5 else Color(0.9, 0.87, 0.8), 4, 0.85, false, true)
 			for sx in [-1.0, 1.0]:
-				s.box(Transform3D(rot, p + r * sx * 2.7 + Vector3.UP * 5.1), Vector3(3.6, 1.9, 1.4), Color(0.92, 0.89, 0.82), 4, 0.9)
+				s.box(Transform3D(rot, p + r * sx * 3.1 + Vector3.UP * 4.3), Vector3(1.6, 1.9, 1.4), Color(0.92, 0.89, 0.82), 4, 0.9)
+				s.box(Transform3D(rot, p + r * sx * 1.95 + Vector3.UP * 4.7), Vector3(1.1, 1.0, 1.4), Color(0.92, 0.89, 0.82), 4, 0.9)
+			s.box(Transform3D(rot, p + Vector3.UP * 5.5), Vector3(9.2, 1.2, 1.42), Color(0.92, 0.89, 0.82), 4, 0.9)
 			s.box(Transform3D(rot, p + Vector3.UP * 6.3), Vector3(11.0, 0.6, 1.9), Color(0.98, 0.95, 0.88), 4, 0.85)
 		add_child(s.node("Tunnel_%s_%d" % [tk.name, i]))
 		i = j

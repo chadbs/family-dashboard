@@ -273,3 +273,39 @@ static func bake_children(pivot: Node3D, keep: Array) -> void:
 	pivot.add_child(out)
 	for g in gone:
 		g.queue_free()
+
+# ------------------------------------------------------------------ soft shadows
+
+static var _blob_mat: StandardMaterial3D
+static var _slab_mat: StandardMaterial3D
+
+static func _shadow_mat(round: bool) -> StandardMaterial3D:
+	var im := Image.create(64, 64, true, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var p := Vector2(x - 31.5, y - 31.5) / 32.0
+			var a := smoothstep(1.0, 0.15, p.length()) if round else smoothstep(0.98, 0.62, absf(p.x)) * smoothstep(0.98, 0.80, absf(p.y))
+			var k := 1.0 - a * (0.55 if round else 0.62)
+			im.set_pixel(x, y, Color(k, lerpf(k, 1.0, 0.06), lerpf(k, 1.0, 0.14)))
+	im.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = ImageTexture.create_from_image(im)
+	m.disable_fog = true
+	return m
+
+## A soft shadow lying on the ground: a round blob, or a slab for train cars.
+## Far cheaper than live shadows, and it never flickers.
+static func shadow(w: float, l: float, round := true) -> MeshInstance3D:
+	if _blob_mat == null:
+		_blob_mat = _shadow_mat(true)
+		_slab_mat = _shadow_mat(false)
+	var q := PlaneMesh.new()
+	q.size = Vector2(w, l)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = _blob_mat if round else _slab_mat
+	mi.name = "Shade"
+	return mi

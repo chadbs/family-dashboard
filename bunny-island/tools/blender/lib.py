@@ -170,6 +170,7 @@ class Builder:
             self.bm.transform(Matrix.Translation(-Vector(origin)))
         self.bm.normal_update()
         if ao:
+            self._split_big()
             self._ao(dist, floor, rays, shade)
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces[:])
         self.bm.to_mesh(me)
@@ -186,6 +187,14 @@ class Builder:
         bpy.context.scene.collection.objects.link(o)
         print("  %s: %d triangles" % (self.name, n))
         return o
+
+    def _split_big(self):
+        """Give big flat faces a rim, so a wall whose corners hide behind trim
+        is only shaded at its edges and not all over."""
+        for f in [f for f in self.bm.faces if len(f.verts) == 4 and not f.smooth and f.calc_area() > .8]:
+            t = min(.3, min(e.calc_length() for e in f.edges) * .3)
+            bmesh.ops.inset_individual(self.bm, faces=[f], thickness=t, use_even_offset=True, use_interpolate=True)
+        self.bm.normal_update()
 
     def _ao(self, dist, floor, rays, strength):
         tree = BVHTree.FromBMesh(self.bm)
@@ -214,7 +223,7 @@ class Builder:
                             hit += 1 - h[3] / dist * .6
                         elif floor is not None and d.z < 0 and p.z - floor < dist * 2:
                             hit += .55
-                    cache[key] = 1 - strength * hit / rays
+                    cache[key] = max(.22, 1 - strength * hit / rays)
                 c = l[self.col]
                 l[self.col] = (c[0], c[1], c[2], cache[key])
 

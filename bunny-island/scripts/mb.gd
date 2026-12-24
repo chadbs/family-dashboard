@@ -22,10 +22,14 @@ static func material() -> StandardMaterial3D:
 		_mat.vertex_color_is_srgb = true
 		_mat.roughness = 0.8
 		_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-		_mat.rim_enabled = true
-		_mat.rim = 0.22
-		_mat.rim_tint = 0.65
 	return _mat
+
+static var _mat_shiny: StandardMaterial3D
+static func shiny_material() -> StandardMaterial3D:
+	if _mat_shiny == null:
+		_mat_shiny = material().duplicate()
+		_mat_shiny.roughness = 0.12
+	return _mat_shiny
 
 static func glow_material() -> StandardMaterial3D:
 	if _mat_glow == null:

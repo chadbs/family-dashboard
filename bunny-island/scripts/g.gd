@@ -85,8 +85,8 @@ func _setup_input() -> void:
 	_add_pad("up", [JOY_BUTTON_DPAD_UP])
 	_add_pad("down", [JOY_BUTTON_DPAD_DOWN])
 	_add_pad("ok", [JOY_BUTTON_A, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK])
-	_add_pad("back", [JOY_BUTTON_B, JOY_BUTTON_START])
-	_add_pad("cam", [JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_BACK])
+	_add_pad("back", [JOY_BUTTON_B, JOY_BUTTON_START, JOY_BUTTON_BACK])
+	_add_pad("cam", [JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER])
 	_add_pad("turbo", [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER])
 	_add_axis("left", JOY_AXIS_LEFT_X, -1.0)
 	_add_axis("right", JOY_AXIS_LEFT_X, 1.0)
@@ -167,6 +167,9 @@ func low() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("web") or "--low" in OS.get_cmdline_user_args()
 
 ## Saved start-up work (the ground and tree meshes) lives in res://baked/.
-## `--bake` (tools/bake.sh, run before every export) rebuilds it.
+## tools/bake.sh rebuilds it on the PC; the game itself never does.
 func baking() -> bool:
-	return "--bake" in OS.get_cmdline_user_args()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bake"):
+			return true
+	return false

@@ -23,7 +23,7 @@ void fragment() {
 	if (c.a * (1.0 + lod * 0.22) < 0.42) {
 		discard;
 	}
-	ALBEDO = c.rgb * COLOR.rgb * 1.25;
+	ALBEDO = c.rgb * COLOR.rgb * 1.9;
 	// sunlight glowing through the leaves
 	BACKLIGHT = c.rgb * COLOR.rgb * vec3(0.55, 0.6, 0.25);
 	if (!FRONT_FACING) {

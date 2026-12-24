@@ -1,16 +1,17 @@
 class_name Places
 extends Node3D
 ## The six stations and the places around them, plus the "island grows"
-## gifts that appear as deliveries are made.
+## gifts that appear as deliveries are made. The buildings (build_static) are
+## made once by baker.gd; the game itself only adds what moves (build_live).
 
 # side: +1 platform on the right of the travel direction, -1 on the left.
 const STATIONS := [
-	{ "id": "home", "icon": "home", "track": 0, "at": Vector2(-40, 120), "side": 1, "color": Color(1.0, 0.45, 0.55), "name": "Home" },
-	{ "id": "farm", "icon": "farm", "track": 0, "at": Vector2(0, -115), "side": 1, "color": Color(0.9, 0.3, 0.25), "name": "the Farm" },
-	{ "id": "icecream", "icon": "icecream", "track": 0, "at": Vector2(161, 42), "side": 1, "color": Color(1.0, 0.6, 0.8), "name": "the Ice Cream Shop" },
-	{ "id": "grandma", "icon": "grandma", "track": 1, "at": Vector2(-152, -132), "side": 1, "color": Color(0.7, 0.55, 1.0), "name": "Grandma's House" },
-	{ "id": "beach", "icon": "beach", "track": 2, "at": Vector2(224, 38), "side": -1, "color": Color(0.3, 0.75, 1.0), "name": "the Beach" },
-	{ "id": "rocket", "icon": "rocket", "track": 3, "at": Vector2(-38, 184), "side": -1, "color": Color(0.45, 0.5, 1.0), "name": "the rocket" },
+	{ "id": "home", "icon": "home", "track": 0, "at": Vector2(-40, 120), "side": 1, "color": Color(0.72, 0.16, 0.18), "name": "Home" },
+	{ "id": "farm", "icon": "farm", "track": 0, "at": Vector2(0, -115), "side": 1, "color": Color(0.20, 0.36, 0.22), "name": "the Farm" },
+	{ "id": "icecream", "icon": "icecream", "track": 0, "at": Vector2(161, 42), "side": 1, "color": Color(0.82, 0.38, 0.52), "name": "the Ice Cream Shop" },
+	{ "id": "grandma", "icon": "grandma", "track": 1, "at": Vector2(-152, -132), "side": 1, "color": Color(0.36, 0.26, 0.52), "name": "Grandma's House" },
+	{ "id": "beach", "icon": "beach", "track": 2, "at": Vector2(224, 38), "side": -1, "color": Color(0.12, 0.42, 0.62), "name": "the Beach" },
+	{ "id": "rocket", "icon": "rocket", "track": 3, "at": Vector2(-38, 184), "side": -1, "color": Color(0.16, 0.20, 0.42), "name": "the rocket" },
 ]
 
 var tracks: Tracks
@@ -24,14 +25,15 @@ var rocket_pad := Vector3.ZERO
 var gifts_built := {}
 var rng := RandomNumberGenerator.new()
 var t := 0.0
+# worked out while baking, used by build_live
+var animal_spots: Array = []    # [kind, position, roam]
+var balloon_spot := Vector3.ZERO
+var smoke_spot := Vector3.ZERO
 
 const GIFTS := ["balloon", "flowers", "playground", "lighthouse", "ferris", "rainbow", "windmill", "bouncy", "fountain"]
 const GIFT_AT := [1, 2, 3, 5, 7, 9, 12, 15, 18]
 
-func build(w: World) -> void:
-	world = w
-	tracks = w.tracks
-	rng.seed = 777
+func compute_stations() -> void:
 	for s in STATIONS:
 		var st: Dictionary = s.duplicate()
 		st.d = tracks.nearest_d(st.track, st.at)
@@ -46,15 +48,31 @@ func build(w: World) -> void:
 		for k in 5:
 			var dd: float = st.d - 6.0 + k * 3.0
 			var q := tracks.pos(st.track, dd)
-			st.spots.append(q + st.right * 3.6 + Vector3.UP * 0.95)
+			st.spots.append(q + st.right * 3.0 + Vector3.UP * 0.95)
 		stations.append(st)
 		by_id[st.id] = st
 		tracks.stations.append(st)
-		world.clear_zones.append([Vector2(p.x, p.z), 26.0])
-	world.clear_zones.append([Vector2(-50, 90), 45.0])     # town
-	world.clear_zones.append([Vector2(5, -82), 40.0])      # farm fields
-	world.clear_zones.append([Vector2(-45, 205), 30.0])    # rocket pad
-	world.clear_zones.append([Vector2(132, 40), 22.0])     # ice cream
+
+## [centre, no trees within, no grass within]
+func clear_zones() -> Array:
+	var out := []
+	for st in stations:
+		out.append([Vector2(st.pos.x, st.pos.z), 26.0, 0.0])
+		for k in 7:
+			var q: Vector3 = tracks.pos(st.track, st.d - 12.0 + k * 4.0) + st.right * 4.0
+			out.append([Vector2(q.x, q.z), 4.0, 3.4])
+	out.append([Vector2(-50, 90), 45.0, 0.0])     # town
+	out.append([Vector2(5, -82), 40.0, 0.0])      # farm fields
+	out.append([Vector2(-45, 205), 30.0, 9.0])    # rocket pad
+	out.append([Vector2(132, 40), 22.0, 0.0])     # ice cream
+	for q in _footprints:
+		out.append(q)
+	return out
+
+var _footprints: Array = []
+
+func build_static() -> void:
+	rng.seed = 777
 	for st in stations:
 		_platform(st)
 	_town()
@@ -63,60 +81,85 @@ func build(w: World) -> void:
 	_grandma()
 	_beach()
 	_rocket()
+
+## The moving parts, made when the game starts.
+func build_live(w: World) -> void:
+	world = w
+	tracks = w.tracks
+	rng.seed = 777
+	compute_stations()
+	for st in stations:
+		_beam(st)
+	for a in w.data.animals:
+		_animal(a[0], a[1], a[2])
+	_balloons(w.data.balloons)
+	var smoke := _chimney_smoke()
+	smoke.position = w.data.smoke
+	add_child(smoke)
+	rocket_pad = w.data.pad
+	rocket_node = Places.make_rocket()
+	rocket_node.position = rocket_pad + Vector3.UP * 1.1
+	add_child(rocket_node)
 	for i in GIFTS.size():
 		if int(G.save.stars) >= GIFT_AT[i]:
 			build_gift(i, false)
 
 # ------------------------------------------------------------------ stations
 
+## A Blender-built model with the shared material. `at` is its ground point,
+## `face` the way its front looks.
+func _model(nm: String, at: Vector3, face: Vector3, s := 1.0, paint := Color(0.62, 0.09, 0.07), clear := 0.0) -> Node3D:
+	var n: Node3D = load("res://models/real/%s.glb" % nm).instantiate()
+	add_child(n)
+	face.y = 0
+	n.global_transform = Transform3D(Basis.looking_at(face.normalized(), Vector3.UP).scaled(Vector3.ONE * s), at)
+	World.dress(n, World.prop_material(paint))
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = 330.0
+		mi.name = nm
+	if clear > 0.0:
+		_footprints.append([Vector2(at.x, at.z), clear + 2.0, clear])
+	return n
+
 func _platform(st: Dictionary) -> void:
-	var m := MB.new()
-	var col: Color = st.color
-	var stone := Color(0.93, 0.88, 0.8)
-	for k in 6:
-		var dd: float = st.d - 11.0 + k * 4.4
+	var s := Tracks.Strip.new()
+	for k in 12:
+		var dd: float = st.d - 12.1 + k * 2.2
 		var q := tracks.pos(st.track, dd)
 		var f := tracks.dir(st.track, dd)
 		var r := f.cross(Vector3.UP).normalized() * float(st.side)
-		var yaw := atan2(f.x, f.z)
-		m.box(q + r * 3.7 + Vector3.UP * 0.4, Vector3(3.0, 1.1, 4.6), stone, Vector3(0, yaw, 0))
-		m.box(q + r * 2.3 + Vector3.UP * 0.96, Vector3(0.3, 0.04, 4.6), Color(1, 0.85, 0.2), Vector3(0, yaw, 0))   # yellow line
-	var c: Vector3 = st.pos + st.right * 4.4
-	var yaw0 := atan2(st.fwd.x, st.fwd.z)
-	for dz in [-4.5, 4.5]:
-		m.cyl(c + st.fwd * dz + Vector3.UP * 2.7, 0.14, 3.6, Color(1, 1, 1), 8)
-	m.box(c + Vector3.UP * 4.6, Vector3(3.6, 0.3, 11.0), col, Vector3(0, yaw0, 0))
-	m.box(c + Vector3.UP * 4.85, Vector3(2.4, 0.2, 10.4), col.lightened(0.35), Vector3(0, yaw0, 0))
-	# scalloped trim
-	for k in 9:
-		m.ball(c + st.fwd * (-4.8 + k * 1.2) - st.right * 1.8 + Vector3.UP * 4.4, Vector3(0.7, 0.5, 0.7), Color(1, 1, 1), 6)
-	# bench and flower pots
-	m.box(c + st.right * 0.9 + Vector3.UP * 1.4, Vector3(0.6, 0.15, 2.6), Color(0.7, 0.45, 0.28), Vector3(0, yaw0, 0))
-	for dz in [-8.0, 8.0]:
-		var pp: Vector3 = st.pos + st.right * 4.2 + st.fwd * dz + Vector3.UP * 1.2
-		m.cyl(pp, 0.35, 0.6, Color(0.85, 0.45, 0.3), 8)
-		m.ball(pp + Vector3.UP * 0.5, Vector3(0.8, 0.6, 0.8), Color(0.4, 0.75, 0.35), 7)
-		m.ball(pp + Vector3(0.2, 0.75, 0.1), Vector3(0.25, 0.25, 0.25), col, 5)
-	# sign post
-	var sp: Vector3 = st.pos + st.right * 6.2 + st.fwd * 7.0
-	m.cyl(sp + Vector3.UP * 3.5, 0.18, 7.0, Color(1, 1, 1), 8)
-	var mi := m.node()
-	mi.name = "Station_" + st.id
+		var rot := Basis(r, Vector3.UP, -f) if st.side > 0 else Basis(-r, Vector3.UP, -f)
+		s.box(Transform3D(rot, q + r * 3.95 + Vector3.UP * 0.12), Vector3(4.3, 1.44, 2.24), Color(0.92, 0.88, 0.80), 3, 0.9)
+		s.box(Transform3D(rot, q + r * 3.95 + Vector3.UP * 0.88), Vector3(4.34, 0.14, 2.24), Color(0.80, 0.77, 0.72), 6, 0.85)
+		s.box(Transform3D(rot, q + r * 2.06 + Vector3.UP * 0.90), Vector3(0.52, 0.16, 2.24), Color(0.93, 0.90, 0.84), 6, 0.8)
+		s.box(Transform3D(rot, q + r * 2.52 + Vector3.UP * 0.956), Vector3(0.10, 0.02, 2.24), Color(0.95, 0.78, 0.18), 0, 0.7)
+	var mi := s.node("Platform_" + st.id)
+	mi.visibility_range_end = 330.0
 	add_child(mi)
+	_model("shelter", st.pos + st.right * 4.75 + Vector3.UP * 0.95, -st.right, 1.0, st.color)
+	var sp: Vector3 = st.pos + st.right * 5.6 + st.fwd * 9.0
+	var post := Tracks.Strip.new()
+	post.box(Transform3D(Basis.IDENTITY, sp + Vector3.UP * 3.4), Vector3(0.16, 5.6, 0.16), Color(0.93, 0.91, 0.86), 5, 0.6)
+	add_child(post.node("Post_" + st.id))
+
+## The light pillar and round picture sign that say "come here".
+func _beam(st: Dictionary) -> void:
+	var sp: Vector3 = st.pos + st.right * 5.6 + st.fwd * 9.0
 	var sign := Sprite3D.new()
 	sign.texture = Icons.tex("b:" + st.icon)
-	sign.pixel_size = 0.016
+	sign.pixel_size = 0.0125
 	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sign.position = sp + Vector3.UP * 8.2
+	sign.position = sp + Vector3.UP * 7.4
 	sign.shaded = false
-	sign.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	add_child(sign)
-	# beacon: a soft light pillar shown when this is where to go
+	var col: Color = st.color.lightened(0.45)
 	var bm := CylinderMesh.new()
 	bm.top_radius = 1.4
 	bm.bottom_radius = 1.4
 	bm.height = 60.0
-	bm.radial_segments = 16
+	bm.radial_segments = 12
+	bm.rings = 1
 	bm.cap_top = false
 	bm.cap_bottom = false
 	var mat := StandardMaterial3D.new()
@@ -125,11 +168,9 @@ func _platform(st: Dictionary) -> void:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.albedo_color = Color(col.r, col.g, col.b, 0.22)
-	mat.disable_receive_shadows = true
 	bm.material = mat
 	var beam := MeshInstance3D.new()
 	beam.mesh = bm
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.position = st.platform + Vector3.UP * 30.0
 	beam.visible = false
 	add_child(beam)
@@ -148,224 +189,147 @@ func set_target(id: String) -> void:
 func _ground(x: float, z: float) -> float:
 	return Terrain.height(x, z)
 
-var _house_n := 0
-var _variant_mats := {}
+func _on_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, _ground(p.x, p.z), p.z)
 
-## A Kenney suburban house (21 shapes x 3 colour schemes), facing -Z of yaw.
-func _house(_m: MB, p: Vector3, yaw: float, _body: Color, _roof: Color, s := 1.0) -> void:
-	_house_n += 1
-	var types := "abcdefghijklmnopqrstu"
-	var path := "res://models/town/building-type-%s.glb" % types[(_house_n * 7) % types.length()]
-	var n := Kit.spawn(path, self, p, yaw + PI, 4.6 * s)
-	var v: String = ["a", "b", "c"][_house_n % 3]
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var key: String = str(mi.mesh.get_instance_id()) + v
-		if not _variant_mats.has(key):
-			var src := (mi as MeshInstance3D).get_active_material(0)
-			if src is BaseMaterial3D:
-				var d := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
-				d.albedo_texture = Kit.texture("res://models/town/Textures/variation-%s.png" % v)
-				_variant_mats[key] = d
-		if _variant_mats.has(key):
-			mi.material_override = _variant_mats[key]
-
-func _house_old(m: MB, p: Vector3, yaw: float, body: Color, roof: Color, s := 1.0) -> void:
-	var b := Basis(Vector3.UP, yaw)
-	var w := 5.0 * s
-	var h := 3.6 * s
-	m.box(p + Vector3.UP * h * 0.5, Vector3(w, h, w * 0.9), body, Vector3(0, yaw, 0))
-	m.add("prism", Transform3D(b * Basis.from_scale(Vector3(w * 1.2, 2.6 * s, w * 1.0)), p + Vector3.UP * (h + 1.3 * s)), roof)
-	m.box(p + b * Vector3(0, 1.0 * s, -w * 0.46), Vector3(1.1 * s, 2.0 * s, 0.2), Color(0.6, 0.38, 0.25), Vector3(0, yaw, 0))
-	for sx in [-1.4, 1.4]:
-		m.box(p + b * Vector3(sx * s, 2.3 * s, -w * 0.46), Vector3(0.9 * s, 0.9 * s, 0.15), Color(0.65, 0.88, 1.0), Vector3(0, yaw, 0))
-		m.box(p + b * Vector3(sx * s, 1.75 * s, -w * 0.5), Vector3(1.1 * s, 0.25 * s, 0.4), Color(0.4, 0.75, 0.35), Vector3(0, yaw, 0))
-	m.box(p + b * Vector3(1.4 * s, h + 2.2 * s, 0.6 * s), Vector3(0.7 * s, 1.6 * s, 0.7 * s), Color(0.75, 0.4, 0.32), Vector3(0, yaw, 0))
-
-func _face_track(p: Vector3, st: Dictionary) -> float:
-	var d: Vector3 = st.pos - p
-	return atan2(-d.x, -d.z) + PI
-
-func _add(m: MB, nm: String, shadows := true) -> MeshInstance3D:
-	var mi := m.node(null, shadows)
+func _add(m: MB, nm: String) -> MeshInstance3D:
+	var mi := m.node(null, true)
 	mi.name = nm
+	mi.visibility_range_end = 330.0
 	add_child(mi)
 	return mi
-
-func _ring_positions(c: Vector3, r: float, n: int, a0: float, a1: float) -> Array:
-	var out := []
-	for i in n:
-		var a := lerpf(a0, a1, float(i) / maxf(n - 1, 1))
-		var p := c + Vector3(cos(a), 0, sin(a)) * r
-		p.y = _ground(p.x, p.z)
-		out.append(p)
-	return out
 
 # ------------------------------------------------------------------ places
 
 func _town() -> void:
 	var st: Dictionary = by_id.home
-	var m := MB.new()
-	var bodies := [Color(1.0, 0.85, 0.75), Color(0.75, 0.9, 1.0), Color(1.0, 0.95, 0.7), Color(0.85, 1.0, 0.8), Color(1.0, 0.8, 0.9), Color(0.9, 0.85, 1.0)]
-	var roofs := [Color(0.9, 0.35, 0.3), Color(0.35, 0.5, 0.85), Color(0.95, 0.6, 0.2), Color(0.55, 0.35, 0.7)]
 	var base: Vector3 = st.pos
 	var inside: Vector3 = st.right
 	var f: Vector3 = st.fwd
+	var kinds := ["house1", "house3", "house2", "house4", "house1", "house2", "house4", "house3"]
 	var k := 0
 	for row in 2:
-		for i in 6:
-			var p := base + inside * (14.0 + row * 13.0) + f * (-28.0 + i * 11.0 + row * 5.0)
-			p += Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
-			p.y = _ground(p.x, p.z)
-			var yaw := atan2(inside.x, inside.z) + PI + rng.randf_range(-0.15, 0.15)
-			_house(m, p, yaw, bodies[k % bodies.size()], roofs[k % roofs.size()], rng.randf_range(0.9, 1.15))
+		for i in 5:
+			var p := _on_ground(base + inside * (19.0 + row * 17.0) + f * (-30.0 + i * 14.5 + row * 6.0) + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)))
+			_model(kinds[k % 8], p - Vector3.UP * 0.1, -inside + f * rng.randf_range(-0.12, 0.12), 1.0, Color.WHITE, 6.0)
 			k += 1
-	# across the line too
-	for i in 5:
-		var p := base - inside * 14.0 + f * (-24.0 + i * 12.0)
-		p.y = _ground(p.x, p.z)
-		_house(m, p, atan2(inside.x, inside.z) + rng.randf_range(-0.1, 0.1), bodies[(k + 2) % bodies.size()], roofs[(k + 1) % roofs.size()])
+	for i in 4:
+		var p := _on_ground(base - inside * 18.0 + f * (-24.0 + i * 15.5))
+		_model(kinds[(k + 1) % 8], p - Vector3.UP * 0.1, inside + f * rng.randf_range(-0.1, 0.1), 1.0, Color.WHITE, 6.0)
 		k += 1
-	# market stall with carrots
-	var mp := base + inside * 9.5 + f * 13.0
-	mp.y = _ground(mp.x, mp.z)
-	m.box(mp + Vector3.UP * 0.6, Vector3(3.2, 1.2, 1.6), Color(0.75, 0.5, 0.3))
-	for sx in [-1.4, 1.4]:
-		m.cyl(mp + Vector3(sx, 1.6, 0.0), 0.08, 3.2, Color(1, 1, 1), 5)
-	m.box(mp + Vector3.UP * 3.2, Vector3(3.8, 0.25, 2.2), Color(1, 0.45, 0.4))
-	for i in 7:
-		m.cone(mp + Vector3(-1.2 + i * 0.4, 1.35, 0.0), 0.12, 0.6, Color(1, 0.5, 0.1), 5, Vector3(PI * 0.5, 0, 0.3))
-	# lamp posts
-	for i in 5:
-		var lp := base + inside * 7.0 + f * (-20.0 + i * 10.0)
-		lp.y = _ground(lp.x, lp.z)
-		m.cyl(lp + Vector3.UP * 1.8, 0.1, 3.6, Color(0.25, 0.3, 0.35), 6)
-		m.ball(lp + Vector3.UP * 3.7, Vector3(0.5, 0.55, 0.5), Color(1, 0.95, 0.75), 8)
-	_add(m, "Town")
+	# lamp posts along the platform road
+	var s := Tracks.Strip.new()
+	var glow := MB.new()
+	for i in 6:
+		var lp := _on_ground(base + inside * 10.0 + f * (-26.0 + i * 11.0))
+		s.box(Transform3D(Basis.IDENTITY, lp + Vector3.UP * 1.7), Vector3(0.12, 3.4, 0.12), Color(0.10, 0.12, 0.13), 0, 0.5, true)
+		s.box(Transform3D(Basis.IDENTITY, lp + Vector3.UP * 0.2), Vector3(0.3, 0.4, 0.3), Color(0.10, 0.12, 0.13), 0, 0.5, true)
+		s.box(Transform3D(Basis.IDENTITY, lp + Vector3.UP * 3.92), Vector3(0.44, 0.08, 0.44), Color(0.10, 0.12, 0.13), 0, 0.5, true, true)
+		glow.box(lp + Vector3.UP * 3.64, Vector3(0.26, 0.46, 0.26), Color(1.0, 0.93, 0.76))
+	add_child(s.node("Lamps"))
+	var gi := glow.node(MB.glow_material(), false)
+	gi.name = "LampGlow"
+	add_child(gi)
 
 func _farm() -> void:
 	var st: Dictionary = by_id.farm
-	var m := MB.new()
 	var inside: Vector3 = st.right
 	var f: Vector3 = st.fwd
-	var c: Vector3 = st.pos + inside * 30.0
-	c.y = _ground(c.x, c.z)
-	var yaw := atan2(f.x, f.z)
-	var b := Basis(Vector3.UP, yaw)
-	# barn
-	var bp := c + f * 16.0
-	bp.y = _ground(bp.x, bp.z)
-	m.box(bp + Vector3.UP * 3.0, Vector3(9, 6, 7), Color(0.85, 0.2, 0.18), Vector3(0, yaw, 0))
-	m.add("prism", Transform3D(b * Basis.from_scale(Vector3(10.4, 4.0, 7.6)), bp + Vector3.UP * 8.0), Color(0.55, 0.15, 0.15))
-	m.box(bp + b * Vector3(0, 2.0, -3.55), Vector3(3.6, 4.0, 0.2), Color(1, 1, 1), Vector3(0, yaw, 0))
-	m.box(bp + b * Vector3(0, 2.0, -3.62), Vector3(3.0, 3.4, 0.2), Color(0.75, 0.16, 0.15), Vector3(0, yaw, 0))
-	m.box(bp + b * Vector3(0, 6.5, -3.55), Vector3(1.6, 1.4, 0.2), Color(1, 1, 1), Vector3(0, yaw, 0))
-	# silo
-	var sp := bp + b * Vector3(6.5, 0, 1.5)
-	m.cyl(sp + Vector3.UP * 5.0, 1.8, 10.0, Color(0.85, 0.85, 0.9), 14)
-	m.ball(sp + Vector3.UP * 10.0, Vector3(3.6, 2.6, 3.6), Color(0.35, 0.5, 0.8), 12)
-	# carrot field: rows of soil with leafy tops
-	for row in 7:
-		for i in 10:
-			var p := c + f * (-14.0 + i * 2.2) + inside * (-6.0 + row * 2.2)
-			p.y = _ground(p.x, p.z)
-			m.box(p + Vector3.UP * 0.1, Vector3(1.4, 0.45, 2.4), Color(0.55, 0.37, 0.24), Vector3(0, yaw, 0))
-			m.ball(p + Vector3.UP * 0.5, Vector3(0.6, 0.55, 0.6), Color(0.35, 0.72, 0.3), 5)
-			m.cone(p + Vector3.UP * 0.35, 0.18, 0.3, Color(1, 0.5, 0.1), 5, Vector3(PI, 0, 0))
-	# fence
-	for i in 14:
-		var p := c + f * (-22.0 + i * 3.0) + inside * 14.0
-		p.y = _ground(p.x, p.z)
-		m.box(p + Vector3.UP * 0.6, Vector3(0.2, 1.2, 0.2), Color(1, 1, 1))
-		m.box(p + Vector3.UP * 0.85 + f * 1.5, Vector3(0.1, 0.15, 3.0), Color(1, 1, 1), Vector3(0, yaw, 0))
-	# carrot crates on the platform for loading
+	var c := _on_ground(st.pos + inside * 30.0)
+	var rot := Basis(inside, Vector3.UP, -f)
+	var bp := _on_ground(c + f * 20.0 + inside * 2.0)
+	_model("barn", bp - Vector3.UP * 0.2, -inside - f * 0.35, 1.0, Color.WHITE, 9.0)
+	# ploughed carrot rows with feathery tops, a white rail fence round them
+	var s := Tracks.Strip.new()
+	var m := MB.new()
+	for row in 8:
+		for i in 12:
+			var p := _on_ground(c + f * (-17.0 + i * 2.0) + inside * (-8.0 + row * 1.7))
+			s.box(Transform3D(rot * Basis(Vector3.UP, rng.randf_range(-0.04, 0.04)), p + Vector3.UP * 0.02), Vector3(0.95, 0.4, 2.06), Color(0.30, 0.20, 0.13), 8, 1.0)
+			for k in 2:
+				var q := p + f * (k * 1.0 - 0.5) + Vector3.UP * 0.24
+				m.cone(q, 0.1, 0.16, Color(0.95, 0.45, 0.08), 6)
+				for e in 5:
+					var a := e * 1.26 + rng.randf()
+					m.rod(q, q + Vector3(cos(a) * 0.2, rng.randf_range(0.3, 0.46), sin(a) * 0.2), 0.022, Color(0.28, 0.50, 0.14), 3)
+	for side in [[-22.0, -10.5, 28.0, 0], [-22.0, 6.0, 28.0, 0], [-22.0, -10.5, 16.5, 1]]:
+		var steps := int(side[2] / 2.4)
+		for i in steps + 1:
+			var o: Vector3 = f * (side[0] + (i * 2.4 if side[3] == 0 else 0.0)) + inside * (side[1] + (i * 2.4 if side[3] == 1 else 0.0))
+			var p := _on_ground(c + o)
+			s.box(Transform3D(rot, p + Vector3.UP * 0.6), Vector3(0.14, 1.3, 0.14), Color(0.94, 0.93, 0.89), 5, 0.7)
+			if i < steps:
+				var p2 := _on_ground(c + o + (f if side[3] == 0 else inside) * 2.4)
+				for h in [0.5, 1.0]:
+					var dv := p2 - p
+					s.box(Transform3D(Basis.looking_at(dv.normalized(), Vector3.UP), (p + p2) * 0.5 + Vector3.UP * h), Vector3(0.05, 0.14, dv.length()), Color(0.94, 0.93, 0.89), 5, 0.7, false, true)
+	# crates of carrots and milk churns on the platform
 	for k in 3:
-		var p: Vector3 = st.platform + st.fwd * (6.0 + k * 1.3) + st.right * 1.0
-		m.box(p + Vector3.UP * 0.4, Vector3(1.0, 0.8, 1.0), Color(0.75, 0.55, 0.32), Vector3(0, yaw, 0))
-		for j in 4:
-			m.cone(p + Vector3(-0.3 + j * 0.2, 0.9, 0), 0.1, 0.45, Color(1, 0.5, 0.1), 5, Vector3(PI * 0.5, 0, 0))
-	# milk cans
-	for k in 2:
-		var p: Vector3 = st.platform - st.fwd * (6.0 + k * 1.0) + st.right * 1.0
-		m.cyl(p + Vector3.UP * 0.5, 0.35, 1.0, Color(0.85, 0.88, 0.92), 10)
-		m.cyl(p + Vector3.UP * 1.1, 0.2, 0.25, Color(0.3, 0.55, 0.95), 8)
+		var p: Vector3 = st.platform + st.fwd * (7.6 + k * 1.15) + st.right * 1.5
+		s.box(Transform3D(rot, p + Vector3.UP * 0.3), Vector3(0.95, 0.6, 0.95), Color(0.78, 0.62, 0.42), 5, 0.8)
+		for j in 14:
+			m.cone(p + Vector3(rng.randf_range(-0.34, 0.34), 0.66 + rng.randf() * 0.08, rng.randf_range(-0.34, 0.34)), 0.075, 0.42, Color(0.92, 0.44, 0.08), 6, Vector3(PI * 0.5 + rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0))
+	for k in 3:
+		var p: Vector3 = st.platform - st.fwd * (8.0 + k * 0.85) + st.right * 1.6
+		m.cyl(p + Vector3.UP * 0.42, 0.28, 0.84, Color(0.72, 0.74, 0.78), 12)
+		m.cyl(p + Vector3.UP * 0.92, 0.17, 0.22, Color(0.72, 0.74, 0.78), 12)
+		m.cyl(p + Vector3.UP * 1.05, 0.21, 0.07, Color(0.60, 0.62, 0.66), 12)
+	add_child(s.node("FarmYard"))
 	_add(m, "Farm")
-	# animals in the meadow
+	_footprints.append([Vector2(c.x, c.z), 16.0, 13.0])
+	for i in 8:
+		var p := _on_ground(c - f * 34.0 + inside * rng.randf_range(-8, 12) + f * rng.randf_range(-7, 7))
+		animal_spots.append(["sheep" if i % 2 == 0 else "cow", p, 8.0])
 	for i in 6:
-		var p := c - f * 20.0 + inside * rng.randf_range(-8, 10) + f * rng.randf_range(-6, 6)
-		p.y = _ground(p.x, p.z)
-		_animal("sheep" if i % 2 == 0 else "cow", p, 8.0)
-	for i in 5:
-		var p := bp + b * Vector3(rng.randf_range(-6, 6), 0, -6.0 - rng.randf() * 4.0)
-		p.y = _ground(p.x, p.z)
-		_animal("chick", p, 4.0)
+		var p := _on_ground(bp - inside * (8.0 + rng.randf() * 4.0) + f * rng.randf_range(-5, 5))
+		animal_spots.append(["chick", p, 4.0])
 
 func _icecream() -> void:
 	var st: Dictionary = by_id.icecream
-	var m := MB.new()
 	var inside: Vector3 = st.right
-	var p: Vector3 = st.pos + inside * 16.0
-	p.y = _ground(p.x, p.z)
-	var yaw := atan2(inside.x, inside.z) + PI
-	var b := Basis(Vector3.UP, yaw)
-	m.box(p + Vector3.UP * 2.2, Vector3(8, 4.4, 6), Color(1, 0.93, 0.96), Vector3(0, yaw, 0))
-	for i in 8:
-		m.box(p + b * Vector3(-3.5 + i * 1.0, 4.3, -3.6), Vector3(1.0, 0.25, 1.6), Color(1, 0.5, 0.7) if i % 2 == 0 else Color(1, 1, 1), Vector3(0.35, yaw, 0))
-	m.box(p + Vector3.UP * 4.6, Vector3(8.4, 0.4, 6.4), Color(1, 0.6, 0.78), Vector3(0, yaw, 0))
-	m.box(p + b * Vector3(0, 1.6, -3.02), Vector3(4.0, 1.6, 0.15), Color(0.6, 0.85, 1.0), Vector3(0, yaw, 0))
-	# giant cone on the roof
-	var cp := p + Vector3.UP * 5.0
-	m.cone(cp + Vector3.UP * 2.0, 1.4, 4.0, Color(0.92, 0.7, 0.4), 12, Vector3(PI, 0, 0))
-	m.ball(cp + Vector3.UP * 4.4, Vector3(3.0, 2.6, 3.0), Color(1, 0.62, 0.78), 12)
-	m.ball(cp + Vector3.UP * 5.9, Vector3(2.4, 2.0, 2.4), Color(0.6, 0.88, 1.0), 10)
-	m.ball(cp + Vector3.UP * 7.1, Vector3(0.7, 0.7, 0.7), Color(0.95, 0.12, 0.2), 8)
-	# tables with umbrellas
-	for i in 3:
-		var tp := p + b * Vector3(-5.0 + i * 5.0, 0, -8.0)
-		tp.y = _ground(tp.x, tp.z)
-		m.cyl(tp + Vector3.UP * 0.45, 0.8, 0.12, Color(1, 1, 1), 12)
-		m.cyl(tp + Vector3.UP * 1.6, 0.06, 3.2, Color(1, 1, 1), 5)
-		m.cone(tp + Vector3.UP * 3.2, 1.8, 0.9, [Color(1, 0.5, 0.6), Color(0.5, 0.8, 1), Color(1, 0.85, 0.3)][i], 10)
-	_add(m, "IceCream")
-	_balloons(p + Vector3.UP * 4.5 + b * Vector3(4.5, 0, -3.5))
+	var p := _on_ground(st.pos + inside * 19.0)
+	_model("shop", p - Vector3.UP * 0.1, -inside, 1.0, Color.WHITE, 9.0)
+	balloon_spot = p + Vector3.UP * 4.4 - inside * 2.4 + st.fwd * 4.0
 
 func _balloons(p: Vector3) -> void:
 	var m := MB.new()
-	var cols := [Color(1, 0.3, 0.4), Color(0.3, 0.6, 1), Color(1, 0.85, 0.2), Color(0.5, 0.85, 0.4)]
+	var cols := [Color(0.86, 0.12, 0.18), Color(0.12, 0.36, 0.80), Color(0.95, 0.70, 0.08), Color(0.20, 0.60, 0.26)]
 	for i in 4:
-		var q := p + Vector3(cos(i * 1.6) * 0.8, 3.0 + i * 0.4, sin(i * 1.6) * 0.8)
-		m.rod(p, q, 0.02, Color(1, 1, 1), 3)
-		m.ball(q, Vector3(0.9, 1.1, 0.9), cols[i], 10)
-	var mi := _add(m, "Balloons", false)
+		var q := Vector3(cos(i * 1.6) * 0.8, 3.0 + i * 0.4, sin(i * 1.6) * 0.8)
+		m.rod(Vector3.ZERO, q, 0.012, Color(1, 1, 1), 3)
+		m.ball(q, Vector3(0.9, 1.1, 0.9), cols[i], 14)
+		m.cone(q - Vector3.UP * 0.58, 0.07, 0.1, cols[i], 6)
+	var mi := m.node(MB.shiny_material(), false)
+	mi.position = p
+	mi.set_meta("y", p.y)
+	add_child(mi)
 	spinners.append([mi, "bob", 1.0])
 
 func _grandma() -> void:
 	var st: Dictionary = by_id.grandma
-	var m := MB.new()
 	var inside: Vector3 = st.right
-	var p: Vector3 = st.pos + inside * 17.0 + st.fwd * 4.0
-	p.y = _ground(p.x, p.z)
-	var yaw := atan2(inside.x, inside.z) + PI
-	var b := Basis(Vector3.UP, yaw)
-	Kit.spawn("res://models/gemini/cottage.glb", self, p, yaw + PI, 1.7)
-	var chim := p + b * Vector3(1.6, 8.4, 0.8)
-	# garden
-	for i in 16:
-		var q := p + b * Vector3(-5.0 + (i % 8) * 1.4, 0, -6.0 - (i / 8) * 1.4)
-		q.y = _ground(q.x, q.z)
-		m.cyl(q + Vector3.UP * 0.3, 0.04, 0.6, Color(0.3, 0.6, 0.25), 3)
-		m.ball(q + Vector3.UP * 0.65, Vector3(0.45, 0.35, 0.45), [Color(1, 0.4, 0.55), Color(1, 0.9, 0.4), Color(0.8, 0.6, 1)][i % 3], 6)
-	# log pile (logs for the town)
-	for k in 6:
-		var lp: Vector3 = st.platform + st.fwd * (5.0 + (k % 3) * 0.0) + st.right * 1.0 + Vector3(0, 0.3 + (k / 3) * 0.55, 0) + st.fwd * ((k % 3) * 0.6)
-		m.cyl(lp, 0.28, 2.2, Color(0.6, 0.4, 0.25), 8, Vector3(0, atan2(st.fwd.x, st.fwd.z) + PI * 0.5, PI * 0.5))
-	_add(m, "Grandma")
-	var smoke := _chimney_smoke()
-	smoke.position = chim + Vector3.UP * 1.3
-	add_child(smoke)
+	var p := _on_ground(st.pos + inside * 20.0 + st.fwd * 4.0)
+	_model("cottage", p - Vector3.UP * 0.1, -inside, 1.15, Color.WHITE, 7.0)
+	var rot := Basis.looking_at(-inside, Vector3.UP)
+	smoke_spot = p + rot * Vector3(-4.4, 7.3, 0.7)
+	var s := Tracks.Strip.new()
+	# stepping stones to the door
+	for i in 9:
+		var q := _on_ground(p - inside * (4.8 + i * 1.15) + st.fwd * sin(i * 0.8) * 0.5)
+		s.box(Transform3D(rot * Basis(Vector3.UP, i * 1.1), q + Vector3.UP * 0.02), Vector3(0.85, 0.1, 0.7), Color(0.9, 0.87, 0.8), 4, 0.9)
+	add_child(s.node("Path"))
+	# logs for the town, stacked on the platform
+	var m := MB.new()
+	for k in 9:
+		var row: int = 0 if k < 4 else (1 if k < 7 else 2)
+		var col: int = k - [0, 4, 7][row]
+		var lp: Vector3 = st.platform + st.fwd * (8.0 + col * 0.52 + row * 0.26) + st.right * 1.2 + Vector3.UP * (0.26 + row * 0.44)
+		m.rod(lp - st.right * 1.1, lp + st.right * 1.1, 0.25, Color(0.33, 0.24, 0.17), 10)
+		m.rod(lp - st.right * 1.13, lp + st.right * 1.13, 0.21, Color(0.78, 0.60, 0.40), 10)
+	_add(m, "Logs")
 	for i in 3:
-		var q := p + b * Vector3(rng.randf_range(-6, 6), 0, 6.0 + rng.randf() * 4.0)
-		q.y = _ground(q.x, q.z)
-		_animal("chick", q, 3.0)
+		var q := _on_ground(p - inside * (7.0 + rng.randf() * 4.0) + st.fwd * rng.randf_range(-6, 6))
+		animal_spots.append(["chick", q, 3.0])
 
 func _chimney_smoke() -> CPUParticles3D:
 	var pp := CPUParticles3D.new()
@@ -433,11 +397,11 @@ func _beach() -> void:
 	for i in 4:
 		var p: Vector3 = st.pos + sea * (40.0 + i * 8.0) + f * (-20.0 + i * 12.0)
 		p.y = -0.2
-		_animal("seaturtle", p, 10.0)
+		animal_spots.append(["seaturtle", p, 10.0])
 	for i in 3:
 		var p: Vector3 = st.pos + sea * (8.0 + i * 3.0) + f * (8.0 - i * 9.0)
 		p.y = maxf(_ground(p.x, p.z), 0.3)
-		_animal("crab", p, 3.0)
+		animal_spots.append(["crab", p, 3.0])
 
 func _rocket() -> void:
 	var st: Dictionary = by_id.rocket
@@ -461,9 +425,6 @@ func _rocket() -> void:
 	m.box(hp + Vector3.UP * 1.6, Vector3(5, 3.2, 4), Color(0.92, 0.94, 1.0))
 	m.cyl(hp + Vector3.UP * 3.6, 1.6, 0.3, Color(0.85, 0.85, 0.9), 12, Vector3(0.6, 0, 0))
 	_add(m, "RocketPad")
-	rocket_node = Places.make_rocket()
-	rocket_node.position = p + Vector3.UP * 1.1
-	add_child(rocket_node)
 
 static func make_rocket() -> Node3D:
 	var root := Node3D.new()
@@ -690,7 +651,8 @@ func _process(dt: float) -> void:
 					if c is MeshInstance3D and c.position != Vector3.ZERO:
 						c.rotation.x = -n.rotation.x
 			"bob":
-				n.position.y = sin(t * 1.3) * 0.3
+				n.position.y = float(n.get_meta("y", 0.0)) + sin(t * 1.3) * 0.3
+				n.rotation.z = sin(t * 0.9) * 0.06
 			"balloon":
 				var a := t * 0.05
 				n.position = Vector3(cos(a) * 90.0, 48.0 + sin(t * 0.4) * 4.0, sin(a) * 70.0 - 10.0)

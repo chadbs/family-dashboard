@@ -82,6 +82,7 @@ func _ready() -> void:
 	confetti.color_initial_ramp = g
 	root.add_child(confetti)
 	_build_menu()
+	_build_loading()
 	build_touch()
 
 func _style(col: Color, radius := 36, border := Color(0.18, 0.12, 0.2), bw := 6) -> StyleBoxFlat:
@@ -483,7 +484,7 @@ func _build_menu() -> void:
 	menu.visible = false
 	root.add_child(menu)
 	var dim := ColorRect.new()
-	dim.color = Color(0.1, 0.15, 0.3, 0.45)
+	dim.color = Color(0.1, 0.15, 0.3, 0.28)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(dim)
 	splash = TextureRect.new()
@@ -500,8 +501,11 @@ func _build_menu() -> void:
 	menu_title.size = Vector2(W, 200)
 	menu.add_child(menu_title)
 
-## items: Array of [label, icon]. Returns nothing; the game reads focus.
-func open_menu(title: String, items: Array, horizontal := false, with_splash := false) -> void:
+## items: Array of [label, icon]. Choosing one emits that button's `pressed`.
+func open_menu(id: String, title: String, items: Array, horizontal := false, with_splash := false) -> void:
+	menu_name = id
+	menu_across = horizontal
+	loading_pic.visible = false
 	for b in menu_items:
 		b.queue_free()
 	menu_items.clear()
@@ -556,19 +560,109 @@ func open_menu(title: String, items: Array, horizontal := false, with_splash := 
 		else:
 			b.custom_minimum_size = Vector2(760, 110)
 			b.position = Vector2(W * 0.5 - 380, 330 + i * 130)
-		b.focus_mode = Control.FOCUS_ALL
+		b.focus_mode = Control.FOCUS_NONE
+		b.pivot_offset = b.custom_minimum_size * 0.5
 		menu.add_child(b)
 		menu_items.append(b)
-	for i in n:
-		var prev := menu_items[(i - 1 + n) % n]
-		var nxt := menu_items[(i + 1) % n]
-		if horizontal:
-			menu_items[i].focus_neighbor_left = prev.get_path()
-			menu_items[i].focus_neighbor_right = nxt.get_path()
-		else:
-			menu_items[i].focus_neighbor_top = prev.get_path()
-			menu_items[i].focus_neighbor_bottom = nxt.get_path()
-	menu_items[0].grab_focus.call_deferred()
+	select(0)
+	menu_since = Time.get_ticks_msec()
+
+var menu_name := ""
+var menu_across := false
+var menu_sel := 0
+var menu_since := 0
+var _stick := Vector2.ZERO
+var sfx: Sfx
+
+## Highlight one choice.
+func select(i: int) -> void:
+	if menu_items.is_empty():
+		return
+	menu_sel = posmod(i, menu_items.size())
+	for k in menu_items.size():
+		var on := k == menu_sel
+		var b := menu_items[k]
+		b.add_theme_stylebox_override("normal", _style(Color(1, 0.88, 0.45) if on else Color(1, 1, 1, 0.92), 40, Color(1, 0.45, 0.6) if on else Color(0.18, 0.12, 0.2), 12 if on else 6))
+		b.scale = Vector2.ONE * (1.06 if on else 1.0)
+
+## Menus listen to the remote, controller or keyboard themselves, so a press
+## always counts, whatever the engine thinks has focus.
+func _input(e: InputEvent) -> void:
+	if not menu.visible or menu_items.is_empty() or e.is_echo():
+		return
+	var step := 0
+	if e is InputEventJoypadMotion:
+		# a stick has to come back to the middle before it moves again
+		var m := e as InputEventJoypadMotion
+		if m.axis == JOY_AXIS_LEFT_X or m.axis == JOY_AXIS_LEFT_Y:
+			var horizontal := m.axis == JOY_AXIS_LEFT_X
+			var was := _stick.x if horizontal else _stick.y
+			var now := signf(m.axis_value) if absf(m.axis_value) > 0.55 else (0.0 if absf(m.axis_value) < 0.35 else was)
+			if horizontal:
+				_stick.x = now
+			else:
+				_stick.y = now
+			if now != was and now != 0.0 and horizontal == menu_across:
+				step = int(now)
+		if step == 0:
+			return
+	elif e.is_action_pressed("left") or e.is_action_pressed("up"):
+		step = -1
+	elif e.is_action_pressed("right") or e.is_action_pressed("down"):
+		step = 1
+	elif e.is_action_pressed("ok"):
+		get_viewport().set_input_as_handled()
+		if Time.get_ticks_msec() - menu_since > 180:
+			var b := menu_items[menu_sel]
+			b.scale = Vector2.ONE * 0.95
+			b.pressed.emit()
+		return
+	elif e.is_action_pressed("back"):
+		get_viewport().set_input_as_handled()
+		if Time.get_ticks_msec() - menu_since > 180:
+			back_pressed.emit()
+		return
+	if step != 0:
+		get_viewport().set_input_as_handled()
+		select(menu_sel + step)
+		if sfx:
+			sfx.play("plop", -6.0, 1.1 + menu_sel * 0.08)
+
+# ------------------------------------------------------------------ loading
+
+var load_bar: ProgressBar
+var loading_pic: Control
+
+func _build_loading() -> void:
+	load_bar = ProgressBar.new()
+	load_bar.show_percentage = false
+	load_bar.size = Vector2(620, 26)
+	load_bar.position = Vector2(W * 0.5 - 310, H - 62)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(1, 1, 1, 0.55)
+	bg.set_corner_radius_all(13)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = Color(1, 0.55, 0.2)
+	fg.set_corner_radius_all(13)
+	load_bar.add_theme_stylebox_override("background", bg)
+	load_bar.add_theme_stylebox_override("fill", fg)
+	menu.add_child(load_bar)
+	loading_pic = _icon("bunny", 260)
+	loading_pic.position = Vector2(W * 0.5 - 130, H * 0.5 - 40)
+	loading_pic.visible = false
+	menu.add_child(loading_pic)
+
+func set_loading(f: float) -> void:
+	load_bar.value = f * 100.0
+	load_bar.visible = f < 1.0
+
+## They chose before the island was ready: a hopping bunny until it is.
+func show_loading_screen() -> void:
+	for b in menu_items:
+		b.queue_free()
+	menu_items.clear()
+	menu_title.text = "Here we go!"
+	loading_pic.visible = true
 
 func close_menu() -> void:
 	if touch:
@@ -588,6 +682,8 @@ func gameplay_visible(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	if loading_pic.visible:
+		loading_pic.position.y = H * 0.5 - 40 - absf(sin(t * 5.0)) * 90.0
 	if card.visible:
 		card_target.scale = Vector2.ONE * (1.0 + sin(t * 4.0) * 0.06)
 	if chooser.visible:
@@ -610,11 +706,6 @@ func _process(dt: float) -> void:
 		reticle.queue_redraw()
 
 signal back_pressed
-
-func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible and e.is_action_pressed("back") and not e.is_echo():
-		back_pressed.emit()
-		get_viewport().set_input_as_handled()
 
 # ------------------------------------------------------------------ touch buttons (phones & tablets)
 

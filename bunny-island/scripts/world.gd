@@ -32,6 +32,8 @@ func build_sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 1.0
+	env.ambient_light_sky_contribution = 0.55
+	env.ambient_light_color = Color(0.74, 0.74, 0.72)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
@@ -66,6 +68,13 @@ func read_data() -> void:
 
 func show_island(ps: PackedScene) -> void:
 	island = ps.instantiate()
+	# the painted maps go on here, so the scene never carries an old copy
+	for mi in island.get_node("Ground").get_children():
+		mi.material_override = Terrain.ground_material()
+	var sea: ShaderMaterial = island.get_node("Sea").material_override
+	sea.set_shader_parameter("map", load("res://baked/ground_map.png"))
+	sea.set_shader_parameter("depth_map", load("res://baked/depth_map.png"))
+	sea.set_shader_parameter("sun_dir", sun_dir())
 	add_child(island)
 
 # ------------------------------------------------------------------ shared materials

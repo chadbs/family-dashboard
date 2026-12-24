@@ -1,12 +1,13 @@
 #!/bin/bash
-# Saves the slow start-up work (terrain heights, ground tiles, merged tree and
-# prop meshes with their distance detail levels) into res://baked/, so the
-# Shield and phones start in a few seconds. Run after changing the terrain,
-# tracks or models; tools/export.sh runs it automatically.
+# Builds and lights the island on this PC (scripts/baker.gd) into res://baked/.
+# Run after changing the terrain, tracks, buildings or plants.
+#   tools/bake.sh          everything but the clouds
+#   tools/bake.sh clouds   just the clouds
 cd "$(dirname "$0")/.."
 GD="$LOCALAPPDATA/AndroidBuild/godot-4.8/Godot_v4.8-stable_win64_console.exe"
-rm -rf baked && mkdir -p baked
-timeout 600 "$GD" --path . --resolution 320x180 --quit-after 5 -- --bake --play 2>&1 | grep -E "world built|SCRIPT ERROR" | head -5
-timeout 600 "$GD" --path . --resolution 320x180 --quit-after 5 -- --bake --low --play 2>&1 | grep -E "world built|SCRIPT ERROR" | head -5
-timeout 600 "$GD" --headless --path . --import >/dev/null 2>&1
-echo "baked: $(ls baked | wc -l) files, $(du -sh baked | cut -f1)"
+node tools/import_settings.js
+timeout 170 "$GD" --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR|Compile" | sort -u | head
+timeout 170 "$GD" --path . --rendering-method mobile --resolution 320x180 -- "--bake${1:+=$1}" 2>&1 | grep -E "\[bake\]|ERROR|   at:" | head -40
+node tools/import_settings.js
+timeout 170 "$GD" --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|SHADER ERROR" | sort -u | head -5
+du -sh baked | cut -f1

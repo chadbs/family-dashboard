@@ -19,16 +19,19 @@ void vertex() {
 	if (layer > 8.5 && layer < 9.5) {
 		COLOR.rgb *= paint;
 	}
-	if (layer > 7.5) {
+	if (layer > 8.5) {
 		layer = 0.0;
 	}
+	// the photos of wood, brick, shingle... are darker than their tint says
+	const float LIFT[9] = float[9](1.0, 1.22, 1.75, 1.7, 2.6, 1.45, 1.12, 2.2, 2.3);
+	COLOR.rgb *= LIFT[int(layer)];
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb * texture(tex, vec3(UV * 0.5, layer)).rgb;
 	float ao = COLOR.a;
 	ALBEDO = c * ao;
-	METALLIC = rm.y;
+	METALLIC = rm.y * 0.6;
 	ROUGHNESS = rm.x;
 	SPECULAR = 0.5 * ao;
 	EMISSION = c * glow * 1.6;

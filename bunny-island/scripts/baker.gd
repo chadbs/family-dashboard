@@ -50,6 +50,7 @@ func run(game) -> void:
 	places.name = "Places"
 	root.add_child(places)
 	places.world = world
+	places.set_process(false)
 	places.tracks = tracks
 	places.compute_stations()
 	places.build_static()
@@ -142,8 +143,8 @@ func _plants(zones: Array) -> void:
 		while d < tk.length:
 			var f: Vector3 = tk.dir(d)
 			var r := f.cross(Vector3.UP).normalized()
-			for k in 7:
-				var off := (3.1 + pow(rng.randf(), 1.7) * 24.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+			for k in 15:
+				var off := (3.1 + pow(rng.randf(), 2.0) * 24.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 				var q: Vector3 = tk.pos(d + rng.randf() * 1.4) + r * off
 				var h := Terrain.height(q.x, q.z)
 				if h < 1.7 or h > 26.0 or Terrain.near_track(q.x, q.z) > 0.45 or _slope(q.x, q.z) > 0.6:
@@ -213,6 +214,7 @@ func _meadow(small: Dictionary) -> void:
 	var cells := {}
 	for kind in small:
 		var arr: Array = _model(kind).surface_get_arrays(0)
+		var tint := Color(0.50, 0.52, 0.42) if kind == "grass" else Color(0.66, 0.66, 0.66)
 		for x in small[kind]:
 			var k := Vector2i(floori(x.origin.x / 26.0), floori(x.origin.z / 26.0))
 			if not cells.has(k):
@@ -224,7 +226,7 @@ func _meadow(small: Dictionary) -> void:
 				c.v.append(x * arr[Mesh.ARRAY_VERTEX][i] - o)
 				c.n.append(Vector3.UP)
 				c.u.append(arr[Mesh.ARRAY_TEX_UV][i])
-				c.c.append(arr[Mesh.ARRAY_COLOR][i])
+				c.c.append(arr[Mesh.ARRAY_COLOR][i] * tint)
 			for i in arr[Mesh.ARRAY_INDEX]:
 				c.i.append(base + i)
 	for k in cells:
@@ -295,7 +297,7 @@ func _paint_ground(ground: Node3D) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/bake_ground.gdshader")
 	for k in ["grass", "sand", "rock", "gravel"]:
-		var im := Image.load_from_file("res://textures/real/%s.png" % k)
+		var im := Image.load_from_file("res://tools/blender/out/%s.png" % k)
 		im.generate_mipmaps()
 		mat.set_shader_parameter(k, ImageTexture.create_from_image(im))
 	var nt := NoiseTexture2D.new()

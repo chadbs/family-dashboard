@@ -19,6 +19,11 @@ func _ready() -> void:
 	mesh_node = MeshInstance3D.new()
 	mesh_node.mesh = _mesh(kind)
 	add_child(mesh_node)
+	if kind != "seaturtle":
+		var sz: float = {"cow": 2.6, "sheep": 1.8, "chick": 0.7, "crab": 1.1}.get(kind, 1.5)
+		var sh := Kit.shadow(sz, sz)
+		sh.position.y = 0.05
+		add_child(sh)
 	t = randf() * 10.0
 	wait = randf_range(0.0, 3.0)
 	target = global_position
@@ -80,6 +85,13 @@ func react() -> void:
 	target.y = home.y
 
 func _process(dt: float) -> void:
+	# far away nobody can see it, so it naps
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var near := cam.global_position.distance_squared_to(global_position) < 130.0 * 130.0
+		visible = near
+		if not near:
+			return
 	t += dt
 	var p := global_position
 	var to := target - p

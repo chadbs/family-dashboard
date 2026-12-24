@@ -31,6 +31,7 @@ var hud: Hud
 var sfx: Sfx
 var carrots: Carrots
 var plane_trip: PlaneTrip
+var keeper: Node
 var buggy: Buggy
 
 var state := "title"              # title, drive, busy, paused
@@ -63,30 +64,90 @@ var sat: Node3D = null
 var sat_t := 0.0
 var sat_waved := false
 var next_sat := 120.0
-var title_t := 0.0
 var space_mode := false
 
+## Start-up. The title is on screen from the first frame, with the 3D world
+## switched off behind it; the island loads a piece at a time while the kids
+## choose. (It used to build everything first, which left the TV black for
+## twenty seconds.)
 func _ready() -> void:
-	var t0 := Time.get_ticks_msec()
+	if _has_arg("--bake"):
+		world = World.new()
+		add_child(world)
+		world.build_sky()
+		var bk := preload("res://scripts/baker.gd").new()
+		add_child(bk)
+		bk.run(self)
+		return
+	get_viewport().disable_3d = true
 	Icons.setup(self)
+	hud = Hud.new()
+	add_child(hud)
+	hud.back_pressed.connect(_on_hud_back)
+	_update_stars()
+	open_title()
+	ResourceLoader.load_threaded_request(World.ISLAND, "", true)
+	_load_world()
+
+var ready_3d := false
+var _step_t := 0
+
+## Logs how long each loading step took: adb logcat -s godot | grep load
+func _step(what: String) -> void:
+	var now := Time.get_ticks_msec()
+	print("[load] %-9s %5d ms  (at %.1f s)" % [what, now - _step_t, now / 1000.0])
+	_step_t = now
+
+signal world_ready
+
+func _load_world() -> void:
+	var t0 := Time.get_ticks_msec()
+	_step("title")
+	await get_tree().process_frame
+	await get_tree().process_frame
 	sfx = Sfx.new()
 	add_child(sfx)
+	hud.sfx = sfx
+	_step("sounds")
+	await get_tree().process_frame
 	world = World.new()
 	world.name = "World"
 	add_child(world)
-	world.build()
+	world.build_sky()
+	await get_tree().process_frame
+	world.read_data()
+	_step("data")
+	hud.set_loading(0.15)
+	var prog := []
+	while true:
+		var st := ResourceLoader.load_threaded_get_status(World.ISLAND, prog)
+		if st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			break
+		hud.set_loading(0.15 + 0.45 * float(prog[0]))
+		await get_tree().process_frame
+	_step("file")
+	world.show_island(ResourceLoader.load_threaded_get(World.ISLAND))
+	_step("island")
+	hud.set_loading(0.65)
+	await get_tree().process_frame
 	places = Places.new()
 	places.name = "Places"
 	add_child(places)
-	places.build(world)
-	world.populate()
-	plane_trip = PlaneTrip.new()
-	plane_trip.setup(self)
+	places.build_live(world)
+	_step("places")
+	_update_stars()
+	await get_tree().process_frame
 	carrots = Carrots.new()
 	add_child(carrots)
 	carrots.build(world.tracks)
+	_step("carrots")
+	plane_trip = PlaneTrip.new()
+	plane_trip.setup(self)
+	hud.set_loading(0.75)
+	await get_tree().process_frame
 	train = Train.new()
 	add_child(train)
+	train.sun_dir = world.sun_dir()
 	var home: Dictionary = places.by_id.home
 	train.setup(world.tracks, 0, home.d + STOP_AHEAD)
 	train.speed = 0.0
@@ -96,34 +157,57 @@ func _ready() -> void:
 	add_child(cam)
 	cam.train = train
 	cam.current = true
-	hud = Hud.new()
-	add_child(hud)
-	hud.back_pressed.connect(_on_hud_back)
-	var pf := preload("res://scripts/perf.gd").new()
-	add_child(pf)
-	pf.apply(world)
-	print("[bunny] world built in %d ms" % (Time.get_ticks_msec() - t0))
-	_update_stars()
+	keeper = preload("res://scripts/perf.gd").new()
+	add_child(keeper)
+	keeper.start(world)
+	_step("train")
+	# show every material once behind the title, so nothing stalls mid-ride
+	get_viewport().disable_3d = false
+	var tour := ["home", "farm", "grandma", "beach", "icecream", "rocket"]
+	var fam := []
+	for i in 3:
+		var c := Critter.make(SPECIES[i], 1.0, "white", Color(1, 0.3, 0.4), i)
+		add_child(c)
+		c.global_position = home.spots[1 + i]
+		fam.append(c)
+	train.smoke.emitting = true
+	for i in tour.size():
+		var st: Dictionary = places.by_id[tour[i]]
+		cam.set_process(false)
+		cam.global_position = st.pos - st.right * 16.0 - st.fwd * 14.0 + Vector3.UP * 9.0
+		cam.look_at(st.platform, Vector3.UP)
+		for f in 2:
+			await get_tree().process_frame
+		hud.set_loading(0.78 + 0.22 * (i + 1) / tour.size())
+	_step("warm-up")
+	for c in fam:
+		c.queue_free()
+	cam.set_process(true)
+	cam.snap()
+	get_viewport().disable_3d = hud.menu.visible
+	ready_3d = true
+	hud.set_loading(1.0)
+	print("[bunny] ready in %.1f s (%d ms since the title)" % [Time.get_ticks_msec() / 1000.0, Time.get_ticks_msec() - t0])
+	world_ready.emit()
+	_test_start()
+
+## Command-line helpers for testing on the PC.
+func _test_start() -> void:
 	var args := OS.get_cmdline_user_args()
 	if _has_arg("--bench"):
+		get_viewport().disable_3d = false
 		var b := preload("res://scripts/bench.gd").new()
 		add_child(b)
 		b.run(self)
 		return
 	if "--play" in args or (_has_arg("--shot=") and not "--title" in args):
+		var m := "train"
 		for a in args:
 			if a.begins_with("--player="):
 				G.player = a.substr(9)
-		var m := ""
-		for a in args:
 			if a.begins_with("--mode="):
 				m = a.substr(7)
-		if m != "":
-			_pick_adventure(m)
-		else:
-			start_game()
-	else:
-		open_title()
+		_pick_adventure(m)
 	_shots()
 
 func _has_arg(prefix: String) -> bool:
@@ -198,27 +282,32 @@ func _on_toot() -> void:
 
 func open_title() -> void:
 	state = "title"
+	get_viewport().disable_3d = ready_3d
 	hud.hide_job()
-	hud.open_menu("Bunny World", [["Sophie", "res://art/hero_sophie.jpg"], ["Addison", "res://art/hero_addie.jpg"], ["Grown-up", "giraffe"]], true, true)
+	hud.open_menu("title", "Bunny World", [["Sophie", "res://art/hero_sophie.jpg"], ["Addison", "res://art/hero_addie.jpg"], ["Grown-up", "giraffe"]], true, true)
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_pick_player.bind(["little", "big", "grown"][i]))
-	var pick := ["little", "big", "grown"].find(G.player)
-	if pick >= 0:
-		hud.menu_items[pick].grab_focus.call_deferred()
+	hud.select(maxi(["little", "big", "grown"].find(G.player), 0))
 
 ## Pick an adventure: the train island, the beach buggy, the plane to
 ## Colorado, or the rocket to space (cards painted by Gemini).
 func open_adventures() -> void:
 	state = "title"
+	get_viewport().disable_3d = ready_3d
 	hud.hide_job()
 	hud.show_trip(false)
-	hud.open_menu("Pick an adventure!", [["Train", "res://art/card_michigan.jpg"], ["Buggy", "res://art/card_florida.jpg"], ["Colorado", "res://art/card_colorado.jpg"], ["Space", "res://art/card_space.jpg"]], true, true)
+	hud.open_menu("adventures", "Pick an adventure!", [["Train", "res://art/card_michigan.jpg"], ["Buggy", "res://art/card_florida.jpg"], ["Colorado", "res://art/card_colorado.jpg"], ["Space", "res://art/card_space.jpg"]], true, true)
 	var modes := ["train", "buggy", "colorado", "space"]
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_pick_adventure.bind(modes[i]))
 
 func _pick_adventure(m: String) -> void:
+	if not ready_3d:
+		# picked before the island is ready: a short, visible wait
+		hud.show_loading_screen()
+		await world_ready
 	hud.close_menu()
+	get_viewport().disable_3d = false
 	sfx.play("chime")
 	match m:
 		"train":
@@ -279,8 +368,8 @@ func _quick_trip(kind: String) -> void:
 
 func _pick_player(p: String) -> void:
 	G.player = p
-	hud.close_menu()
-	sfx.play("chime")
+	if sfx:
+		sfx.play("chime")
 	open_adventures()
 
 func start_game() -> void:
@@ -297,7 +386,7 @@ func _pause() -> void:
 	paused_from = state
 	state = "paused"
 	get_tree().paused = true
-	hud.open_menu("Paused", [["Keep playing", "star"], ["Paint the train", "heart"], ["Voice: " + ("on" if G.save.voice else "off"), "whistle"], ["Music: " + ("on" if G.save.music else "off"), "question"], ["Adventures", "gift"], ["Who's playing?", "bunny"], ["Quit", "home"]])
+	hud.open_menu("paused", "Paused", [["Keep playing", "star"], ["Paint the train", "heart"], ["Voice: " + ("on" if G.save.voice else "off"), "whistle"], ["Music: " + ("on" if G.save.music else "off"), "question"], ["Adventures", "gift"], ["Who's playing?", "bunny"], ["Quit", "home"]])
 	var acts := ["resume", "paint", "voice", "music", "adventures", "player", "quit"]
 	for i in hud.menu_items.size():
 		hud.menu_items[i].pressed.connect(_menu_act.bind(acts[i]))
@@ -338,6 +427,10 @@ func _menu_act(a: String) -> void:
 			G.write_save()
 			get_tree().quit()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		G.write_save()
+
 func _resume() -> void:
 	get_tree().paused = false
 	hud.close_menu()
@@ -361,6 +454,7 @@ func _repaint() -> void:
 	train.queue_free()
 	train = Train.new()
 	add_child(train)
+	train.sun_dir = world.sun_dir()
 	train.setup(world.tracks, t, d)
 	train.trail = trail
 	train.speed = spd
@@ -481,8 +575,7 @@ func _spawn_family(sp: String, at: String, dest: String) -> void:
 # ================================================================== driving
 
 func _process(dt: float) -> void:
-	if state == "title":
-		_title_cam(dt)
+	if state == "title" or not ready_3d:
 		return
 	if state == "paused" or state == "bench":
 		return
@@ -1097,7 +1190,7 @@ func _reward(_st: Dictionary) -> void:
 
 func _update_stars() -> void:
 	var s := int(G.save.stars)
-	var gi := places.next_gift_index()
+	var gi := places.next_gift_index() if places else -1
 	var prog := 1.0
 	if gi >= 0:
 		var prev: int = 0 if gi == 0 else Places.GIFT_AT[gi - 1]
@@ -1366,16 +1459,6 @@ func _star_field() -> MultiMeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
-# ================================================================== title camera
-
-func _title_cam(dt: float) -> void:
-	title_t += dt
-	cam.cine = true
-	cam.cine_rate = 1.0
-	var a := title_t * 0.05
-	cam.cine_pos = Vector3(cos(a) * 260.0, 120.0, sin(a) * 260.0)
-	cam.cine_look = Vector3(0, 10, -20)
-
 # ================================================================== screenshots (testing)
 
 func _shots() -> void:
@@ -1396,3 +1479,9 @@ func _shots() -> void:
 func _on_hud_back() -> void:
 	if state == "paused":
 		_resume()
+	elif state == "title":
+		if hud.menu_name == "title":
+			G.write_save()
+			get_tree().quit()
+		else:
+			open_title()

@@ -13,7 +13,8 @@ import numpy as np
 from mathutils import Matrix, Vector, Euler
 
 PART = sys.argv[sys.argv.index("--") + 1]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "textures", "real")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")               # raw renders
+FINAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "textures", "real")   # what the game loads
 os.makedirs(OUT, exist_ok=True)
 random.seed(11)
 
@@ -197,7 +198,7 @@ def save(name, rgb):
     im = bpy.data.images.new(name, rgb.shape[1], n, alpha=rgb.shape[2] == 4)
     im.colorspace_settings.name = "Non-Color"
     im.pixels.foreach_set(a[::-1].ravel())
-    im.filepath_raw = os.path.join(OUT, name + ".png")
+    im.filepath_raw = os.path.join(FINAL if name in ("plants", "surfaces", "detail", "ripple") else OUT, name + ".png")
     im.file_format = "PNG"
     im.save()
     print("wrote", name)
