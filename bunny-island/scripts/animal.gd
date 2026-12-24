@@ -3,8 +3,6 @@ extends Node3D
 ## Island animals that potter about and react when the train toots:
 ## sheep and cows hop, chicks flap, sea turtles dive, crabs scuttle.
 
-static var _meshes := {}
-
 var kind := "sheep"
 var home := Vector3.ZERO
 var roam := 6.0
@@ -13,14 +11,16 @@ var wait := 0.0
 var speed := 1.2
 var jump := 0.0
 var t := 0.0
-var mesh_node: MeshInstance3D
+var mesh_node: Beast
+var graze := 0.0
+var blink := 2.0
 
 func _ready() -> void:
-	mesh_node = MeshInstance3D.new()
-	mesh_node.mesh = _mesh(kind)
+	mesh_node = Beast.make(kind)
+	mesh_node.scale = Vector3.ONE * float({"cow": 1.15, "sheep": 1.1, "chick": 1.2, "crab": 1.3, "seaturtle": 1.3}.get(kind, 1.0))
 	add_child(mesh_node)
 	if kind != "seaturtle":
-		var sz: float = {"cow": 2.6, "sheep": 1.8, "chick": 0.7, "crab": 1.1}.get(kind, 1.5)
+		var sz: float = {"cow": 3.4, "sheep": 2.3, "chick": 0.9, "crab": 2.0}.get(kind, 1.5)
 		var sh := Kit.shadow(sz, sz)
 		sh.position.y = 0.05
 		add_child(sh)
@@ -28,54 +28,6 @@ func _ready() -> void:
 	wait = randf_range(0.0, 3.0)
 	target = global_position
 	speed = {"sheep": 1.0, "cow": 0.8, "chick": 1.6, "seaturtle": 2.0, "crab": 1.4}.get(kind, 1.0)
-
-static func _mesh(k: String) -> ArrayMesh:
-	if _meshes.has(k):
-		return _meshes[k]
-	var m := MB.new()
-	var dark := Color(0.2, 0.18, 0.2)
-	match k:
-		"sheep":
-			for p in [Vector3(0, 0.9, 0), Vector3(0.35, 1.0, 0.3), Vector3(-0.35, 1.0, 0.3), Vector3(0.3, 1.0, -0.35), Vector3(-0.3, 1.0, -0.35), Vector3(0, 1.25, 0)]:
-				m.ball(p, Vector3(0.9, 0.8, 0.9), Color(1, 1, 1), 8)
-			m.ball(Vector3(0, 1.05, -0.85), Vector3(0.5, 0.6, 0.55), dark, 8)
-			m.ball(Vector3(0, 1.4, -0.75), Vector3(0.45, 0.3, 0.4), Color(1, 1, 1), 6)
-			for p in [Vector3(-0.3, 0.3, -0.35), Vector3(0.3, 0.3, -0.35), Vector3(-0.3, 0.3, 0.35), Vector3(0.3, 0.3, 0.35)]:
-				m.cyl(p, 0.09, 0.6, dark, 5)
-			m.ball(Vector3(-0.17, 1.12, -1.08), Vector3(0.1, 0.1, 0.05), Color(1, 1, 1), 5)
-			m.ball(Vector3(0.17, 1.12, -1.08), Vector3(0.1, 0.1, 0.05), Color(1, 1, 1), 5)
-		"cow":
-			m.ball(Vector3(0, 1.2, 0), Vector3(1.3, 1.1, 2.0), Color(1, 1, 1), 10)
-			m.ball(Vector3(0.45, 1.4, 0.3), Vector3(0.6, 0.5, 0.7), dark, 6)
-			m.ball(Vector3(-0.5, 1.1, -0.4), Vector3(0.55, 0.5, 0.6), dark, 6)
-			m.ball(Vector3(0, 1.5, -1.15), Vector3(0.8, 0.75, 0.8), Color(1, 1, 1), 10)
-			m.ball(Vector3(0, 1.3, -1.5), Vector3(0.65, 0.45, 0.4), Color(1, 0.75, 0.75), 8)
-			for sx in [-0.3, 0.3]:
-				m.cone(Vector3(sx, 1.95, -1.1), 0.08, 0.3, Color(1, 0.95, 0.8), 5)
-				m.ball(Vector3(sx * 1.6, 1.75, -1.0), Vector3(0.3, 0.15, 0.2), Color(1, 1, 1), 5)
-				m.ball(Vector3(sx * 0.7, 1.6, -1.52), Vector3(0.1, 0.12, 0.05), dark, 5)
-			for p in [Vector3(-0.4, 0.4, -0.6), Vector3(0.4, 0.4, -0.6), Vector3(-0.4, 0.4, 0.6), Vector3(0.4, 0.4, 0.6)]:
-				m.cyl(p, 0.14, 0.8, Color(1, 1, 1), 6)
-			m.ball(Vector3(0, 0.75, 0.2), Vector3(0.4, 0.3, 0.4), Color(1, 0.75, 0.8), 6)
-		"chick":
-			m.ball(Vector3(0, 0.3, 0), Vector3(0.45, 0.42, 0.5), Color(1, 0.9, 0.35), 8)
-			m.ball(Vector3(0, 0.6, -0.12), Vector3(0.32, 0.32, 0.32), Color(1, 0.92, 0.4), 8)
-			m.cone(Vector3(0, 0.58, -0.32), 0.07, 0.15, Color(1, 0.55, 0.15), 5, Vector3(-PI * 0.5, 0, 0))
-			m.ball(Vector3(-0.08, 0.66, -0.26), Vector3(0.05, 0.06, 0.03), dark, 4)
-			m.ball(Vector3(0.08, 0.66, -0.26), Vector3(0.05, 0.06, 0.03), dark, 4)
-		"seaturtle":
-			m.ball(Vector3(0, 0.2, 0), Vector3(1.6, 0.6, 2.0), Color(0.35, 0.6, 0.4), 10)
-			m.ball(Vector3(0, 0.15, -1.15), Vector3(0.55, 0.45, 0.6), Color(0.6, 0.82, 0.55), 8)
-			for p in [Vector3(-0.9, 0.05, -0.5), Vector3(0.9, 0.05, -0.5)]:
-				m.ball(p, Vector3(1.0, 0.15, 0.45), Color(0.6, 0.82, 0.55), 6, Vector3(0, 0.5 * signf(p.x), 0))
-		"crab":
-			m.ball(Vector3(0, 0.25, 0), Vector3(0.8, 0.35, 0.6), Color(1, 0.35, 0.25), 8)
-			for sx in [-0.5, 0.5]:
-				m.ball(Vector3(sx, 0.35, -0.35), Vector3(0.25, 0.2, 0.3), Color(1, 0.4, 0.3), 6)
-				m.cyl(Vector3(sx * 0.3, 0.5, -0.15), 0.03, 0.25, Color(1, 0.35, 0.25), 4)
-				m.ball(Vector3(sx * 0.3, 0.65, -0.15), Vector3(0.1, 0.1, 0.1), Color(1, 1, 1), 5)
-	_meshes[k] = m.mesh()
-	return _meshes[k]
 
 func react() -> void:
 	jump = 1.0
@@ -93,6 +45,7 @@ func _process(dt: float) -> void:
 		if not near:
 			return
 	t += dt
+	var moving := 0.0
 	var p := global_position
 	var to := target - p
 	to.y = 0
@@ -102,7 +55,8 @@ func _process(dt: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-dt * 6.0))
 		if kind != "seaturtle":
 			p.y = Terrain.height(p.x, p.z) if kind != "crab" else maxf(Terrain.height(p.x, p.z), 0.3)
-		mesh_node.position.y = absf(sin(t * 8.0)) * 0.08
+		mesh_node.position.y = absf(sin(t * 8.0)) * 0.06
+		moving = 1.0
 	else:
 		wait -= dt
 		if wait <= 0.0:
@@ -119,3 +73,17 @@ func _process(dt: float) -> void:
 		mesh_node.rotation.z = sin(t * 14.0) * 0.2 * jump
 	else:
 		mesh_node.rotation.z = 0.0
+	# grazing, looking about, flapping, paddling
+	blink -= dt
+	if blink < -0.12:
+		blink = randf_range(2.0, 6.0)
+	var down := 0.0
+	if kind in ["sheep", "cow", "chick"] and moving == 0.0 and jump <= 0.0:
+		down = (0.85 if kind != "chick" else 0.6 + sin(t * 9.0) * 0.4) * smoothstep(-0.1, 0.35, sin(t * 0.45 + home.x))
+	graze = lerpf(graze, down, 1.0 - exp(-dt * 3.0))
+	var swing := 0.0
+	match kind:
+		"seaturtle": swing = sin(t * 1.6) * 0.35
+		"crab": swing = sin(t * 3.0) * 0.15
+		"chick": swing = sin(t * 30.0) * 0.7 * jump
+	mesh_node.pose(sin(t * 1.7) * 0.1, sin(t * 2.3) * 0.12, sin(t * 0.6 + home.z) * 0.06, 1.0 if blink < 0.0 else 0.0, 0.0, swing, -graze)

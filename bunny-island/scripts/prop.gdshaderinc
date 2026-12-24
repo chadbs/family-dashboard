@@ -1,5 +1,3 @@
-shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx;
 
 // One material for the train, the buildings and everything man-made. The mesh
 // says what each surface is (tools/blender/lib.py): COLOR = tint and baked
@@ -40,7 +38,7 @@ void vertex() {
 		layer = 0.0;
 	}
 	// the photos of wood, brick, shingle... are darker than their tint says
-	const float LIFT[9] = float[9](1.0, 1.22, 1.75, 1.7, 2.6, 1.45, 1.12, 2.2, 2.3);
+	const float LIFT[9] = float[9](1.0, 1.22, 1.75, 1.6, 2.0, 1.45, 1.12, 2.2, 1.25);
 	COLOR.rgb *= LIFT[int(layer)];
 }
 

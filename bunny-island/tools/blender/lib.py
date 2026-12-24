@@ -69,7 +69,7 @@ class Builder:
             for l in f.loops:
                 l[self.col] = (min(1, mat.col[0] * s), min(1, mat.col[1] * s), min(1, mat.col[2] * s), 1)
                 l[self.uv].uv = (l.vert.co.dot(u), l.vert.co.dot(v))
-                l[self.uv2].uv = (mat.layer, mat.y)
+                l[self.uv2].uv = (mat.layer, 1 - mat.y)      # glTF flips V
 
     def _take(self, tmp, m, mat, smooth, vary=0.0):
         """Copy a temporary bmesh in, moved by m."""

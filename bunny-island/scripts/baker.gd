@@ -268,7 +268,7 @@ func _meadow(small: Dictionary) -> void:
 	var cells := {}
 	for kind in small:
 		var arr: Array = _model(kind).surface_get_arrays(0)
-		var tint := Color(0.50, 0.52, 0.42) if kind == "grass" else Color(0.66, 0.66, 0.66)
+		var tint := Color(0.66, 0.88, 0.42) if kind == "grass" else Color(0.66, 0.66, 0.66)
 		for x in small[kind]:
 			var k := Vector2i(floori(x.origin.x / 26.0), floori(x.origin.z / 26.0))
 			if not cells.has(k):
@@ -502,6 +502,7 @@ func _clouds() -> void:
 func _assets() -> void:
 	for nm in ["loco", "tender", "coach", "wagon"]:
 		ResourceSaver.save(Train.merge_model(nm), "res://baked/%s.res" % nm, ResourceSaver.FLAG_COMPRESS)
+	_strands()
 	var sfx := Sfx.new()
 	sfx.synth()
 	for k in sfx.streams:
@@ -515,6 +516,23 @@ func _assets() -> void:
 		var im: Image = Icons._tex[i].get_image()
 		im.save_png("res://baked/icon_%s.png" % i.replace(":", "-"))
 	_step("sounds, icons, train")
+
+## Seen from above: thousands of hairs, brighter towards each tip.
+func _strands() -> void:
+	const N := 256
+	var im := Image.create(N, N, false, Image.FORMAT_L8)
+	im.fill(Color(0.02, 0.02, 0.02))
+	for k in 2600:
+		var c := Vector2(rng.randf(), rng.randf()) * N
+		var len := rng.randf_range(0.45, 1.0)
+		var r := rng.randf_range(2.6, 4.2)
+		for y in range(int(-r) - 1, int(r) + 2):
+			for x in range(int(-r) - 1, int(r) + 2):
+				var q := Vector2i(posmod(int(c.x) + x, N), posmod(int(c.y) + y, N))
+				var v := len * (1.0 - pow(Vector2(x, y).length() / r, 1.4))
+				if v > im.get_pixelv(q).r:
+					im.set_pixelv(q, Color(v, v, v))
+	im.save_png("res://baked/strands.png")
 
 # ------------------------------------------------------------------ save
 

@@ -1,8 +1,8 @@
 class_name Critter
 extends Node3D
-## Bunnies, turtles and giraffes, built from soft shapes, with little
-## procedural animations: breathing, blinking, ear wiggles, hops with squash
-## and stretch, waving and cheering.
+## Bunnies, turtles and giraffes with little animations: breathing,
+## blinking, ear wiggles, hops with squash and stretch, waving and cheering.
+## The body itself is a Beast (sculpted in Blender, with real fur).
 
 signal arrived
 
@@ -12,14 +12,11 @@ const FUR := {
 }
 const ACCENTS := [Color(1.0, 0.35, 0.45), Color(0.3, 0.6, 1.0), Color(1.0, 0.8, 0.2), Color(0.5, 0.85, 0.4), Color(0.75, 0.5, 1.0), Color(1.0, 0.55, 0.2)]
 
-static var _mesh_cache := {}
-
 var species := "bunny"
 var size := 1.0
 var body: Node3D
-var head: Node3D
-var ears: Array[Node3D] = []
-var eyes: Array[Node3D] = []
+var beast: Beast
+var tilt := 0.0
 var state := "idle"
 var t := 0.0
 var phase := 0.0
@@ -47,88 +44,19 @@ static func make(sp: String, sz: float, fur_name: String, accent: Color, seed_i:
 		c.add_child(c.shade)
 	return c
 
-func _mesh(key: String, builder: Callable) -> ArrayMesh:
-	if not _mesh_cache.has(key):
-		var m := MB.new()
-		builder.call(m)
-		_mesh_cache[key] = m.mesh()
-	return _mesh_cache[key]
+const BASE := {"bunny": 0.62, "turtle": 0.74, "giraffe": 0.76}
+# real coat colours; the giraffe and turtle keep their own
+const COAT := {
+	"white": Color(1.0, 0.98, 0.95), "cream": Color(0.95, 0.80, 0.60), "brown": Color(0.62, 0.40, 0.24),
+	"grey": Color(0.62, 0.61, 0.62), "pink": Color(0.96, 0.84, 0.78), "choc": Color(0.36, 0.22, 0.15),
+}
 
-func _part(parent: Node3D, key: String, builder: Callable, pos := Vector3.ZERO) -> Node3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = _mesh(key, builder)
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
-
-const BASE := {"bunny": 0.62, "turtle": 0.95, "giraffe": 0.72}
-const HEAD_PARTS := ["Head", "Cheek", "Blush", "Eye", "Spark", "Ear", "Nose", "Gog", "Oss", "Muzzle", "Smile", "Mouth"]
-
-## Gemini's characters, regrouped so the head turns and the ears wiggle.
 func _build(fur_name: String, accent: Color) -> void:
 	body = Node3D.new()
 	add_child(body)
 	scale = Vector3.ONE * size * float(BASE.get(species, 1.0))
-	var model: Node3D = Kit.scene("res://models/gemini/%s.glb" % species).instantiate()
-	Kit.fix_materials(model)
-	model.rotation.y = PI      # Gemini's models face +Z; ours face -Z
-	body.add_child(model)
-	var parts := model.find_children("*", "MeshInstance3D", true, false)
-	var head_node: Node3D = null
-	for p in parts:
-		if p.name == "Head":
-			head_node = p
-	head = Node3D.new()
-	model.add_child(head)
-	if head_node:
-		head.position = head_node.position - Vector3(0, 0.2, 0)
-	var fur: Color = FUR.get(fur_name, FUR.white)
-	var ear_pivots := {}
-	for p in parts:
-		var nm: String = p.name
-		var is_head := false
-		for h in HEAD_PARTS:
-			if nm.begins_with(h):
-				is_head = true
-		var lp: Vector3 = p.position
-		p.owner = null
-		if nm.begins_with("Ear"):
-			var side := "L" if nm.contains("-1") else "R"
-			if not ear_pivots.has(side):
-				var piv := Node3D.new()
-				head.add_child(piv)
-				piv.position = lp - Vector3(0, 0.3, 0) - head.position
-				ear_pivots[side] = piv
-				ears.append(piv)
-			var ep: Node3D = ear_pivots[side]
-			p.reparent(ep, false)
-			p.position = lp - head.position - ep.position
-		elif is_head:
-			p.reparent(head, false)
-			p.position = lp - head.position
-		if nm.begins_with("Eye"):
-			eyes.append(p)
-			p.set_meta("sy", p.scale.y)
-		# recolour: fur for bunnies, the scarf in the family colour
-		if species == "bunny" and (nm in ["Body", "Head"] or nm.begins_with("Arm") or nm.begins_with("Foot") or nm.begins_with("EarOut") or nm.begins_with("Cheek")):
-			_tint(p, fur)
-		if nm.begins_with("Scarf"):
-			_tint(p, accent)
-	_bake()
-
-## (called at the end of _build)
-func _bake() -> void:
-	for piv in ears:
-		Kit.bake_children(piv, [])
-	Kit.bake_children(head, ["Eye"])
-	Kit.bake_children(head.get_parent() as Node3D, ["Eye"])
-
-func _tint(mi: MeshInstance3D, c: Color) -> void:
-	var m := mi.get_active_material(0)
-	if m is BaseMaterial3D:
-		var d := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
-		d.albedo_color = c
-		mi.material_override = d
+	beast = Beast.make(species, COAT.get(fur_name, COAT.white) if species == "bunny" else Color.WHITE, accent)
+	body.add_child(beast)
 
 # ------------------------------------------------------------------ actions
 
@@ -172,19 +100,16 @@ func _process(dt: float) -> void:
 		blink = 0.15
 		if blink_t < -0.12:
 			blink_t = randf_range(1.8, 4.5)
-	for e in eyes:
-		e.scale.y = blink * float(e.get_meta("sy", 1.0))
-	var ear_w := sin(t * 2.3 + phase) * 0.06
-	for i in ears.size():
-		ears[i].rotation.x = ear_w * (1 if i == 0 else -1) + (0.25 if state == "hop" else 0.0)
+	var ear := sin(t * 2.3 + phase) * 0.06 + (0.35 if state == "hop" else 0.0)
+	var ear_wave := 0.0
+	var arm := 0.0
 	rotation.y = lerp_angle(rotation.y, face_yaw, 1.0 - exp(-dt * 10.0))
 	match state:
 		"idle":
 			var b := sin(t * 3.0 + phase)
 			body.position.y = maxf(0.0, b) * 0.02
 			body.scale = Vector3(1.0 + b * 0.015, 1.0 - b * 0.015, 1.0 + b * 0.015)
-			if head:
-				head.rotation.z = sin(t * 0.9 + phase) * 0.08
+			tilt = sin(t * 0.9 + phase) * 0.08
 		"hop":
 			hop_p += dt / hop_dur
 			var p := minf(hop_p, 1.0)
@@ -212,14 +137,17 @@ func _process(dt: float) -> void:
 				state = "idle"
 	if state != "hop":
 		body.scale = body.scale.lerp(Vector3.ONE, 1.0 - exp(-dt * 8.0)) if state == "idle" else body.scale
+	if state == "cheer":
+		arm = 0.75 + sin(t * 14.0) * 0.25
 	if wave_t > 0.0:
 		wave_t -= dt
-		if head:
-			head.rotation.z = sin(t * 10.0) * 0.25
-		if ears.size() == 2:
-			ears[1].rotation.z = 0.15 + sin(t * 12.0) * 0.5
-	elif ears.size() == 2:
-		ears[1].rotation.z = lerpf(ears[1].rotation.z, 0.15, dt * 5.0)
+		tilt = sin(t * 7.0) * 0.14
+		ear_wave = 0.1 + sin(t * 9.0) * 0.22
+		arm = 0.8 + sin(t * 12.0) * 0.25
+	_arm = lerpf(_arm, arm, 1.0 - exp(-dt * 12.0))
+	beast.pose(ear, ear_wave, tilt, 1.0 - blink, _arm, 0.0, sin(t * 1.3 + phase * 2.0) * 0.04)
+
+var _arm := 0.0
 
 # ------------------------------------------------------------------ families
 

@@ -13,6 +13,9 @@ func run(game) -> void:
 	g = game
 	var args := OS.get_cmdline_user_args()
 	var quick := "--bench=quick" in args
+	if "--bench=zoo" in args:
+		await _zoo()
+		return
 	if "--bench=cpu" in args:
 		await _cpu()
 		return
@@ -194,3 +197,52 @@ func _who() -> void:
 	var ks := n.keys()
 	ks.sort_custom(func(a, b): return n[a] > n[b])
 	for k in ks: print("[who] %-20s draws %3d  tris %d" % [k, n[k], tri[k]])
+
+## Portraits of every animal, to judge the models: --bench=zoo --views=DIR
+func _zoo() -> void:
+	var dir := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--views="): dir = a.substr(8)
+	g.state = "bench"
+	g.hud.close_menu()
+	g.hud.visible = false
+	g.cam.set_process(false)
+	var home: Dictionary = g.places.by_id.home
+	var o: Vector3 = home.pos - home.right * 9.5
+	var f: Vector3 = home.fwd
+	var r: Vector3 = -home.right
+	var sets := [[["bunny", "white"], ["bunny", "brown"], ["bunny", "grey"], ["bunny", "cream"]], [["turtle", ""], ["giraffe", ""]], [["sheep"], ["cow"]], [["chick"], ["crab"], ["seaturtle"]]]
+	var i := 0
+	for s in sets:
+		var made := []
+		for k in s.size():
+			var p: Vector3 = o + f * ((k - (s.size() - 1) * 0.5) * (1.5 if i == 0 else 2.6)) + r * 0.0
+			p.y = Terrain.height(p.x, p.z)
+			var c: Node3D
+			if s[k].size() > 1:
+				c = Critter.make(s[k][0], 1.1, s[k][1], Critter.ACCENTS[k], k)
+				(c as Critter).face_yaw = atan2(-r.x, -r.z) + 0.35 - 0.2 * k
+				if k == 1: (c as Critter).wave(9.0)
+			else:
+				c = Animal.new()
+				c.kind = s[k][0]
+				c.roam = 0.0
+				c.home = p
+			g.add_child(c)
+			c.global_position = p
+			if c is Animal:
+				c.target = p
+				c.rotation.y = atan2(-r.x, -r.z) + 0.6 - 0.3 * k
+			made.append(c)
+		var back := 5.6 if i == 0 else (7.5 if i < 3 else 4.6)
+		var q: Vector3 = o + r * back + Vector3.UP * (1.9 if i < 3 else 1.6)
+		q.y += Terrain.height(q.x, q.z) - o.y if Terrain.height(q.x, q.z) > o.y else 0.0
+		g.cam.global_position = q
+		g.cam.fov = 40.0
+		g.cam.look_at(o + Vector3.UP * (0.55 if i == 0 else (1.0 if i < 3 else -0.3)), Vector3.UP)
+		await _frames(45)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/zoo%d.png" % [dir, i])
+		for c in made: c.queue_free()
+		i += 1
+	get_tree().quit()
