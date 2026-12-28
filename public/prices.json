@@ -3,258 +3,258 @@
     "meijer": 3.32,
     "aldi": 4.15,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "greek yogurt": {
     "meijer": 3.99,
-    "aldi": 3.95,
+    "aldi": 3.29,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "chicken breast": {
     "meijer": 2.59,
     "aldi": 1.99,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "chicken thighs": {
     "meijer": 3.49,
     "aldi": 2.99,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "ground beef": {
     "meijer": 6.79,
     "aldi": 4.99,
     "deal": "ALDI sale: 80/20 $4.99/lb",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "pork": {
     "meijer": 1.49,
-    "aldi": 2.99,
+    "aldi": 2.79,
     "deal": "Meijer sale: pork chops $1.49/lb",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "italian sausage": {
     "meijer": 5.49,
     "aldi": 3.55,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "shrimp": {
     "meijer": 8.69,
-    "aldi": 7.15,
+    "aldi": 6.95,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "flank steak": {
     "meijer": 14.99,
     "aldi": null,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "eggs": {
     "meijer": 1.99,
     "aldi": 2.19,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "broccoli": {
     "meijer": 1.79,
     "aldi": 2.29,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "bell pepper": {
     "meijer": 1.19,
     "aldi": 1,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "potatoes": {
     "meijer": 3.49,
     "aldi": 4.09,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "corn": {
     "meijer": 1.09,
     "aldi": 1.09,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "lettuce": {
     "meijer": 4.89,
     "aldi": 3.95,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "tomato": {
     "meijer": 2.29,
     "aldi": 1.99,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "onion": {
     "meijer": 3.49,
     "aldi": 2.65,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "green onion": {
     "meijer": 1.29,
     "aldi": 1.05,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "mushrooms": {
     "meijer": 3.39,
     "aldi": 1.99,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "lemons": {
     "meijer": 4.66,
     "aldi": 4.09,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "garlic": {
     "meijer": 1.99,
     "aldi": 1.65,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "cherry tomatoes": {
     "meijer": 3.49,
     "aldi": 2.45,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "avocado": {
     "meijer": 2.59,
     "aldi": 0.79,
     "deal": "Meijer: avocados buy 1 get 1 free",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "lime": {
     "meijer": 3,
     "aldi": 2.75,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "baby spinach": {
     "meijer": 2.29,
     "aldi": 2.09,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "cheese slices": {
     "meijer": 1.99,
     "aldi": 2.15,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "heavy cream": {
     "meijer": 5.19,
     "aldi": 5.05,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "butter": {
     "meijer": 3.49,
     "aldi": 2.19,
-    "deal": "ALDI sale: butter 1 lb $2.19",
-    "at": "2026-12-27T04:04:36.156Z"
+    "deal": null,
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "fresh mozzarella": {
     "meijer": 3.99,
     "aldi": 3.25,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "feta": {
     "meijer": 1.99,
     "aldi": 2.19,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "cashews": {
     "meijer": 8.99,
     "aldi": 6.59,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "ramen noodles": {
     "meijer": 3,
     "aldi": 3.95,
     "deal": "Meijer: Maruchan 12 ct 2 for $6",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "canned whole tomatoes": {
     "meijer": 0.99,
     "aldi": null,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "corn tortillas": {
     "meijer": 1.99,
     "aldi": 2.15,
     "deal": "Meijer: tortillas buy 2 get 1 free",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "shelf-stable gnocchi": {
     "meijer": 2.49,
     "aldi": 2.09,
-    "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "deal": "Meijer sale: $2.49 (was $2.99)",
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "baby potatoes": {
     "meijer": 4.19,
     "aldi": 2.49,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "basil": {
     "meijer": 1.99,
     "aldi": 2.65,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "cilantro": {
     "meijer": 0.99,
     "aldi": 0.99,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "fresh thyme": {
     "meijer": 1.89,
     "aldi": 1.65,
     "deal": "Meijer sale: thyme $1.89 (reg $2.29)",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "fresh rosemary": {
     "meijer": 1.89,
     "aldi": 1.65,
     "deal": "Meijer sale: rosemary $1.89 (reg $2.29)",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "cotija or feta": {
     "meijer": 4.49,
     "aldi": 3.95,
     "deal": "Meijer sale: cotija $4.49 (reg $5.99)",
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "frozen peas & carrots": {
     "meijer": 1.09,
     "aldi": null,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   },
   "puff pastry": {
     "meijer": 6.69,
     "aldi": 3.99,
     "deal": null,
-    "at": "2026-12-27T04:04:36.156Z"
+    "at": "2026-12-28T04:30:00.000Z"
   }
 }
